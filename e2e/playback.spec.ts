@@ -105,3 +105,18 @@ test('再生中は、映像の下のほうでだけプレイヤーにマウス�
   await page.mouse.move(r.x + r.width / 2, r.y + 150);
   await expect.poll(async () => { await page.mouse.move(r.x + r.width / 2 + Math.random() * 20, r.y + 150); return page.locator('.player').getAttribute('data-mouse'); }).toBe('off');
 });
+test('停止中に「字幕・画質・全画面」を押すと、次にすることが出て、映像から離れると戻る', async ({ page }) => {
+  await choose(page, 43);
+  await page.getByRole('button', { name: '再生', exact: true }).click();
+  await expect.poll(() => time(page)).toBeGreaterThan(1);
+  await page.getByRole('button', { name: '停止', exact: true }).click();
+  await page.getByRole('button', { name: '字幕・画質・全画面' }).click();
+  await expect(page.getByText('映像にマウスを乗せてください')).toBeVisible();
+  // マウスが乗ったままでも、押した色で文字が読める
+  await expect(page.getByRole('button', { name: '字幕・画質・全画面' })).toHaveCSS('background-color', await page.getByRole('button', { name: '再生', exact: true }).evaluate(b => getComputedStyle(b).backgroundColor));
+  await page.screenshot({ path: 'test-results/open.png' });
+  await player(page).hover();
+  await expect(page.locator('.player')).toHaveAttribute('data-mouse', 'on');
+  await page.getByRole('heading', { name: '動画その43' }).hover();
+  await expect(page.getByText('映像にマウスを乗せてください')).toHaveCount(0);
+});

@@ -259,9 +259,28 @@ describe('映像の上のマウス', () => {
   test('停止中は下でも届かず、ボタンで開くと離れるまで届く', async () => {
     await start(); await yt.advance(300); await yt.pause();
     at(300, 330); expect(reaches()).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: '字幕・画質・全画面' }));
+    const button = () => screen.getByRole('button', { name: '字幕・画質・全画面' });
+    const guide = () => screen.queryByText(/映像にマウスを乗せてください/);
+    expect(guide()).toBeNull();
+    fireEvent.click(button());
     expect(reaches()).toBe(true);
+    expect(button()).toHaveAttribute('aria-pressed', 'true'); // 押したことが、その場で分かる
+    expect(guide()).toBeVisible();
     fireEvent.mouseLeave(box()); expect(reaches()).toBe(false);
+    await yt.advance(300);
+    expect(button()).toHaveAttribute('aria-pressed', 'false');
+    expect(guide()).toBeNull();
+    fireEvent.click(button()); fireEvent.click(button()); // もう一度押すとやめる
+    expect(reaches()).toBe(false);
+  });
+  test('離れた知らせが来なくても、映像の外でマウスが動けば閉じる', async () => {
+    await start(); await yt.advance(300); await yt.pause();
+    fireEvent.click(screen.getByRole('button', { name: '字幕・画質・全画面' }));
+    fireEvent.mouseMove(document.body); // 映像へ向かう途中
+    expect(reaches()).toBe(true);
+    fireEvent.mouseEnter(box());
+    fireEvent.mouseMove(document.body);
+    expect(reaches()).toBe(false);
   });
   test('映像を押すと停止と再生を切り替える', async () => {
     await start();

@@ -9,7 +9,7 @@ const SEEK = 1500; // 押してからこの間に再生状態が動けば、位�
 
 export function watchMouse(box: HTMLElement, toggle: () => void) {
   let mode: 'free' | 'playing' | 'paused' = 'free'; // freeは再生前、広告中、見終わった後
-  let opened = false, held = false, pressedAt = -SEEK, wait = EVERY;
+  let opened = false, held = false, inside = false, pressedAt = -SEEK, wait = EVERY;
   let last = { x: -1, y: -1, w: 0, h: 0 };
   let timer: ReturnType<typeof setTimeout>;
 
@@ -23,6 +23,7 @@ export function watchMouse(box: HTMLElement, toggle: () => void) {
   function set(on: boolean) {
     clearTimeout(timer);
     box.dataset.mouse = on ? 'on' : 'off';
+    box.dataset.open = String(opened);
     if (on && mode === 'playing' && !opened && !held) timer = setTimeout(glance, wait);
   }
   /** 届けている間はマウスの位置が分からないので、一瞬だけこちらで受け取って確かめる */
@@ -40,17 +41,24 @@ export function watchMouse(box: HTMLElement, toggle: () => void) {
   };
   /** 中で何かを押すと、こちらのページは選択を失う。設定などを開いたかもしれないので、離れるまで届け続ける */
   const blurred = () => setTimeout(() => {
-    if (mode !== 'playing' || !focused()) return;
+    if (!focused()) return;
+    inside = true;
+    if (mode !== 'playing') return;
     held = true;
     pressedAt = Date.now();
     decide();
   });
-  const leave = () => { opened = held = false; last.y = -1; decide(); };
+  const enter = () => { inside = true; };
+  const leave = () => { opened = held = inside = false; last.y = -1; decide(); };
   const click = (e: MouseEvent) => {
     if (e.target !== box || box.dataset.mouse === 'on') return; // プレイヤーの中で押したもの
     read(e);
     if (!(mode === 'playing' && onControls())) toggle();
   };
+  /** 映像の中で押した後は、離れた知らせ（mouseleave）が来ないことがある */
+  const outside = (e: MouseEvent) => { if (inside && !box.contains(e.target as Node)) leave(); };
+  box.addEventListener('mouseenter', enter);
+  document.addEventListener('mousemove', outside);
   box.addEventListener('mousemove', move);
   box.addEventListener('mouseleave', leave);
   box.addEventListener('click', click);
@@ -68,9 +76,12 @@ export function watchMouse(box: HTMLElement, toggle: () => void) {
       decide();
     },
     /** 次にマウスが離れるまで、どこでも届ける */
-    open() { opened = true; decide(); },
+    open(on: boolean) { opened = on; decide(); },
+    isOpen: () => opened,
     dispose() {
       clearTimeout(timer);
+      box.removeEventListener('mouseenter', enter);
+      document.removeEventListener('mousemove', outside);
       box.removeEventListener('mousemove', move);
       box.removeEventListener('mouseleave', leave);
       box.removeEventListener('click', click);

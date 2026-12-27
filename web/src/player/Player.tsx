@@ -2,7 +2,7 @@ import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { loadApi, type YTPlayer } from './loadApi.ts';
 import { watchMouse } from './mouse.ts';
 
-export type PlayerState = { time: number; duration: number; playing: boolean; started: boolean; rate: number };
+export type PlayerState = { time: number; duration: number; playing: boolean; started: boolean; rate: number; controlsOpen: boolean };
 export type PlayerHandle = {
   getTime(): number;
   /** その場面から再生する */
@@ -11,7 +11,7 @@ export type PlayerHandle = {
   move(sec: number, final: boolean): void;
   play(): void; pause(): void; setRate(rate: number): void;
   /** マウスが離れるまで、YouTubeの操作部分を使えるようにする */
-  openControls(): void;
+  openControls(on: boolean): void;
   /** 準備ができるまではnull */
   getState(): PlayerState | null;
 };
@@ -45,10 +45,10 @@ export function Player(props: Props) {
     move: (sec, final) => { s.at = sec; if (s.ready) s.player!.seekTo(sec, final); },
     play: () => { if (s.ready) s.player!.playVideo(); },
     setRate: rate => { if (s.ready) s.player!.setPlaybackRate(rate); },
-    openControls: () => s.mouse?.open(),
+    openControls: on => s.mouse?.open(on),
     getState: () => s.ready ? {
       time: s.started ? s.player!.getCurrentTime() : s.at, duration: s.player!.getDuration() || 0,
-      playing: s.playing, started: s.started, rate: s.player!.getPlaybackRate() || 1,
+      playing: s.playing, started: s.started, rate: s.player!.getPlaybackRate() || 1, controlsOpen: s.mouse!.isOpen(),
     } : null,
     pause: () => { if (s.ready) s.player!.pauseVideo(); },
   }), []);
