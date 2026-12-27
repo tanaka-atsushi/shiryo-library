@@ -124,7 +124,7 @@ test('Refererを消さない', async () =>
 - `addToTheme(db, themeId, ids)`、`removeFromTheme(db, themeId, ids)`、`reorderTheme(db, themeId, ids)`、`setTags(db, id, tags)`、`addTags(db, ids, tags)`
 - `listThemes(db)`、`createTheme(db, name, parentId)`、`updateTheme(db, id, patch)`、`deleteTheme(db, id)`
 
-**決めたこと:** 表は `videos`、`video_meta`、`themes`、`theme_videos(theme_id, video_id, position)`、`tags`、`video_tags`、`memos`、`notes`。最初から8表とも作る。動画に属する行は動画の削除で消える。テーマ内は `position` 順、それ以外は登録の新しい順。親テーマを消すと、子テーマは最上位へ移る。
+**決めたこと:** 表は `videos`、`video_meta`、`themes`、`theme_videos(theme_id, video_id, position)`、`tags`、`video_tags`、`memos`、`notes`。最初から8表とも作る。動画に属する行は動画の削除で消える。テーマ内は `theme_videos.position` 順、それ以外は `videos.position` 順で、新しい動画を先頭に置く。親テーマを消すと、子テーマは最上位へ移る。
 
 - [ ] **Step 1: 失敗するテストを書く**（`:memory:` を使用。1〜3は動画、t1とt2はテーマ）
 
@@ -271,7 +271,7 @@ test('結果の件数を示す', async () => { await submit(url); expect(screen.
 
 - [ ] **Step 2:** `npm test -- web` と `npm run e2e -- organize` が失敗することを確認する。
 - [ ] **Step 3:** 見本の左と中央を部品に分けて実装する。加えて、見本にない次の動作を入れる。
-  - 複数選択は各行のチェック欄。並べ替えはテーマを開き、絞り込みがないときだけ有効。キーボードでも並べ替えられる。
+  - 複数選択は各行のチェック欄。並べ替えはどの一覧でも、絞り込み中でも有効（節目Aの確認で変更）。キーボードでも並べ替えられる。
   - 自分用の名前とタグの編集、テーマの追加・改名・削除。
   - 動画の削除確認は「この動画と、メモ{n}件、学びノートを削除します。元に戻せません」。テーマの削除確認は「テーマだけを削除します。中の動画は残ります」。
   - キー未設定なら、手順（READMEの該当箇所）を示す帯を上部に出す。枠切れは「本日の取得上限に達しました。{日本時間}以降にもう一度取り込んでください」。

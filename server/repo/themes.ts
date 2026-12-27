@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Theme } from '../../shared/types.ts';
+import { reorderWithin } from '../../shared/order.ts';
 import { transaction } from '../db.ts';
 import { UserError } from '../errors.ts';
 
@@ -64,13 +65,11 @@ export function removeFromTheme(db: DatabaseSync, themeId: number, ids: number[]
   });
 }
 
-/** 指定に漏れた動画は、今の順番のまま末尾に置く */
 export function reorderTheme(db: DatabaseSync, themeId: number, ids: number[]) {
   transaction(db, () => {
     const current = (db.prepare('SELECT video_id AS id FROM theme_videos WHERE theme_id = ? ORDER BY position, video_id')
       .all(themeId) as { id: number }[]).map(r => r.id);
-    const order = [...ids, ...current.filter(id => !ids.includes(id))];
     const set = db.prepare('UPDATE theme_videos SET position = ? WHERE theme_id = ? AND video_id = ?');
-    order.forEach((id, i) => set.run(i, themeId, id));
+    reorderWithin(current, ids).forEach((id, i) => set.run(i, themeId, id));
   });
 }

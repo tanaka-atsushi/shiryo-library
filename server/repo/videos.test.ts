@@ -3,7 +3,7 @@ import { openDb } from '../db.ts';
 import { NOW, daysAgo, metaAt, vid } from '../testing.ts';
 import { addToTheme, createTheme } from './themes.ts';
 import {
-  addTags, deleteVideo, getVideo, insertVideo, listVideos, markUnavailable, putMeta, setTags, updateVideo,
+  addTags, deleteVideo, getVideo, insertVideo, listVideos, markUnavailable, putMeta, reorderVideos, setTags, updateVideo,
 } from './videos.ts';
 
 let db: DatabaseSync;
@@ -17,6 +17,22 @@ test('同じ動画は増えない', () => {
   expect(listVideos(db, NOW)).toHaveLength(4);
 });
 test('登録の新しい順に並ぶ', () => expect(listVideos(db, NOW).map(v => v.id)).toEqual([3, 2, 1]));
+test('全体の順番を変えられ、新しい動画は先頭に入る', () => {
+  reorderVideos(db, [1, 3, 2]);
+  expect(listVideos(db, NOW).map(v => v.id)).toEqual([1, 3, 2]);
+  add(4);
+  expect(listVideos(db, NOW).map(v => v.id)).toEqual([4, 1, 3, 2]);
+});
+test('未整理だけを並べ替えても、ほかの動画の位置は変わらない', () => {
+  const t = createTheme(db, '研究', null).id; addToTheme(db, t, [2]);
+  reorderVideos(db, [1, 3]);
+  expect(listVideos(db, NOW, { themeId: 'none' }).map(v => v.id)).toEqual([1, 3]);
+  expect(listVideos(db, NOW).map(v => v.id)).toEqual([1, 2, 3]);
+});
+test('ない動画や重複が混じっても順番を壊さない', () => {
+  reorderVideos(db, [99, 1, 1, 3]);
+  expect(listVideos(db, NOW).map(v => v.id)).toEqual([1, 2, 3]);
+});
 test('利用不可でも自分のデータは残る', () => {
   putMeta(db, 1, metaAt(NOW));
   updateVideo(db, 1, { customName: '自分の名前', status: 'watching', positionSec: 12 });

@@ -1,10 +1,11 @@
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors,
-  type Announcements, type CollisionDetection, type DragEndEvent,
+  type Announcements, type CollisionDetection, type DragEndEvent, type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ImportResult, Theme, Video, VideoStatus } from '../../shared/types.ts';
+import { reorderWithin } from '../../shared/order.ts';
 import { api } from './api.ts';
 import { STATUS, displayName, importSummary } from './format.ts';
 import { BulkBar } from './library/BulkBar.tsx';
@@ -21,6 +22,16 @@ const collision: CollisionDetection = args => {
   const themes = pointerWithin(args).filter(c => String(c.id).startsWith('theme-'));
   if (themes.length) return themes;
   return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter(c => typeof c.id === 'number') });
+};
+
+// 矢印キーの行き先は動画だけにする。左のテーマも候補に入れると、画面の位置しだいでそちらへ飛ぶ
+const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
+  const all = args.context.droppableContainers;
+  const videosOnly = Object.assign(Object.create(all) as typeof all, {
+    get: (id: Parameters<typeof all.get>[0]) => all.get(id),
+    getEnabled: () => all.getEnabled().filter(c => typeof c.id === 'number'),
+  });
+  return sortableKeyboardCoordinates(event, { ...args, context: { ...args.context, droppableContainers: videosOnly } });
 };
 
 export function App() {
@@ -64,7 +75,6 @@ export function App() {
   const base = view === 'all' ? all : view === 'none' ? all.filter(v => !v.themeIds.length) : themed;
   const shown = base.filter(v => (!status || v.status === status) && (!activeTag || v.tags.includes(activeTag)));
   const filtered = !!status || !!activeTag;
-  const sortable = typeof view === 'number' && !filtered;
   const theme = themes.find(t => t.id === view);
   const current = all.find(v => v.id === selected);
   // 表示から外れた動画を、気づかないまま操作しない
@@ -82,15 +92,19 @@ export function App() {
     const id = active.id as number;
     const themeId = over.data.current?.themeId as number | undefined;
     if (themeId !== undefined) { intoTheme(themeId, picked.includes(id) ? picked : [id]); return; }
-    if (!sortable || over.id === id) return;
-    const ids = themed.map(v => v.id);
-    const next = arrayMove(themed, ids.indexOf(id), ids.indexOf(over.id as number));
-    setThemed(next);
-    run(() => api.orderTheme(view as number, next.map(v => v.id)));
+    if (over.id === id) return;
+    const ids = shown.map(v => v.id);
+    const next = arrayMove(ids, ids.indexOf(id), ids.indexOf(over.id as number));
+    const apply = (old: Video[]) => {
+      const byId = new Map(old.map(v => [v.id, v]));
+      return reorderWithin(old.map(v => v.id), next).map(x => byId.get(x)!);
+    };
+    if (typeof view === 'number') { setThemed(apply); run(() => api.orderTheme(view, next)); }
+    else { setAll(apply); run(() => api.orderVideos(next)); }
   }
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
   const place = (id: unknown) => {
     const t = themes.find(x => `theme-${x.id}` === id);
@@ -137,6 +151,7 @@ export function App() {
                 {allTags.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
+            {shown.length > 1 && <p className="hint">動画をドラッグすると並べ替えられます。左のテーマへ運ぶと分類できます。</p>}
           </div>
           {picked.length > 0 && (
             <BulkBar count={picked.length} themes={themes} inTheme={!!theme} onTheme={id => intoTheme(id, picked)}
@@ -144,8 +159,8 @@ export function App() {
               onRemove={() => run(() => api.bulk(picked, { removeThemeId: theme!.id }), `${picked.length}本をテーマから外しました`)}
               onClear={() => setChecked(new Set())} />
           )}
-          <SortableContext items={shown.map(v => v.id)} strategy={sortable ? verticalListSortingStrategy : () => null}>
-            <VideoList key={view} videos={shown} sortable={sortable} selected={selected} checked={checked}
+          <SortableContext items={shown.map(v => v.id)} strategy={verticalListSortingStrategy}>
+            <VideoList key={view} videos={shown} selected={selected} checked={checked}
               onSelect={setSelected} onCheck={toggle}
               empty={!loaded ? '' : filtered ? '条件に合う動画はありません。視聴状況かタグを変えてください。'
                 : view === 'none' ? '未整理の動画はありません。'

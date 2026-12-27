@@ -22,6 +22,8 @@ test('登録、テーマ、タグ、並べ替え、削除が通しで動く', as
   const theme = (await call('POST', '/themes', { name: '研究', parentId: null })).body;
   expect((await call('POST', '/videos/bulk', { ids: [a, b], addThemeId: theme.id, addTags: ['重要'] })).status).toBe(200);
   await call('PUT', `/themes/${theme.id}/order`, { ids: [b, a] });
+  expect((await call('PUT', '/videos/order', { ids: [a, b] })).status).toBe(200);
+  expect((await call('GET', '/videos')).body.map((v: any) => v.id)).toEqual([a, b]);
   expect((await call('GET', `/videos?theme=${theme.id}&tag=${encodeURIComponent('重要')}`)).body.map((v: any) => v.id)).toEqual([b, a]);
   await call('POST', '/videos/bulk', { ids: [a], removeThemeId: theme.id });
   expect((await call('GET', '/videos?theme=none')).body.map((v: any) => v.id)).toEqual([a]);

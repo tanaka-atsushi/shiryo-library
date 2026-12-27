@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { Video, VideoMeta, VideoStatus } from '../../shared/types.ts';
+import { reorderWithin } from '../../shared/order.ts';
 import { transaction } from '../db.ts';
 
 export const META_MAX_DAYS = 30;
@@ -42,7 +43,7 @@ export function listVideos(db: DatabaseSync, now: Date, filter: VideoFilter = {}
   const where: string[] = [];
   const args: SQLInputValue[] = [metaCutoff(now)];
   let join = '';
-  let order = 'v.id DESC';
+  let order = 'v.position, v.id DESC';
   if (filter.themeId === 'none') {
     where.push('NOT EXISTS (SELECT 1 FROM theme_videos WHERE video_id = v.id)');
   } else if (filter.themeId !== undefined) {
@@ -65,7 +66,8 @@ export function getVideo(db: DatabaseSync, id: number, now: Date): Video | null 
 }
 
 export function insertVideo(db: DatabaseSync, v: { youtubeId: string; sourceUrl: string }, now: Date) {
-  const added = db.prepare('INSERT INTO videos (youtube_id, source_url, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING')
+  const added = db.prepare(`INSERT INTO videos (youtube_id, source_url, created_at, position)
+    SELECT ?, ?, ?, coalesce(min(position) - 1, 0) FROM videos WHERE true ON CONFLICT DO NOTHING`)
     .run(v.youtubeId, v.sourceUrl, now.toISOString());
   const { id } = db.prepare('SELECT id FROM videos WHERE youtube_id = ?').get(v.youtubeId) as { id: number };
   return { id, created: Number(added.changes) > 0 };
@@ -93,6 +95,15 @@ export function updateVideo(
     if (patch.customName !== undefined) db.prepare('UPDATE videos SET custom_name = ? WHERE id = ?').run(patch.customName?.trim() || null, id);
     if (patch.status !== undefined) db.prepare('UPDATE videos SET status = ? WHERE id = ?').run(patch.status, id);
     if (patch.positionSec !== undefined) db.prepare('UPDATE videos SET position_sec = ? WHERE id = ?').run(patch.positionSec, id);
+  });
+}
+
+/** 「すべての動画」と「未整理」で使う全体の順番を変える */
+export function reorderVideos(db: DatabaseSync, ids: number[]) {
+  transaction(db, () => {
+    const current = (db.prepare('SELECT id FROM videos ORDER BY position, id DESC').all() as { id: number }[]).map(r => r.id);
+    const set = db.prepare('UPDATE videos SET position = ? WHERE id = ?');
+    reorderWithin(current, ids).forEach((id, i) => set.run(i, id));
   });
 }
 

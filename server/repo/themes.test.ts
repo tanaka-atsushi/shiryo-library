@@ -24,9 +24,9 @@ test('同じテーマへ2回入れても増えず、順番も変わらない', (
   addToTheme(db, t1, [1, 2]); addToTheme(db, t1, [1]);
   expect(ids(t1)).toEqual([1, 2]);
 });
-test('並べ替えの指定に漏れた動画は末尾に残る', () => {
-  addToTheme(db, t1, [1, 2, 3]); reorderTheme(db, t1, [3]);
-  expect(ids(t1)).toEqual([3, 1, 2]);
+test('絞り込み中の並べ替えでは、見えていない動画の位置を変えない', () => {
+  addToTheme(db, t1, [1, 2, 3]); reorderTheme(db, t1, [3, 1]);
+  expect(ids(t1)).toEqual([3, 2, 1]);
 });
 test('未整理はどのテーマにもない動画', () => {
   addToTheme(db, t1, [1]);

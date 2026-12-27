@@ -17,6 +17,8 @@ async function drag(page: Page, from: Locator, to: Locator) {
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
   await page.waitForTimeout(100);
   await page.mouse.up();
+  // dnd-kitは誤クリックを防ぐため、離した直後の50ミリ秒はクリックを無視する
+  await page.waitForTimeout(100);
 }
 
 test('集めて、分類して、並べ替え、読み直しても残る', async ({ page }) => {
@@ -40,6 +42,7 @@ test('集めて、分類して、並べ替え、読み直しても残る', async
 
   await row(1).getByRole('checkbox').check();
   await row(3).getByRole('checkbox').check();
+  await expect(page.getByText('2本を選択中')).toBeVisible();
   await page.getByLabel('付けるタグ').fill('重要');
   await page.getByRole('button', { name: 'タグを付ける' }).click();
   await expect(row(3)).toContainText('#重要');
@@ -69,4 +72,26 @@ test('120本のプレイリストを取り込み、2回目は増えない', asyn
   await expect(nav(page, 'すべての動画')).toContainText('119');
   await page.locator('.item').first().getByRole('button', { name: /動画その/ }).click();
   await page.screenshot({ path: 'test-results/library.png' });
+});
+
+test('すべての動画、未整理、絞り込み中でも並べ替えられる', async ({ page }) => {
+  await page.goto('/');
+  const swapFirstTwo = async () => {
+    await expect(page.locator('.item').nth(1)).toBeVisible();
+    const before = (await titles(page)).slice(0, 2);
+    await drag(page, page.locator('.item').nth(1).locator('strong'), page.locator('.item').nth(0).locator('strong'));
+    await expect.poll(async () => (await titles(page)).slice(0, 2)).toEqual([before[1], before[0]]);
+    return [before[1], before[0]];
+  };
+  await swapFirstTwo();
+  await nav(page, '未整理').click();
+  await swapFirstTwo();
+  await nav(page, '研究').click();
+  await page.getByLabel('タグで絞り込む').selectOption('重要');
+  await expect(page.locator('.item')).toHaveCount(2);
+  const after = await swapFirstTwo();
+  await page.reload();
+  await nav(page, '研究').click();
+  await page.getByLabel('タグで絞り込む').selectOption('重要');
+  await expect.poll(() => titles(page)).toEqual(after);
 });

@@ -39,8 +39,13 @@ CREATE TABLE notes (
   rev INTEGER NOT NULL, blocks TEXT NOT NULL, updated_at TEXT NOT NULL
 );`;
 
+// 全体の順番。小さいほど上に出す。これまでの「登録の新しい順」を引き継ぐ
+const SCHEMA_2 = `
+ALTER TABLE videos ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+UPDATE videos SET position = -id;`;
+
 /** 追加だけを行う。公開後の項目は書き換えない */
-const MIGRATIONS = [SCHEMA_1];
+export const MIGRATIONS = [SCHEMA_1, SCHEMA_2];
 
 export function transaction<T>(db: DatabaseSync, fn: () => T): T {
   db.exec('SAVEPOINT tx');

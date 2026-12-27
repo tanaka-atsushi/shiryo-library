@@ -95,6 +95,10 @@ function addRoutes(app: Hono, deps: { db: DatabaseSync; yt: YouTubeClient | null
     });
     return c.json({ ok: true });
   });
+  app.put('/api/videos/order', async c => {
+    videos.reorderVideos(db, read.ids((await read.readBody(c)).ids));
+    return c.json({ ok: true });
+  });
   app.patch('/api/videos/:id', async c => {
     const id = read.id(c.req.param('id'));
     const b = await read.readBody(c);

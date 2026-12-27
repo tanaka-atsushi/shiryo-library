@@ -1,7 +1,9 @@
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { openDb } from './db.ts';
+import { MIGRATIONS as REAL, openDb } from './db.ts';
+import { listVideos } from './repo/videos.ts';
+import { NOW } from './testing.ts';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(path.join(tmpdir(), 'ytlib-')); });
@@ -17,6 +19,15 @@ test('版を上げる前に控えを作り、中身を引き継ぐ', () => {
   expect(db.prepare('SELECT count(*) n FROM b').get()).toEqual({ n: 0 });
   db.close();
   expect(readdirSync(path.join(dir, 'backups'))).toHaveLength(1);
+});
+test('順番を持たない版のデータは、登録の新しい順のまま引き継ぐ', () => {
+  const file = path.join(dir, 'library.db');
+  const old = openDb(file, REAL.slice(0, 1));
+  for (const y of ['a', 'b', 'c']) old.exec(`INSERT INTO videos (youtube_id, source_url, created_at) VALUES ('${y}', '', '')`);
+  old.close();
+  const db = openDb(file);
+  expect(listVideos(db, NOW).map(v => v.youtubeId)).toEqual(['c', 'b', 'a']);
+  db.close();
 });
 test('新規作成や同じ版では控えを作らない', () => {
   const file = path.join(dir, 'library.db');

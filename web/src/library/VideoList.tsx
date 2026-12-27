@@ -8,7 +8,7 @@ import { TimeRail } from './TimeRail.tsx';
 const PAGE = 200;
 
 export function VideoList(p: {
-  videos: Video[]; sortable: boolean; selected: number | null; checked: Set<number>;
+  videos: Video[]; selected: number | null; checked: Set<number>;
   onSelect: (id: number) => void; onCheck: (id: number) => void; empty: string;
 }) {
   const [limit, setLimit] = useState(PAGE);
@@ -16,7 +16,7 @@ export function VideoList(p: {
   return (
     <ul className="items">
       {p.videos.slice(0, limit).map(v => (
-        <VideoItem key={v.id} video={v} sortable={p.sortable} current={p.selected === v.id} checked={p.checked.has(v.id)}
+        <VideoItem key={v.id} video={v} current={p.selected === v.id} checked={p.checked.has(v.id)}
           onSelect={() => p.onSelect(v.id)} onCheck={() => p.onCheck(v.id)} />
       ))}
       {p.videos.length > limit && (
@@ -27,10 +27,9 @@ export function VideoList(p: {
 }
 
 function VideoItem({ video: v, ...p }: {
-  video: Video; sortable: boolean; current: boolean; checked: boolean; onSelect: () => void; onCheck: () => void;
+  video: Video; current: boolean; checked: boolean; onSelect: () => void; onCheck: () => void;
 }) {
-  // 並べ替えできない一覧でも、テーマへのドラッグはできるようにする
-  const s = useSortable({ id: v.id, disabled: { draggable: false, droppable: !p.sortable } });
+  const s = useSortable({ id: v.id });
   return (
     <li ref={s.setNodeRef} className={`item${s.isDragging ? ' dragging' : ''}`} data-current={p.current}
       style={{ transform: CSS.Translate.toString(s.transform), transition: s.transition }}
@@ -38,7 +37,7 @@ function VideoItem({ video: v, ...p }: {
       <span className="side">
         <input type="checkbox" aria-label={`選択 ${displayName(v)}`} checked={p.checked} onChange={p.onCheck} />
         <button ref={s.setActivatorNodeRef} className="grip" {...s.attributes} {...s.listeners}
-          aria-label={p.sortable ? 'ドラッグまたは矢印キーで並べ替え' : 'ドラッグしてテーマへ入れる'}>⠿</button>
+          aria-label="ドラッグまたは矢印キーで並べ替え">⠿</button>
       </span>
       <button className="open" aria-current={p.current} onClick={p.onSelect}>
         <Thumb video={v} />

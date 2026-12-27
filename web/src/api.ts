@@ -34,6 +34,7 @@ export const api = {
   deleteVideo: (id: number) => call('DELETE', `/videos/${id}`),
   refreshVideo: (id: number) => call<Video>('POST', `/videos/${id}/refresh`),
   setTags: (id: number, tags: string[]) => call<Video>('PUT', `/videos/${id}/tags`, { tags }),
+  orderVideos: (ids: number[]) => call('PUT', '/videos/order', { ids }),
   bulk: (ids: number[], change: { addThemeId?: number; removeThemeId?: number; addTags?: string[] }) =>
     call('POST', '/videos/bulk', { ids, ...change }),
   createTheme: (name: string, parentId: number | null) => call<Theme>('POST', '/themes', { name, parentId }),
