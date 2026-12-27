@@ -140,3 +140,65 @@ describe('自分用の名前', () => {
     expect(onPatch).not.toHaveBeenCalled();
   });
 });
+
+describe('映像の下の操作バー', () => {
+  const button = (name: string) => screen.getByRole('button', { name });
+  const click = (name: string) => act(async () => { fireEvent.click(button(name)); });
+  const bar = () => screen.getByLabelText<HTMLInputElement>('再生位置');
+  const start = async () => { await show(); await yt.ready(); await yt.play(); await yt.advance(10_000); };
+
+  test('準備ができるまで押せず、再生と停止を切り替える', async () => {
+    await show();
+    expect(button('再生')).toBeDisabled();
+    await yt.ready(); await yt.advance(300);
+    await click('再生');
+    expect(yt.last().playVideo).toHaveBeenCalledTimes(1);
+    await yt.play(); await yt.advance(300);
+    await click('停止');
+    expect(yt.last().pauseVideo).toHaveBeenCalledTimes(1);
+    await yt.pause(); await yt.advance(300);
+    expect(button('再生')).toBeEnabled();
+  });
+  test('コマ送りは止めてから動かし、続けて押した分だけ進む', async () => {
+    await start();
+    await click('コマ送り');
+    expect(yt.last().pauseVideo).toHaveBeenCalledTimes(1);
+    await yt.pause();
+    yt.last().time = 10; // 移動の直後は、古い位置が返ることがある
+    await click('コマ送り'); await click('コマ戻し'); await click('コマ送り');
+    expect(yt.last().seekTo.mock.calls.at(-1)[0]).toBeCloseTo(10 + 2 / 30, 3);
+    expect(yt.last().playVideo).not.toHaveBeenCalled();
+  });
+  test('コマ戻しは0秒より前へ行かない', async () => {
+    await show(); await yt.ready(); await yt.play(); await yt.pause(); await yt.advance(0);
+    yt.last().time = 0;
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    await click('コマ戻し');
+    expect(yt.last().seekTo).toHaveBeenLastCalledWith(0, true);
+  });
+  test('位置を動かす。引いている間は先読みせず、放したら確定する', async () => {
+    await start();
+    expect(bar()).toHaveValue('10');
+    expect(screen.getByText('00:10 / 10:00')).toBeVisible();
+    fireEvent.pointerDown(bar());
+    fireEvent.change(bar(), { target: { value: '200' } });
+    expect(yt.last().seekTo).toHaveBeenLastCalledWith(200, false);
+    fireEvent.pointerUp(bar());
+    expect(yt.last().seekTo).toHaveBeenLastCalledWith(200, true);
+    fireEvent.change(bar(), { target: { value: '201' } }); // キーボード
+    expect(yt.last().seekTo).toHaveBeenLastCalledWith(201, true);
+    await yt.pause(); // 動かした位置も、止めたときに保存する
+    expect(patch).toHaveBeenLastCalledWith(1, { positionSec: 201 });
+  });
+  test('速度を変え、プレイヤー側で変えた速度も映す', async () => {
+    await start();
+    fireEvent.change(screen.getByLabelText('再生速度'), { target: { value: '0.25' } });
+    expect(yt.last().setPlaybackRate).toHaveBeenLastCalledWith(0.25);
+    yt.last().rate = 1.5; await yt.advance(300);
+    expect(screen.getByLabelText('再生速度')).toHaveValue('1.5');
+  });
+  test('アプリ内で再生できない動画には出さない', async () => {
+    await show({ unavailable: true });
+    expect(screen.queryByLabelText('再生位置')).toBeNull();
+  });
+});

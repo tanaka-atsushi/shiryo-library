@@ -1,7 +1,17 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { loadApi, type YTPlayer } from './loadApi.ts';
 
-export type PlayerHandle = { getTime(): number; seek(sec: number): void; pause(): void };
+export type PlayerState = { time: number; duration: number; playing: boolean; started: boolean; rate: number };
+export type PlayerHandle = {
+  getTime(): number;
+  /** その場面から再生する */
+  seek(sec: number): void;
+  /** 停止中なら、止まったまま移る */
+  move(sec: number, final: boolean): void;
+  play(): void; pause(): void; setRate(rate: number): void;
+  /** 準備ができるまではnull */
+  getState(): PlayerState | null;
+};
 export type PlayerProblem = 'blocked' | 'gone' | 'offline' | 'other';
 export const problemOf = (code: number): PlayerProblem =>
   code === 101 || code === 150 ? 'blocked' : code === 100 ? 'gone' : 'other';
@@ -19,7 +29,7 @@ export function Player(props: Props) {
   const latest = useRef(props);
   latest.current = props;
   // 再生を始めるまでは、始める予定の位置を今の位置として扱う
-  const s = useRef({ player: null as YTPlayer | null, ready: false, started: false, at: props.startSec, seekOnReady: false }).current;
+  const s = useRef({ player: null as YTPlayer | null, ready: false, started: false, playing: false, at: props.startSec, seekOnReady: false }).current;
 
   useImperativeHandle(ref, () => ({
     getTime: () => s.started ? s.player!.getCurrentTime() : s.at,
@@ -29,6 +39,13 @@ export function Player(props: Props) {
       s.player!.seekTo(sec, true);
       s.player!.playVideo();
     },
+    move: (sec, final) => { s.at = sec; if (s.ready) s.player!.seekTo(sec, final); },
+    play: () => { if (s.ready) s.player!.playVideo(); },
+    setRate: rate => { if (s.ready) s.player!.setPlaybackRate(rate); },
+    getState: () => s.ready ? {
+      time: s.started ? s.player!.getCurrentTime() : s.at, duration: s.player!.getDuration() || 0,
+      playing: s.playing, started: s.started, rate: s.player!.getPlaybackRate() || 1,
+    } : null,
     pause: () => { if (s.ready) s.player!.pauseVideo(); },
   }), []);
 
@@ -53,6 +70,7 @@ export function Player(props: Props) {
           },
           onStateChange: ({ data }: { data: number }) => {
             if (!alive) return;
+            if (data !== 3) s.playing = data === 1; // 3は読み込み待ち
             if (data === 1) { s.started = true; latest.current.onPlay(); }
             else if (data === 2) latest.current.onPause();
             else if (data === 0) latest.current.onEnded();

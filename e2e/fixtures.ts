@@ -16,7 +16,8 @@ window.YT = { Player: class {
   draw() { this.box.textContent = '模擬 ' + this.t; }
   set(s) { this.state = s; this.e.onStateChange({ data: s }); }
   playVideo() { this.set(1); } pauseVideo() { this.set(2); }
-  seekTo(t) { this.t = t; this.draw(); } getCurrentTime() { return this.t; }
+  seekTo(t) { this.t = t; this.draw(); } getCurrentTime() { return this.t; } getDuration() { return 600; }
+  getPlaybackRate() { return this.r || 1; } setPlaybackRate(r) { this.r = r; }
   destroy() { clearInterval(this.timer); this.box.remove(); }
 } };
 window.onYouTubeIframeAPIReady();`;

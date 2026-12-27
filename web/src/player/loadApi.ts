@@ -1,5 +1,5 @@
 export type YTPlayer = {
-  getCurrentTime(): number; seekTo(sec: number, allowSeekAhead: boolean): void;
+  getCurrentTime(): number; getDuration(): number; getPlaybackRate(): number; setPlaybackRate(rate: number): void; seekTo(sec: number, allowSeekAhead: boolean): void;
   playVideo(): void; pauseVideo(): void; destroy(): void;
 };
 type YTApi = { Player: new (el: HTMLElement, options: object) => YTPlayer };

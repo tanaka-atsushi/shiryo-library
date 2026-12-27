@@ -78,3 +78,17 @@ test('題名の場所で自分用の名前を付け、Escでは変えない', as
   await page.reload();
   await expect(page.locator('.item', { hasText: 'ゼミの導入' })).toBeVisible();
 });
+test('映像の外の操作バーで、再生、停止、コマ送り、移動ができる', async ({ page }) => {
+  await choose(page, 41);
+  await page.getByRole('button', { name: '再生', exact: true }).click();
+  await expect.poll(() => time(page)).toBeGreaterThan(5);
+  await page.getByRole('button', { name: '停止', exact: true }).click();
+  await page.getByLabel('再生位置').fill('300');
+  expect(await time(page)).toBe(300);
+  await page.getByRole('button', { name: 'コマ送り' }).click();
+  await expect(player(page)).toContainText('300.03');
+  await page.screenshot({ path: 'test-results/controls.png' });
+  // バーは映像に重ねない（YouTubeの規約）
+  const video = (await page.locator('.player').boundingBox())!, bar = (await page.locator('.controls').boundingBox())!;
+  expect(bar.y).toBeGreaterThanOrEqual(video.y + video.height);
+});

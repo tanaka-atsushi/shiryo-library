@@ -4,6 +4,7 @@ import type { VideoPatch } from '../api.ts';
 import { STATUS } from '../format.ts';
 import { Thumb } from '../library/VideoList.tsx';
 import { MemoPanel } from '../memo/MemoPanel.tsx';
+import { Controls } from './Controls.tsx';
 import { Player, type PlayerHandle, type PlayerProblem } from './Player.tsx';
 import { Title } from './Title.tsx';
 import { usePlayback } from './usePlayback.ts';
@@ -41,6 +42,7 @@ export function VideoDetail({ video: v, ...p }: {
             onError={x => { stop(); setFailed(x); }} />
         )}
       </div>
+      {!problem && <Controls player={player} />}
       {problem && (
         <div className="notice">
           <p>{PROBLEMS[problem]}</p>
