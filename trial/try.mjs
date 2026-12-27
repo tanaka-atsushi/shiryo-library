@@ -45,7 +45,7 @@ async function writing() {
   await page.keyboard.press('Enter'); await page.keyboard.type('- one'); await page.keyboard.press('Enter'); await page.keyboard.type('two');
   ok('「- 」で箇条書き', /<ul.*one.*two/.test(await html()), await html());
   await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: '見出し' }).click(); await page.keyboard.type('head');
+  await page.getByRole('button', { name: '文字の大きさ' }).click(); await page.getByRole('button', { name: '見出し' }).click(); await page.keyboard.type('head');
   ok('見出し', /<h3>head<\/h3>/.test(await html()), await html());
   await page.keyboard.press('Enter');
   // 日本語の変換
@@ -80,15 +80,22 @@ async function links() {
   await url.fill('example.com/x'); await page.keyboard.press('Enter'); await page.keyboard.type(' tail');
   ok('選んだ文字にリンク、続きは普通の文字', /foo <a[^>]*href="https:\/\/example.com\/x"[^>]*>word<\/a> tail/.test(await html()), await html());
   await ed.locator('a').click();
-  ok('リンク先が出る', await page.locator('.href').innerText() === 'https://example.com/x');
-  await page.getByRole('button', { name: '変更' }).click(); await url.fill('https://example.org'); await page.keyboard.press('Enter');
+  { const a = await ed.locator('a').boundingBox(), b = await page.locator('.link-popup').boundingBox(); ok('リンクのすぐ下に出る', Math.abs(a.x - b.x) < 3 && b.y >= a.y + a.height - 4 && b.y - a.y - a.height < 14, JSON.stringify([a, b])); }
+  await page.screenshot({ path: S + 'link2.png' });
+  ok('リンク先が出る', await page.locator('.link-info .go').innerText() === 'https://example.com/x');
+  await page.getByRole('button', { name: '変更' }).click(); ok('変更の欄に、今の文字とリンクが入る', await page.getByRole('textbox', { name: '表示する文字' }).inputValue() === 'word' && await url.inputValue() === 'https://example.com/x'); await url.fill('https://example.org'); await page.keyboard.press('Enter');
   ok('リンク先の変更', /href="https:\/\/example.org\/"[^>]*>word</.test(await html()), await html());
-  await ed.locator('a').click(); await page.getByRole('button', { name: '外す' }).click();
+  await ed.locator('a').click(); await page.getByRole('button', { name: '削除' }).click();
   ok('外した後に文字が選ばれたままにならない', await page.evaluate(() => getSelection().isCollapsed));
   ok('リンクを外す', !/<a/.test(await html()) && /foo word tail/.test(await html()), await html());
-  await page.keyboard.press('Control+End'); await page.waitForTimeout(100); await page.getByRole('button', { name: 'リンク', exact: true }).click();
+  await page.keyboard.press('Control+End'); await page.waitForTimeout(100); ok('リンクから離れると消える', await page.locator('.link-popup').count() === 0); await page.getByRole('button', { name: 'リンク', exact: true }).click();
   await page.getByRole('textbox', { name: '表示する文字' }).fill('解説'); await url.fill('https://example.com'); await page.keyboard.press('Enter'); await page.keyboard.type('。');
   ok('文字ごとリンクを足す', /<a[^>]*>解説<\/a>。/.test(await html()), await html());
+  await ed.locator('a').click(); await page.getByRole('button', { name: '変更' }).click(); await page.getByRole('textbox', { name: '表示する文字' }).fill('説明書'); await page.keyboard.press('Enter');
+  ok('表示する文字の変更', /<a[^>]*>説明書<\/a>。/.test(await html()), await html());
+  await page.getByRole('button', { name: '横のパネルの幅' }).click(); await ed.locator('a').click(); await page.waitForTimeout(50);
+  ok('狭い幅でもリンクの窓がはみ出さない', await page.locator('.editor').evaluate(e => e.scrollWidth <= e.clientWidth)); await page.screenshot({ path: S + 'link3.png' });
+  await page.getByRole('button', { name: '整理ページの幅' }).click();
   await wipe(page, ed);
   await paste(ed, { html: '<h2 style="color:red">題</h2><p><span style="color:red;font-size:40px">赤い</span><b>太い</b><a href="https://example.com/">先</a><a href="javascript:alert(1)">悪</a></p><img src="https://example.com/x.png"><table><tr><td>表</td></tr></table>', text: 'x' });
   const h = await html();
@@ -200,11 +207,53 @@ async function tabs() {
   await k('Shift+Tab'); await is('変えた後も戻せる', 'x:24');
   await wipe(page, ed); await type('x'); await k('Home');
   await page.getByRole('button', { name: '字下げ', exact: true }).click(); await is('字下げのボタン', 'x:30');
-  await page.getByRole('button', { name: '見出し' }).click(); await is('見出しにしても字下げが残る', 'x:30');
+  await page.getByRole('button', { name: '文字の大きさ' }).click(); await page.getByRole('button', { name: '見出し' }).click(); await is('見出しにしても字下げが残る', 'x:30');
   await page.getByRole('button', { name: '字下げを戻す' }).click(); await is('戻すボタン', 'x:0');
   await k('Escape', 'Tab'); ok('EscのあとのTabは次へ移る', await ed.evaluate(e => e !== document.activeElement));
   await page.close();
 }
-const r = await Promise.allSettled([writing(), links(), pictures(), tabs()]);
+async function looks() {
+  const { page, ed, html } = await open();
+  const b = (name, exact = true) => page.getByRole('button', { name, exact });
+  const css = (text, prop) => ed.evaluate((e, [text, prop]) => { const w = document.createTreeWalker(e, 4); while (w.nextNode()) if (w.currentNode.data.includes(text)) return getComputedStyle(w.currentNode.parentElement)[prop]; }, [text, prop]);
+  const start = async () => { await wipe(page, ed); await page.keyboard.type('one two'); await page.keyboard.press('Control+Shift+ArrowLeft'); await page.waitForTimeout(60); };
+  const group = name => page.getByRole('group', { name, exact: true });
+  await start();
+  await b('文字の色').click(); await page.screenshot({ path: S + 'colors.png' }); await group('文字の色').last().getByRole('button', { name: '中くらいの赤' }).click();
+  ok('文字の色', await css('two', 'color') === 'rgb(204, 0, 0)' && await css('one', 'color') !== 'rgb(204, 0, 0)', await html());
+  await b('文字の色').click(); await group('背景の色').getByRole('button', { name: 'うすい黄' }).click();
+  ok('背景の色を足しても、文字の色が残る', await css('two', 'backgroundColor') === 'rgb(255, 242, 204)' && await css('two', 'color') === 'rgb(204, 0, 0)', await html());
+  await b('文字の大きさ').click(); await page.screenshot({ path: S + 'sizes.png' }); await b('特大').click();
+  ok('文字の大きさ', parseFloat(await css('two', 'fontSize')) > 25, await html());
+  await b('書体').click(); await page.screenshot({ path: S + 'fonts.png' }); await b('明朝').click();
+  ok('書体', /Mincho/.test(await css('two', 'fontFamily')), await html());
+  ok('ボタンに今の書体が出る', await b('書体').innerText() === '明朝');
+  await b('取り消し線').click(); ok('取り消し線', /<s>/.test(await html()), await html());
+  await page.screenshot({ path: S + 'looks.png' });
+  await page.keyboard.press('Control+c'); await page.keyboard.press('Control+End'); await page.keyboard.press('Enter'); await b('書式をクリア').click(); await page.keyboard.press('Control+v'); await page.waitForTimeout(150);
+  ok('コピーしても見た目が残る', (await html()).split('data-color="#cc0000"').length === 3, await html());
+  await page.keyboard.press('Control+a'); await b('書式をクリア').click();
+  ok('書式をクリア', !/<span|<s>|style/.test(await html()) && /one two/.test(await html()), await html());
+  await page.keyboard.press('Control+z'); ok('クリアも一度で戻せる', /data-color/.test(await html()) && /<s>/.test(await html()), await html());
+  await start(); await b('文字の色').click(); await group('文字の色').last().getByRole('button', { name: '中くらいの赤' }).click();
+  await b('文字の色').click(); await b('文字の色を標準に戻す').click(); ok('色を標準に戻すと跡が残らない', !/<span/.test(await html()), await html());
+  await wipe(page, ed); await b('文字の色').click(); await group('文字の色').last().getByRole('button', { name: '中くらいの青' }).click();
+  await page.keyboard.type('blue'); await page.keyboard.press('Enter'); await page.keyboard.type('next');
+  ok('これから打つ文字の色。次の行にも続く', await css('blue', 'color') === 'rgb(61, 133, 198)' && await css('next', 'color') === 'rgb(61, 133, 198)', await html());
+  await b('文字の大きさ').click(); await page.keyboard.press('Escape'); ok('Escで一覧を閉じる', await b('特大').count() === 0);
+  await b('文字をそろえる').click(); await b('中央にそろえる').click(); ok('中央にそろえる', await css('next', 'textAlign') === 'center' && await css('blue', 'textAlign') !== 'center', await html());
+  await page.keyboard.press('Control+Shift+e'); await page.keyboard.press('Control+Shift+l'); ok('左に戻す', !/data-align/.test(await html()), await html());
+  await b('引用').click(); ok('引用', /<blockquote><p[^>]*>.*next/.test(await html()), await html());
+  await page.keyboard.press('Home'); await page.keyboard.press('Tab'); ok('引用の中でも字下げ', /<blockquote><p[^>]*data-indent="1"/.test(await html()), await html());
+  await b('引用').click(); ok('引用をやめる', !/blockquote/.test(await html()), await html());
+  // 狭い幅
+  await b('横のパネルの幅').click(); ok('狭い幅では絞る', !await b('引用').isVisible() && await b('太字').isVisible()); await page.screenshot({ path: S + 'narrow2.png' });
+  await b('ほかの書式').click(); ok('押すと全部出る', await b('引用').isVisible() && await b('書体').isVisible());
+  await b('文字の色').click();
+  const e = await page.locator('.editor').boundingBox(), m = await page.locator('.panel-menu').boundingBox();
+  ok('狭い幅でも色の一覧がはみ出さない', m.x >= e.x && m.x + m.width <= e.x + e.width, JSON.stringify([e, m])); await page.screenshot({ path: S + 'narrow3.png' });
+  await page.close();
+}
+const r = await Promise.allSettled([writing(), links(), pictures(), tabs(), looks()]);
 for (const x of r) if (x.status === 'rejected') { bad++; console.log('FAILED', x.reason.message.slice(0, 600)); }
 await b.close(); console.log(bad ? `${bad} problem(s)` : 'all ok');
