@@ -74,9 +74,11 @@ describe('同じタブで移るので、書きかけを先に守る', () => {
     expect(openVideo).not.toHaveBeenCalled();
     expect(onError.mock.lastCall![0].message).toContain('学びノートを保存できていない');
   });
-  test('メモを直している途中なら、移らずに知らせる', async () => {
-    await show({}, 'memo'); await user.click(screen.getByRole('button', { name: '直す' })); await watch();
-    expect(openVideo).not.toHaveBeenCalled();
-    expect(onError.mock.lastCall![0].message).toContain('直している途中のメモ');
+  test('メモを直している途中でも移れる。直した文は残っている', async () => {
+    await show({}, 'memo'); await user.click(screen.getByRole('button', { name: '直す' }));
+    await user.type(screen.getByLabelText('メモの本文'), '直した文'); await watch();
+    expect(openVideo).toHaveBeenCalled();
+    expect(JSON.stringify(localStorage)).toContain('直した文');
+    localStorage.clear();
   });
 });

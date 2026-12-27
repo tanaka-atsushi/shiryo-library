@@ -61,7 +61,8 @@ test('今のデータがあれば、先に控えを取り、確かめてから�
   await press('この控えから戻す');
   const dialog = await screen.findByRole('dialog', { name: '控えから戻す' });
   expect(dialog).toHaveTextContent('置き換え');
-  expect(down.names().some(n => n.startsWith('data-'))).toBe(true);
+  expect(down.names().filter(n => n.startsWith('data-'))).toHaveLength(1);
+  expect(down.names()).not.toContain(files.find(f => f.name.startsWith('data-'))!.name); // 選んだ控えを、今の内容で上書きしない
   expect(await dump(db)).toEqual(before);
   await press('置き換える');
   await screen.findByText(/戻しました/);
@@ -78,7 +79,7 @@ test('先の控えを取れなければ、戻さない', async () => {
 test('画像が欠けていれば枚数を示す', async () => {
   const file = await fill(db); await backUp(db, NOW); await settings();
   await choose(asFiles().filter(f => f.name !== file));
-  expect(await screen.findByText(/画像が1枚見つかりません/)).toBeVisible();
+  expect(await screen.findByText(/画像が1枚、見つからないか壊れています/)).toBeVisible();
 });
 test('控えのないフォルダと、壊れた控えでは、戻すボタンを出さない', async () => {
   await settings();

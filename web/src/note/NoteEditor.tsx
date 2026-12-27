@@ -17,7 +17,6 @@ const BAD_TYPE = 'PNG、JPEG、WebP、GIFの画像を選んでください';
 export type Leaving = RefObject<(() => Promise<boolean>) | null>;
 /** 同じタブで別のページへ移る前に、書きかけを保存する。消える内容があれば、移らない理由を返す */
 export async function whyStay(leaving: Leaving): Promise<string> {
-  if (document.querySelector('.memos .editing')) return '直している途中のメモがあります。保存するかキャンセルしてから、もう一度押してください';
   if (leaving.current && !await leaving.current()) return '学びノートを保存できていないため、移りませんでした。ノートの案内を確かめてください';
   return '';
 }

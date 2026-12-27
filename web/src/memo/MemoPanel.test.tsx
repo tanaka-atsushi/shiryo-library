@@ -152,3 +152,18 @@ test('書きかけのメモは、画面ごと閉じても残り、追加する�
   await user.click(screen.getByRole('button', { name: 'メモを追加' }));
   expect(input()).toHaveValue(''); expect(localStorage.getItem('memo-draft-1')).toBeNull();
 });
+test('直している途中の時刻と本文は、画面が消えても残る。保存かキャンセルで消える', async () => {
+  const edit = async () => user.click(screen.getAllByRole('button', { name: '直す' })[1]!);
+  const again = async () => { cleanup(); await show(); };
+  await show(); await edit();
+  fireEvent.change(screen.getByLabelText('時刻'), { target: { value: '0:20' } });
+  fireEvent.change(screen.getByLabelText('メモの本文'), { target: { value: '直した文' } });
+  await again();
+  expect(screen.getByLabelText('時刻')).toHaveValue('0:20'); expect(screen.getByLabelText('メモの本文')).toHaveValue('直した文');
+  await user.click(screen.getByRole('button', { name: 'キャンセル' })); await again();
+  expect(screen.queryByLabelText('メモの本文')).toBeNull();
+  await edit(); fireEvent.change(screen.getByLabelText('メモの本文'), { target: { value: '直した文' } });
+  await user.click(screen.getByRole('button', { name: '保存' }));
+  await waitFor(() => expect(patch).toHaveBeenCalledWith(2, { timeSec: 10, body: '直した文' })); await again();
+  expect(screen.queryByLabelText('メモの本文')).toBeNull();
+});

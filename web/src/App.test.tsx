@@ -277,6 +277,18 @@ describe('同じタブで離れて戻ったとき', () => {
   test('頼まれなければ覚えない', async () => { await open(); expect(sessionStorage.getItem('place')).toBeNull(); });
 });
 
+test('保存が終わる前に別のテーマへ移っても、移った先の一覧が出る', async () => {
+  let saved!: () => void;
+  const patch = vi.spyOn(api, 'patchVideo').mockImplementation(() => new Promise(ok => { saved = () => ok(videos[1]!); }));
+  await open();
+  await user.click(screen.getByRole('button', { name: /二本目/ }));
+  await user.selectOptions(await screen.findByLabelText('視聴状況'), 'watching');
+  await user.click(within(screen.getByRole('navigation')).getByRole('button', { name: /研究/ }));
+  saved();
+  await new Promise(ok => setTimeout(ok, 50));
+  expect(await screen.findByRole('checkbox', { name: /統計学の基礎/ })).toBeVisible();
+  patch.mockRestore();
+});
 describe('検索', () => {
   const openVideo = vi.fn();
   beforeEach(() => {

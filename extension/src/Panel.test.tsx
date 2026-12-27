@@ -155,13 +155,14 @@ test('整理ページへは、書きかけを保存し終えてから移る。�
   await click('整理ページを開く'); expect(openLibraryPage).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/学びノートを保存できていない/)).toBeVisible();
 });
-test('メモを直している途中なら、移らずに知らせる。直し終えると移れる', async () => {
+test('直している途中のメモは、別の動画や整理ページへ移っても残る', async () => {
   vi.mocked(api.memos).mockResolvedValue([{ id: 1, videoId: 5, timeSec: 10, body: '前のメモ', createdAt: '', updatedAt: '' }]);
   await show(); openLibraryPage.mockClear(); await click('直す');
-  await click('整理ページを開く'); expect(openLibraryPage).not.toHaveBeenCalled();
-  expect(screen.getByText(/直している途中のメモ/)).toBeVisible();
-  await click('キャンセル'); await click('整理ページを開く');
-  expect(openLibraryPage).toHaveBeenCalledTimes(1); expect(screen.queryByText(/直している途中のメモ/)).toBeNull();
+  fireEvent.change(screen.getByLabelText('メモの本文'), { target: { value: '直した文' } });
+  page = null; await wait(600); expect(screen.queryByLabelText('メモの本文')).toBeNull();
+  page = { youtubeId: ID, title: '元の題名', time: 75, playing: false, ended: false }; await wait(1200);
+  expect(screen.getByLabelText('メモの本文')).toHaveValue('直した文');
+  await click('整理ページを開く'); expect(openLibraryPage).toHaveBeenCalledTimes(1);
 });
 test('アイコンをもう一度押すと、書きかけを保存し終えてからパネルを閉じる。保存できなければ、閉じずに知らせる', async () => {
   const close = vi.spyOn(window, 'close').mockImplementation(() => {});

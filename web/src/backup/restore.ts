@@ -1,8 +1,8 @@
-import { ApiError } from '../errors.ts';
 import { write, type LibraryDb } from '../store/db.ts';
 import { TYPES, detectImage } from '../store/images.ts';
 import { imagesOf, parseBackup, type Backup } from './format.ts';
 
+/** missingImagesは、見つからないか壊れている画像 */
 export type Checked = { backup: Backup; images: { file: string; blob: Blob }[]; missingImages: string[] };
 export type Counts = { videos: number; themes: number; memos: number; notes: number; images: number };
 export const countsOf = ({ backup: b, images }: Checked): Counts =>
@@ -18,11 +18,10 @@ export async function checkBackup(files: File[], data: File): Promise<Checked> {
   const byName = new Map(files.map(f => [f.name, f]));
   const images: Checked['images'] = [], missingImages: string[] = [];
   for (const file of imagesOf(backup)) {
-    const found = byName.get(file);
-    if (!found) { missingImages.push(file); continue; }
-    const bytes = await found.arrayBuffer();
-    const kind = detectImage(new Uint8Array(bytes));
-    if (!kind) throw new ApiError('invalid', `控えの中の ${file} は画像ではありません。別の場所に写した控えがあれば、そちらを選んでください`);
+    // 画像が1枚だめでも、ほかのメモやノートは戻せるようにする
+    const bytes = await byName.get(file)?.arrayBuffer().catch(() => null);
+    const kind = bytes && detectImage(new Uint8Array(bytes));
+    if (!kind) { missingImages.push(file); continue; }
     images.push({ file, blob: new Blob([bytes], { type: TYPES[kind] }) });
   }
   return { backup, images, missingImages };

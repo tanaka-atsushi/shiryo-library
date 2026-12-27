@@ -40,7 +40,7 @@ export function createYouTubeClient(opts: {
       res = await doFetch(`${base}/${method}?${query}`, {
         headers: { 'x-goog-api-key': opts.apiKey }, signal: AbortSignal.timeout(15_000),
       });
-      body = await res.json().catch(() => ({}));
+      body = await res.json().catch(e => { if (res.ok) throw e; return {}; }); // 途中で切れた答えを「動画なし」と読まない
     } catch {
       throw new YouTubeError('network');
     }

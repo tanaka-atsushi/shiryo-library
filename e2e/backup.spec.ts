@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { FAKE_KEY, enterKey, launch, libraryUrl, profileWithDownloads, reinstall, vid } from './extensionChrome.ts';
 import { expect, test } from './fixtures.ts';
@@ -39,6 +39,21 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   expect(text).toContain('左右対称の分布');
   expect(text).not.toContain(FAKE_KEY);
   expect(text).not.toContain('動画その1');
+
+  // フォルダが消えても、次に開いたときに、控え済みの画像も含めて書き直す
+  // Chromeは、ファイルがまだあるかを10秒に1回までしか調べない。普段の控えは1分以上あくので、ここでもあける
+  test.setTimeout(60_000);
+  rmSync(folder, { recursive: true });
+  await page.waitForTimeout(11_000);
+  await page.reload();
+  await expect.poll(() => existsSync(path.join(folder, data[0]!)), { timeout: 10_000 }).toBe(true);
+  expect(readdirSync(path.join(folder, 'images'))).toHaveLength(1);
+  // 変わりがなければ、開き直しても書かない
+  const written = statSync(path.join(folder, data[0]!)).mtimeMs;
+  await page.reload();
+  await expect(page.locator('.item')).toHaveCount(1);
+  await page.waitForTimeout(1500);
+  expect(statSync(path.join(folder, data[0]!)).mtimeMs).toBe(written);
 
   await reinstall(chrome);
   page = await chrome.context.newPage();

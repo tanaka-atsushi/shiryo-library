@@ -54,6 +54,11 @@ test.each([
   await expect(failing(status, reason).videos([V])).rejects.toMatchObject({ reason: want }));
 test('理由の名前が違っても、文面からキーの誤りと分かる', async () =>
   await expect(failing(400, 'badRequest', 'API key not valid.').videos([V])).rejects.toMatchObject({ reason: 'key' }));
+test('答えの途中で通信が切れたら、動画がないとはみなさない', async () => {
+  const cut = () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"items":')); c.error(new TypeError('cut')); } }));
+  await expect(client(async () => cut()).videos([V])).rejects.toMatchObject({ reason: 'network' });
+  await expect(client(async () => new Response('{', { status: 500 })).videos([V])).rejects.toMatchObject({ reason: 'temporary' });
+});
 test('通信できないときはnetworkとし、キーを漏らさない', async () => {
   const c = client(async u => { throw new TypeError(`fetch failed ${u}`); });
   const e = await c.videos([V]).catch((e: Error) => e) as Error & { reason: string };

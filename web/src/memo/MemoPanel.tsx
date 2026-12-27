@@ -25,6 +25,15 @@ function keepDraft(videoId: number, text: string) {
   } catch { /* 空きがなくても、書き続けられるようにする */ }
 }
 
+type Edit = { time: string; body: string };
+const editOf = (memoId: number) => `memo-draft-edit-${memoId}`;
+function readEdit(memoId: number): Edit | null {
+  try {
+    const e = JSON.parse(localStorage.getItem(editOf(memoId)) ?? 'null');
+    return typeof e?.time === 'string' && typeof e.body === 'string' ? e : null;
+  } catch { return null; }
+}
+
 /** Enterで送る。変換を確定するEnterと、改行のShift+Enterでは送らない */
 const onEnter = (send: () => void) => (e: KeyboardEvent) => {
   if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -79,6 +88,7 @@ export function MemoPanel({ videoId, getTime, goTo, onChanged, children }: Props
   async function remove(m: Memo) {
     try {
       await api.deleteMemo(m.id);
+      localStorage.removeItem(editOf(m.id));
       setMemos(old => old && old.filter(x => x.id !== m.id));
       onChanged();
     } catch (e) { setProblem((e as Error).message); }
@@ -124,7 +134,12 @@ export function MemoPanel({ videoId, getTime, goTo, onChanged, children }: Props
 function MemoRow({ memo: m, ...p }: {
   memo: Memo; reached: boolean; goTo: (sec: number) => void; onDelete: () => void; onSaved: (m: Memo) => void;
 }) {
-  const [edit, setEdit] = useState<{ time: string; body: string } | null>(null);
+  const [edit, setEdit] = useState(() => readEdit(m.id));
+  const change = (next: Edit) => {
+    setEdit(next);
+    try { localStorage.setItem(editOf(m.id), JSON.stringify(next)); } catch { /* 空きがなくても、直し続けられるようにする */ }
+  };
+  const finish = () => { setEdit(null); setProblem(''); localStorage.removeItem(editOf(m.id)); };
   const [problem, setProblem] = useState('');
   const busy = useRef(false);
   async function save() {
@@ -134,7 +149,7 @@ function MemoRow({ memo: m, ...p }: {
     busy.current = true;
     try {
       p.onSaved(await api.patchMemo(m.id, { timeSec, body: edit.body.trim() }));
-      setEdit(null); setProblem('');
+      finish();
     } catch (e) {
       setProblem((e as Error).message);
     } finally {
@@ -144,15 +159,15 @@ function MemoRow({ memo: m, ...p }: {
   if (edit) return (
     <li className="editing">
       <form onSubmit={e => { e.preventDefault(); save(); }}
-        onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { setEdit(null); setProblem(''); } }}>
+        onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) finish(); }}>
         <div className="row">
-          <input className="time" aria-label="時刻" placeholder="なし" value={edit.time} onChange={e => setEdit({ ...edit, time: e.target.value })} />
+          <input className="time" aria-label="時刻" placeholder="なし" value={edit.time} onChange={e => change({ ...edit, time: e.target.value })} />
           <textarea autoFocus aria-label="メモの本文" rows={1} maxLength={MAX} value={edit.body}
-            onChange={e => setEdit({ ...edit, body: e.target.value })} onKeyDown={onEnter(save)} />
+            onChange={e => change({ ...edit, body: e.target.value })} onKeyDown={onEnter(save)} />
         </div>
         {problem && <p role="alert" className="problem">{problem}</p>}
         <div className="row end">
-          <button type="button" className="second" onClick={() => { setEdit(null); setProblem(''); }}>キャンセル</button>
+          <button type="button" className="second" onClick={finish}>キャンセル</button>
           <button className="primary">保存</button>
         </div>
       </form>

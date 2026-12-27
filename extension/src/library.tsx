@@ -14,7 +14,7 @@ const Detail = (p: DetailProps) => <VideoInfo {...p} openVideo={openVideo} />;
 
 const db = await start(db => {
   const AllSettings = ({ onClose }: { onClose: () => void }) =>
-    <Settings onClose={onClose}><BackupSettings db={db} now={now} onRestored={() => { announceToAll(); refresh(db); }} /></Settings>;
+    <Settings onClose={onClose} onKey={() => { refresh(db); }}><BackupSettings db={db} now={now} onRestored={() => { announceToAll(); refresh(db); }} /></Settings>;
   return <App Detail={Detail} Settings={AllSettings} openVideo={openVideo} keepPlace footer={<BackupTime db={db} now={now} />} />;
 });
 // 片付けと取り直しは、画面を出した後に裏で行う

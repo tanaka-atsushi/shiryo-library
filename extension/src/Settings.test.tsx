@@ -7,15 +7,15 @@ const SECRET = 'SECRET-abcdefghijklmnop_1234';
 const user = userEvent.setup();
 let kept: Record<string, unknown>;
 beforeEach(() => {
-  kept = {};
+  kept = {}; onKey.mockReset();
   vi.stubGlobal('chrome', { storage: { local: {
     get: async (n: string) => n in kept ? { [n]: kept[n] } : {}, set: async (v: object) => { Object.assign(kept, v); },
     remove: async (n: string) => { delete kept[n]; }, setAccessLevel: async () => {},
   } } });
 });
 afterEach(() => vi.unstubAllGlobals());
-const onClose = vi.fn();
-const show = () => act(async () => { render(<Settings onClose={onClose} />); });
+const onClose = vi.fn(), onKey = vi.fn();
+const show = () => act(async () => { render(<Settings onClose={onClose} onKey={onKey} />); });
 const box = () => screen.getByLabelText(/^APIキー/);
 
 test('キーを保存すると入力欄は空になり、設定済みとだけ出る', async () => {
@@ -26,6 +26,7 @@ test('キーを保存すると入力欄は空になり、設定済みとだけ�
   await user.click(screen.getByRole('button', { name: '保存' }));
   expect(await screen.findByText('設定済み')).toBeVisible();
   expect(Object.values(kept)).toEqual([SECRET]);
+  expect(onKey).toHaveBeenCalledTimes(1); // 題名などをすぐ取り直す
   expect(box()).toHaveValue('');
   expect(document.body.innerHTML).not.toContain('SECRET');
 });

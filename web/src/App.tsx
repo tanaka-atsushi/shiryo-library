@@ -69,24 +69,27 @@ export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: 
   const [wide, setWide] = useState(false);
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
   const request = useRef(0);
+  const viewNow = useRef(view);
+  viewNow.current = view;
 
   const load = useCallback(async () => {
     const mine = ++request.current;
     // 数が多いと全部を読むのに時間がかかるので、テーマの順番を先に読んで並べる
+    const view = viewNow.current; // 保存を待つ間に別の一覧へ移っていても、今の一覧を読む
     const o = typeof view === 'number' ? await api.order(view) : [];
     if (mine !== request.current) return; // 古い応答で新しい表示を上書きしない
     setOrder(o);
     const [t, a] = await Promise.all([api.themes(), api.videos()]);
     if (mine !== request.current) return;
     setThemes(t); setAll(a); setLoaded(true);
-  }, [view]);
+  }, []);
   const fail = (e: unknown) => setToast({ text: (e as Error).message, bad: true });
   /** 変更してから読み直す */
   const run = async (action: () => Promise<unknown>, done?: string) => {
     try { await action(); if (done) setToast({ text: done }); } catch (e) { fail(e); }
     await load().catch(fail);
   };
-  useEffect(() => { load().catch(fail); }, [load]);
+  useEffect(() => { load().catch(fail); }, [view]);
   useEffect(() => { if (keepPlace) savePlace({ view, status, tag, selected, tab, q }); }, [view, status, tag, selected, tab, q]);
   useLibraryChange(() => { load().catch(fail); });
   const checkKey = () => { api.status().then(s => setHasKey(s.hasKey)).catch(fail); };

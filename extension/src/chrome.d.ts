@@ -3,7 +3,7 @@ declare namespace chrome {
   type Listen<A extends unknown[]> = { addListener(fn: (...args: A) => void): void };
   namespace downloads {
     function download(o: { url: string; filename: string; conflictAction: 'overwrite'; saveAs: boolean }): Promise<number>;
-    function search(o: { id: number }): Promise<{ state: 'in_progress' | 'interrupted' | 'complete'; error?: string }[]>;
+    function search(o: { id: number }): Promise<{ state: 'in_progress' | 'interrupted' | 'complete'; error?: string; filename: string; exists: boolean }[]>;
     function erase(o: { id: number }): Promise<number[]>;
     function setUiOptions(o: { enabled: boolean }): Promise<void>;
     const onChanged: Listen<[]> & { removeListener(fn: () => void): void };

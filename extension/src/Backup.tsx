@@ -71,7 +71,7 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
   });
   const start = async () => {
     if (isEmpty(await readAll(db, now()))) { await replace(); return; }
-    await run('今の内容の控えを取っています', async () => { await backUp(db, now(), { all: true }); setAsking(true); return ''; });
+    await run('今の内容の控えを取っています', async () => { await backUp(db, now(), { all: true, fresh: true }); setAsking(true); return ''; });
   };
 
   const backups = backupsIn(files);
@@ -96,7 +96,7 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
       {checked && n && (
         <div>
           <p>{when(checked.backup.exportedAt)}の控え: 動画{n.videos}本、テーマ{n.themes}個、メモ{n.memos}件、ノート{n.notes}件、画像{n.images}枚</p>
-          {checked.missingImages.length > 0 && <p className="problem">画像が{checked.missingImages.length}枚見つかりません。それ以外は戻せます。</p>}
+          {checked.missingImages.length > 0 && <p className="problem">画像が{checked.missingImages.length}枚、見つからないか壊れています。それ以外は戻せます。</p>}
           <button type="button" className="second" disabled={!!busy} onClick={start}>この控えから戻す</button>
         </div>
       )}
