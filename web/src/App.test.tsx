@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ImportResult, Theme, Video } from '../../shared/types.ts';
 import { App } from './App.tsx';
@@ -99,6 +99,29 @@ test('自動の並べ替えを選べ、自分の順番に戻せる', async () =>
   await user.selectOptions(screen.getByLabelText('並べ替え'), '自分の順番');
   expect(names()).toEqual(before);
   expect(sent).toEqual([]);
+});
+describe('並べ替えの記憶', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
+  test('選んだ並べ替えを、開き直しても使う', async () => {
+    await open();
+    await user.selectOptions(screen.getByLabelText('並べ替え'), '長い順');
+    cleanup();
+    await open();
+    expect(screen.getByLabelText('並べ替え')).toHaveDisplayValue('長い順');
+  });
+  test.each(['なくなった並べ替え', 'toString'])('知らない値「%s」が残っていたら自分の順番にする', async value => {
+    localStorage.setItem('sort', value);
+    await open();
+    expect(screen.getByLabelText('並べ替え')).toHaveDisplayValue('自分の順番');
+  });
+  test('ブラウザに保存できなくても並べ替えられる', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
+    await open();
+    await user.selectOptions(screen.getByLabelText('並べ替え'), '題名順');
+    expect(screen.getByLabelText('並べ替え')).toHaveDisplayValue('題名順');
+  });
 });
 test('複数選択してタグとテーマを付ける', async () => {
   await open();

@@ -10,7 +10,7 @@ import { api } from './api.ts';
 import { STATUS, displayName, importSummary } from './format.ts';
 import { BulkBar } from './library/BulkBar.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
-import { SORTS, sortVideos, type SortKey } from './library/sort.ts';
+import { SORTS, loadSort, saveSort, sortVideos, type SortKey } from './library/sort.ts';
 import { ThemeNav, type View } from './library/ThemeNav.tsx';
 import { VideoDetail } from './library/VideoDetail.tsx';
 import { VideoList } from './library/VideoList.tsx';
@@ -44,7 +44,7 @@ export function App() {
   const [view, setView] = useState<View>('all');
   const [status, setStatus] = useState<VideoStatus | ''>('');
   const [tag, setTag] = useState('');
-  const [sort, setSort] = useState<SortKey>('manual');
+  const [sort, setSort] = useState(loadSort);
   const [selected, setSelected] = useState<number | null>(null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [dialog, setDialog] = useState<Open>(null);
@@ -153,7 +153,7 @@ export function App() {
                 <option value="">すべてのタグ</option>
                 {allTags.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
-              <select aria-label="並べ替え" value={sort} onChange={e => setSort(e.target.value as SortKey)}>
+              <select aria-label="並べ替え" value={sort} onChange={e => { const key = e.target.value as SortKey; setSort(key); saveSort(key); }}>
                 {Object.entries(SORTS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
               </select>
             </div>

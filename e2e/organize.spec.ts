@@ -126,3 +126,12 @@ test('幅の狭い画面でも、絞り込みと並べ替えの欄が切れな�
   }
   await page.screenshot({ path: 'test-results/narrow.png' });
 });
+
+test('選んだ並べ替えは、再読み込みしても残る', async ({ page }) => {
+  await page.goto('/');
+  const sort = page.getByLabel('並べ替え', { exact: true });
+  await sort.selectOption({ label: '題名順' });
+  await page.reload();
+  await expect(sort.locator('option:checked')).toHaveText('題名順');
+  await expect.poll(async () => (await titles(page)).slice(0, 3)).toEqual(['動画その1', '動画その2', '動画その3']);
+});

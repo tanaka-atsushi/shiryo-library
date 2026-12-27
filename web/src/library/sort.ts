@@ -41,3 +41,15 @@ const ORDER: Record<Exclude<SortKey, 'manual'>, (a: Video, b: Video) => number> 
 
 export const sortVideos = (videos: Video[], key: SortKey): Video[] =>
   key === 'manual' ? videos : [...videos].sort(ORDER[key]);
+
+const STORAGE_KEY = 'sort';
+// ブラウザの設定で保存できないことがある。そのときは記憶せずに動かす
+export function loadSort(): SortKey {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved !== null && Object.hasOwn(SORTS, saved) ? saved as SortKey : 'manual';
+  } catch { return 'manual'; }
+}
+export function saveSort(key: SortKey) {
+  try { localStorage.setItem(STORAGE_KEY, key); } catch { /* 上の理由で何もしない */ }
+}
