@@ -34,4 +34,4 @@ npm start
 
 ## 開発
 
-`npm run dev`（開発用の起動）、`npm test`、`npm run typecheck`、`npm run e2e`（Microsoft Edgeを使用。模擬のYouTubeで動きます）
+`npm run dev`（開発用の起動）、`npm test`、`npm run typecheck`、`npm run e2e`（Google Chromeを使用。模擬のYouTubeで動きます）

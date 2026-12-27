@@ -12,7 +12,7 @@ export default defineConfig({
   testDir: 'e2e',
   workers: 2,
   timeout: 30_000,
-  use: { channel: 'msedge', viewport: { width: 1440, height: 900 }, locale: 'ja-JP' },
+  use: { channel: 'chrome', viewport: { width: 1440, height: 900 }, locale: 'ja-JP' },
   projects: Object.entries(PORTS).map(([name, port]) => ({
     name, testMatch: `${name}.spec.ts`, use: { baseURL: `http://localhost:${port}` },
   })),
