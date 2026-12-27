@@ -59,13 +59,9 @@ export function Controls({ player }: { player: RefObject<PlayerHandle | null> })
           onChange={e => { player.current?.setRate(Number(e.target.value)); }}>
           {RATES.map(r => <option key={r} value={r}>{r === 1 ? '標準の速さ' : `${r}倍速`}</option>)}
         </select>
-        <button className="second" aria-pressed={now?.controlsOpen ?? false} disabled={!now}
-          onClick={() => { player.current?.openControls(!now?.controlsOpen); refresh(); }}>字幕・画質・全画面</button>
         <span className="clock">{formatTime(time)} / {formatTime(duration)}</span>
       </div>
-      {now?.controlsOpen
-        ? <p className="guide" role="status">↑ 映像にマウスを乗せてください。右上に字幕と画質、右下に全画面のボタンが出ます。</p>
-        : <p className="hint">再生中は、映像の下のほうか右上にマウスを置くとYouTubeの操作部分が出ます。映像を押すと停止・再生します。</p>}
+      <p className="hint">再生中は、映像の下のほうか右上にマウスを置くとYouTubeの操作部分が出ます。映像を押すと停止・再生します。</p>
     </div>
   );
 }

@@ -9,7 +9,7 @@ const SEEK = 1500; // 押してからこの間に再生状態が動けば、位�
 
 export function watchMouse(box: HTMLElement, toggle: () => void) {
   let mode: 'free' | 'playing' | 'paused' = 'free'; // freeは再生前、広告中、見終わった後
-  let opened = false, held = false, inside = false, pressedAt = -SEEK, wait = EVERY;
+  let held = false, inside = false, pressedAt = -SEEK, wait = EVERY;
   let last = { x: -1, y: -1, w: 0, h: 0 };
   let timer: ReturnType<typeof setTimeout>;
 
@@ -23,8 +23,7 @@ export function watchMouse(box: HTMLElement, toggle: () => void) {
   function set(on: boolean) {
     clearTimeout(timer);
     box.dataset.mouse = on ? 'on' : 'off';
-    box.dataset.open = String(opened);
-    if (on && mode === 'playing' && !opened && !held) timer = setTimeout(glance, wait);
+    if (on && mode === 'playing' && !held) timer = setTimeout(glance, wait);
   }
   /** 届けている間はマウスの位置が分からないので、一瞬だけこちらで受け取って確かめる */
   function glance() {
@@ -32,7 +31,7 @@ export function watchMouse(box: HTMLElement, toggle: () => void) {
     wait = Math.min(wait * 2, SLOWEST);
     timer = setTimeout(() => set(true), GLANCE);
   }
-  const decide = () => set(mode === 'free' || opened || held || (mode === 'playing' && onControls()));
+  const decide = () => set(mode === 'free' || held || (mode === 'playing' && onControls()));
 
   const move = (e: MouseEvent) => { if (box.dataset.mouse === 'on' && mode !== 'playing') return; read(e); wait = EVERY; decide(); };
   const focused = () => {
@@ -49,7 +48,7 @@ export function watchMouse(box: HTMLElement, toggle: () => void) {
     decide();
   });
   const enter = () => { inside = true; };
-  const leave = () => { opened = held = inside = false; last.y = -1; decide(); };
+  const leave = () => { held = inside = false; last.y = -1; decide(); };
   const click = (e: MouseEvent) => {
     if (e.target !== box || box.dataset.mouse === 'on') return; // プレイヤーの中で押したもの
     read(e);
@@ -75,9 +74,6 @@ export function watchMouse(box: HTMLElement, toggle: () => void) {
       mode = data === 1 ? 'playing' : data === 2 ? 'paused' : 'free';
       decide();
     },
-    /** 次にマウスが離れるまで、どこでも届ける */
-    open(on: boolean) { opened = on; decide(); },
-    isOpen: () => opened,
     dispose() {
       clearTimeout(timer);
       box.removeEventListener('mouseenter', enter);
