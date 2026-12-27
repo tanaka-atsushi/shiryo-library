@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { COLORS, WIDTHS } from '../../../shared/ink.ts';
 import type { Stroke } from '../../../shared/types.ts';
-import { imageUrl, type Picture } from '../note/ImageBlock.tsx';
+import type { Picture } from '../note/ImageBlock.tsx';
+import { useImageUrl } from '../note/useImageUrl.ts';
 import { toImagePoint } from './geometry.ts';
 import { InkLayer } from './InkLayer.tsx';
 import { useInk } from './useInk.ts';
@@ -14,6 +15,7 @@ let lastChoice: Choice = { tool: 'pen', pen: { color: COLORS.赤!, width: 1 }, m
 
 export function InkDialog({ picture: b, onChange, onClose }: { picture: Picture; onChange: (ink: Stroke[]) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const url = useImageUrl(b.file);
   const [choice, setChoice] = useState(lastChoice);
   const ink = useInk(b.ink, onChange);
   const pointer = useRef<number | null>(null);
@@ -83,7 +85,7 @@ export function InkDialog({ picture: b, onChange, onClose }: { picture: Picture;
       </div>
       <div className="canvas" style={{ aspectRatio: `1 / ${b.ratio}`, width: `min(100%, ${74 / b.ratio}vh)` }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <img src={imageUrl(b.file)} alt="" draggable={false} />
+        <img src={url} alt="" draggable={false} />
         <InkLayer strokes={ink.strokes} ratio={b.ratio} />
       </div>
     </dialog>

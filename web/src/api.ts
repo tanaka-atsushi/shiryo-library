@@ -47,9 +47,12 @@ export const api = {
   /** 小さければ、画面を閉じても最後まで届く */
   saveNote: (videoId: number, baseRev: number, blocks: NoteBlock[]) => call<Note>('PUT', `/videos/${videoId}/note`, { baseRev, blocks }, [],
     new Blob([JSON.stringify(blocks)]).size < KEEPALIVE_MAX),
+  /** すぐ使えるURLか、読み込む途中の画像 */
+  image: (file: string): string | Promise<Blob> => `${origin}/api/images/${file}`,
   uploadImage: (image: Blob) => call<{ file: string }>('POST', '/images', image),
   createTheme: (name: string, parentId: number | null) => call<Theme>('POST', '/themes', { name, parentId }),
   renameTheme: (id: number, name: string) => call<Theme>('PATCH', `/themes/${id}`, { name }),
   deleteTheme: (id: number) => call('DELETE', `/themes/${id}`),
   orderTheme: (id: number, ids: number[]) => call('PUT', `/themes/${id}/order`, { ids }),
 };
+export type Api = typeof api;

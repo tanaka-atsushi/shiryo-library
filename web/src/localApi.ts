@@ -1,0 +1,100 @@
+import { api, type Api } from './api.ts';
+import { ApiError } from './errors.ts';
+import { write, type LibraryDb, type Tx } from './store/db.ts';
+import { readImage, saveImage } from './store/images.ts';
+import * as read from './store/input.ts';
+import * as memos from './store/memos.ts';
+import * as notes from './store/notes.ts';
+import * as themes from './store/themes.ts';
+import * as videos from './store/videos.ts';
+import { YouTubeError, type YouTubeClient } from './youtube/client.ts';
+import { importUrl } from './youtube/importUrl.ts';
+import { refreshVideos } from './youtube/refresh.ts';
+
+/** ytは、キーを後から設定しても使えるよう、そのたびに尋ねる */
+export type LocalDeps = { db: LibraryDb; yt: () => Promise<YouTubeClient | null>; now: () => Date };
+
+const YOUTUBE_FAILED = {
+  quota: '本日の取得上限に達しました。明日もう一度試してください',
+  key: 'APIキーが未設定か、正しくありません',
+  network: 'YouTubeに接続できませんでした。ネット接続を確かめてください',
+  temporary: 'YouTubeが一時的に応答できません。少し待ってから試してください',
+  notFound: 'YouTubeで見つかりませんでした',
+};
+function forScreen(e: unknown): ApiError {
+  if (e instanceof ApiError) return e;
+  if (e instanceof YouTubeError) return new ApiError(e.reason, YOUTUBE_FAILED[e.reason]);
+  const { name } = e as Error;
+  if (name === 'QuotaExceededError') return new ApiError('full', '保存できませんでした。パソコンの空き容量を確かめてください');
+  // 接続が閉じている。アドオンが更新された後の、古い画面で起きる
+  if (name === 'InvalidStateError') return new ApiError('outdated', 'アドオンが更新されました。この画面を読み直してください');
+  console.error(e);
+  return new ApiError('internal', '処理できませんでした。もう一度試してください');
+}
+/** 失敗を、画面に出せる文にする */
+const guard = async <T>(work: () => Promise<T>): Promise<T> => {
+  try { return await work(); } catch (e) { throw forScreen(e); }
+};
+
+/** アプリと通信する代わりに、Chromeの中の保存を使うapi */
+export function createLocalApi({ db, yt, now }: LocalDeps): Api {
+  const video = async (tx: LibraryDb | Tx, id: number) => {
+    const found = await videos.getVideo(tx, id, now());
+    if (!found) throw new ApiError('notFound', '動画が見つかりません');
+    return found;
+  };
+  return {
+    status: () => guard(async () => ({ hasKey: await yt() !== null })),
+    videos: theme => guard(() => videos.listVideos(db, now(), { themeId: theme })),
+    themes: () => guard(() => themes.listThemes(db)),
+    importUrl: (url, themeId, choose) => guard(async () =>
+      importUrl({ db, yt: await yt(), now }, { url: read.text(url, 'URL', 2000), themeId, choose })),
+    patchVideo: (id, p) => guard(async () => {
+      const patch = {
+        customName: read.opt(p.customName, v => read.orNull(v, x => read.text(x, '名前'))),
+        status: read.opt(p.status, read.status), positionSec: read.opt(p.positionSec, read.seconds),
+      };
+      return write(db, async tx => { await videos.updateVideo(tx, id, patch); return video(tx, id); });
+    }),
+    deleteVideo: id => guard(() => videos.deleteVideo(db, id)),
+    refreshVideo: id => guard(async () => {
+      const target = await video(db, id);
+      await refreshVideos({ db, yt: await yt(), now }, [target]);
+      return video(db, id);
+    }),
+    setTags: (id, list) => guard(async () => {
+      const tags = read.texts(list, 'タグ');
+      return write(db, async tx => { await videos.needVideo(tx, id); await videos.setTags(tx, id, tags); return video(tx, id); });
+    }),
+    orderVideos: ids => guard(() => videos.reorderVideos(db, read.ids(ids))),
+    bulk: (list, change) => guard(async () => {
+      const ids = read.ids(list), tags = read.opt(change.addTags, v => read.texts(v, 'タグ'));
+      await write(db, async tx => {
+        for (const id of ids) await videos.needVideo(tx, id);
+        if (change.addThemeId !== undefined) await themes.addToTheme(tx, change.addThemeId, ids);
+        if (change.removeThemeId !== undefined) await themes.removeFromTheme(tx, change.removeThemeId, ids);
+        if (tags) await videos.addTags(tx, ids, tags);
+      });
+    }),
+    memos: id => guard(async () => { await video(db, id); return memos.listMemos(db, id); }),
+    addMemo: (id, m) => guard(async () => memos.createMemo(db, id, { timeSec: read.timeSec(m.timeSec), body: read.memoBody(m.body) }, now())),
+    patchMemo: (id, p) => guard(async () => {
+      const patch: Partial<memos.MemoInput> = {};
+      if (p.timeSec !== undefined) patch.timeSec = read.timeSec(p.timeSec);
+      if (p.body !== undefined) patch.body = read.memoBody(p.body);
+      return memos.updateMemo(db, id, patch, now());
+    }),
+    deleteMemo: id => guard(() => memos.deleteMemo(db, id)),
+    note: id => guard(async () => { await video(db, id); return notes.getNote(db, id); }),
+    saveNote: (id, baseRev, blocks) => guard(async () => notes.saveNote(db, id, read.rev(baseRev), read.blocks(blocks), now())),
+    image: file => guard(() => readImage(db, file)),
+    uploadImage: image => guard(() => saveImage(db, image, now())),
+    createTheme: (name, parentId) => guard(async () => themes.createTheme(db, read.text(name, 'テーマの名前', 100), parentId)),
+    renameTheme: (id, name) => guard(async () => themes.updateTheme(db, id, { name: read.text(name, 'テーマの名前', 100) })),
+    deleteTheme: id => guard(() => themes.deleteTheme(db, id)),
+    orderTheme: (id, ids) => guard(() => themes.reorderTheme(db, id, read.ids(ids))),
+  };
+}
+
+/** 画面が使うapiを、Chromeの中の保存に切り替える */
+export const switchToLocal = (deps: LocalDeps) => { Object.assign(api, createLocalApi(deps)); };

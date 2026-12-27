@@ -3,18 +3,19 @@ import type { NoteBlock } from '../../../shared/types.ts';
 import { formatTime } from '../format.ts';
 import { InkDialog } from '../ink/InkDialog.tsx';
 import { InkLayer } from '../ink/InkLayer.tsx';
+import { useImageUrl } from './useImageUrl.ts';
 
 export type Picture = Extract<NoteBlock, { kind: 'image' }>;
-export const imageUrl = (file: string) => `/api/images/${file}`;
 
 export function ImageBlock({ block: b, goTo, onChange, onInk }: {
   block: Picture; goTo: (sec: number) => void; onChange: (patch: Partial<Picture>) => void; onInk: () => void;
 }) {
+  const url = useImageUrl(b.file);
   const [inking, setInking] = useState(false);
   return (
     <figure>
       <div className="pic" style={{ aspectRatio: `1 / ${b.ratio}` }}>
-        <img src={imageUrl(b.file)} alt={b.caption || '貼り付けた画像'} />
+        <img src={url} alt={b.caption || '貼り付けた画像'} />
         <InkLayer strokes={b.ink} ratio={b.ratio} />
       </div>
       <div className="cap">
