@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { loadApi, type YTPlayer } from './loadApi.ts';
+import { watchMouse } from './mouse.ts';
 
 export type PlayerState = { time: number; duration: number; playing: boolean; started: boolean; rate: number };
 export type PlayerHandle = {
@@ -9,6 +10,8 @@ export type PlayerHandle = {
   /** 停止中なら、止まったまま移る */
   move(sec: number, final: boolean): void;
   play(): void; pause(): void; setRate(rate: number): void;
+  /** マウスが離れるまで、YouTubeの操作部分を使えるようにする */
+  openControls(): void;
   /** 準備ができるまではnull */
   getState(): PlayerState | null;
 };
@@ -29,7 +32,7 @@ export function Player(props: Props) {
   const latest = useRef(props);
   latest.current = props;
   // 再生を始めるまでは、始める予定の位置を今の位置として扱う
-  const s = useRef({ player: null as YTPlayer | null, ready: false, started: false, playing: false, at: props.startSec, seekOnReady: false }).current;
+  const s = useRef({ player: null as YTPlayer | null, mouse: null as ReturnType<typeof watchMouse> | null, ready: false, started: false, playing: false, at: props.startSec, seekOnReady: false }).current;
 
   useImperativeHandle(ref, () => ({
     getTime: () => s.started ? s.player!.getCurrentTime() : s.at,
@@ -42,6 +45,7 @@ export function Player(props: Props) {
     move: (sec, final) => { s.at = sec; if (s.ready) s.player!.seekTo(sec, final); },
     play: () => { if (s.ready) s.player!.playVideo(); },
     setRate: rate => { if (s.ready) s.player!.setPlaybackRate(rate); },
+    openControls: () => s.mouse?.open(),
     getState: () => s.ready ? {
       time: s.started ? s.player!.getCurrentTime() : s.at, duration: s.player!.getDuration() || 0,
       playing: s.playing, started: s.started, rate: s.player!.getPlaybackRate() || 1,
@@ -52,6 +56,7 @@ export function Player(props: Props) {
   useEffect(() => {
     const box = host.current!;
     let alive = true;
+    const mouse = s.mouse = watchMouse(box, () => { if (s.playing) s.player!.pauseVideo(); else s.player!.playVideo(); });
     let timer: ReturnType<typeof setTimeout>;
     const fail = (p: PlayerProblem) => { if (alive) latest.current.onError(p); };
     loadApi().then(YT => {
@@ -70,6 +75,7 @@ export function Player(props: Props) {
           },
           onStateChange: ({ data }: { data: number }) => {
             if (!alive) return;
+            mouse.state(data);
             if (data !== 3) s.playing = data === 1; // 3は読み込み待ち
             if (data === 1) { s.started = true; latest.current.onPlay(); }
             else if (data === 2) latest.current.onPause();
@@ -81,6 +87,7 @@ export function Player(props: Props) {
     }, () => fail('offline'));
     return () => {
       alive = false;
+      mouse.dispose();
       clearTimeout(timer);
       try { s.player?.destroy(); } catch { /* 先に画面から外れていれば、片付けるものはない */ }
       box.replaceChildren();

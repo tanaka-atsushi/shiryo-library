@@ -202,3 +202,79 @@ describe('映像の下の操作バー', () => {
     expect(screen.queryByLabelText('再生位置')).toBeNull();
   });
 });
+
+describe('映像の上のマウス', () => {
+  const box = () => document.querySelector<HTMLElement>('.player')!;
+  const reaches = () => box().dataset.mouse === 'on'; // プレイヤーにマウスの動きが届くか
+  const at = (clientX: number, clientY: number) => fireEvent.mouseMove(box(), { clientX, clientY });
+  const start = async () => {
+    await show(); await yt.ready();
+    box().getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 }) as DOMRect;
+    expect(reaches()).toBe(true); // 再生前と広告中は、そのまま届ける
+    await yt.play();
+  };
+  test('再生中は、下のほうと右上でだけ届く', async () => {
+    await start();
+    at(300, 150); expect(reaches()).toBe(false);
+    at(300, 330); expect(reaches()).toBe(true);
+    fireEvent.mouseLeave(box()); expect(reaches()).toBe(false);
+    at(600, 20); expect(reaches()).toBe(true);
+    fireEvent.mouseLeave(box());
+    at(100, 20); expect(reaches()).toBe(false);
+  });
+  test('下から映像の中ほどへ戻ると、届かなくなる', async () => {
+    await start();
+    at(300, 330);
+    await yt.advance(510); expect(reaches()).toBe(false); // 位置を知るため、一瞬だけ受け取る
+    at(300, 150); await yt.advance(100); expect(reaches()).toBe(false);
+    at(300, 330); await yt.advance(510);
+    await yt.advance(50); expect(reaches()).toBe(true); // 動いていなければ、すぐ戻す
+    await yt.pause();
+  });
+  const pressInside = async () => {
+    const inner = box().querySelector('iframe') ?? box().appendChild(document.createElement('iframe'));
+    inner.tabIndex = 0; inner.focus();
+    window.dispatchEvent(new Event('blur'));
+    await yt.advance(10);
+  };
+  test('設定を開いたら、離れるまで届け続ける。下から素早く移って押しても同じ', async () => {
+    await start();
+    at(300, 330); // 右上へ移ったことは、まだ分かっていない
+    await pressInside(); await yt.advance(5000);
+    expect(reaches()).toBe(true);
+    await yt.advance(510); expect(reaches()).toBe(true);
+    fireEvent.mouseLeave(box()); expect(reaches()).toBe(false);
+    await yt.pause();
+  });
+  test('タイムバーで位置を動かしたときは、中ほどへ戻ると届かなくなる', async () => {
+    await start();
+    at(300, 330);
+    await pressInside();
+    await act(async () => yt.last().opts.events.onStateChange({ data: 3 }));
+    await yt.play();
+    await yt.advance(505); expect(reaches()).toBe(false);
+    at(300, 150); await yt.advance(100); expect(reaches()).toBe(false);
+    await yt.pause();
+  });
+  test('停止中は下でも届かず、ボタンで開くと離れるまで届く', async () => {
+    await start(); await yt.advance(300); await yt.pause();
+    at(300, 330); expect(reaches()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '字幕・画質・全画面' }));
+    expect(reaches()).toBe(true);
+    fireEvent.mouseLeave(box()); expect(reaches()).toBe(false);
+  });
+  test('映像を押すと停止と再生を切り替える', async () => {
+    await start();
+    fireEvent.click(box(), { clientX: 300, clientY: 150 });
+    expect(yt.last().pauseVideo).toHaveBeenCalledTimes(1);
+    await yt.pause();
+    fireEvent.click(box(), { clientX: 300, clientY: 150 });
+    expect(yt.last().playVideo).toHaveBeenCalledTimes(1);
+  });
+  test('読み込み待ちでは変えず、見終わったらプレイヤーに任せる', async () => {
+    await start(); at(300, 150);
+    await act(async () => yt.last().opts.events.onStateChange({ data: 3 }));
+    expect(reaches()).toBe(false);
+    await yt.end(); expect(reaches()).toBe(true);
+  });
+});

@@ -9,7 +9,7 @@ const HOLD = 500;
 
 /**
  * 映像の下に置く操作バー。
- * 映像にマウスを乗せて止めると、YouTubeの操作部分が残り続ける。外から止めれば残らない
+ * YouTubeの操作部分が出ているときに止めると、停止中ずっと残る。外から止めれば残らない
  */
 export function Controls({ player }: { player: RefObject<PlayerHandle | null> }) {
   const [now, setNow] = useState<PlayerState | null>(null);
@@ -59,9 +59,10 @@ export function Controls({ player }: { player: RefObject<PlayerHandle | null> })
           onChange={e => { player.current?.setRate(Number(e.target.value)); }}>
           {RATES.map(r => <option key={r} value={r}>{r === 1 ? '標準の速さ' : `${r}倍速`}</option>)}
         </select>
+        <button className="second" disabled={!now} onClick={() => player.current?.openControls()}>字幕・画質・全画面</button>
         <span className="clock">{formatTime(time)} / {formatTime(duration)}</span>
       </div>
-      <p className="hint">マウスを映像の外に置き、映像の上の表示が消えてからここで停止すると、映像だけが残ります。</p>
+      <p className="hint">再生中は、映像の下のほうか右上にマウスを置くとYouTubeの操作部分が出ます。映像を押すと停止・再生します。</p>
     </div>
   );
 }

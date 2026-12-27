@@ -12,7 +12,7 @@ test.beforeEach(async ({ page, request }) => {
 
 test('再生し、別の動画へ移って戻ると続きから始まる', async ({ page }) => {
   await choose(page, 20);
-  await player(page).click();
+  await page.locator('.player').click();
   await expect.poll(() => time(page)).toBeGreaterThan(8);
   await expect(page.getByLabel('視聴状況', { exact: true })).toHaveValue('watching');
   await choose(page, 21);
@@ -22,7 +22,7 @@ test('再生し、別の動画へ移って戻ると続きから始まる', async
 });
 test('再生したままページを読み直しても、続きから始まる', async ({ page }) => {
   await choose(page, 22);
-  await player(page).click();
+  await page.locator('.player').click();
   await expect.poll(() => time(page)).toBeGreaterThan(8);
   await page.reload();
   await choose(page, 22);
@@ -36,16 +36,16 @@ test('埋め込み禁止の動画では、プレイヤーを出さずYouTubeで�
 });
 test('時刻付きメモを残し、押すとその場面から再生し、読み直しても残る', async ({ page }) => {
   await choose(page, 30);
-  await player(page).click();
+  await page.locator('.player').click();
   await expect.poll(() => time(page)).toBeGreaterThan(5);
-  await player(page).click();
+  await page.locator('.player').click();
   const at = await time(page);
   await page.getByLabel('メモ', { exact: true }).fill('定義');
   await page.getByLabel('メモ', { exact: true }).press('Enter');
   const stamp = page.locator('.memos .stamp');
   await expect(stamp).toHaveText(`00:${String(at).padStart(2, '0')}`);
   await expect(page.locator('.item', { hasText: '動画その30' })).toContainText('メモ1件');
-  await player(page).click();
+  await page.locator('.player').click();
   await expect.poll(() => time(page)).toBeGreaterThan(at + 10);
   await stamp.click();
   expect(await time(page)).toBeLessThan(at + 8);
@@ -91,4 +91,17 @@ test('映像の外の操作バーで、再生、停止、コマ送り、移動�
   // バーは映像に重ねない（YouTubeの規約）
   const video = (await page.locator('.player').boundingBox())!, bar = (await page.locator('.controls').boundingBox())!;
   expect(bar.y).toBeGreaterThanOrEqual(video.y + video.height);
+});
+test('再生中は、映像の下のほうでだけプレイヤーにマウスが届く', async ({ page }) => {
+  await choose(page, 42);
+  await page.getByRole('button', { name: '再生', exact: true }).click();
+  await expect.poll(() => time(page)).toBeGreaterThan(1);
+  const r = (await page.locator('.player').boundingBox())!;
+  const under = () => page.evaluate(([x, y]) => (document.elementFromPoint(x, y) as HTMLElement).dataset.testid ?? 'box', [r.x + r.width / 2, r.y + r.height - 20]);
+  await page.mouse.move(r.x + r.width / 2, r.y + 150);
+  expect(await under()).toBe('box');
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height - 20);
+  await expect.poll(under).toBe('fake-player');
+  await page.mouse.move(r.x + r.width / 2, r.y + 150);
+  await expect.poll(async () => { await page.mouse.move(r.x + r.width / 2 + Math.random() * 20, r.y + 150); return page.locator('.player').getAttribute('data-mouse'); }).toBe('off');
 });
