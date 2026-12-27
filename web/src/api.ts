@@ -8,11 +8,11 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown, accept: number[] = []): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, accept: number[] = [], keepalive = false): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
-      method, ...(body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      method, keepalive, ...(body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError('offline', 'アプリに接続できません。起動しているか確かめてください');
@@ -30,7 +30,8 @@ export const api = {
   themes: () => call<Theme[]>('GET', '/themes'),
   importUrl: (url: string, themeId: number | null, choose?: Choose) =>
     call<ImportResult | { needsChoice: true }>('POST', '/import', { url, themeId, choose }, [409]),
-  patchVideo: (id: number, patch: VideoPatch) => call<Video>('PATCH', `/videos/${id}`, patch),
+  /** leavingは、画面を閉じる間際の通信に付ける */
+  patchVideo: (id: number, patch: VideoPatch, leaving = false) => call<Video>('PATCH', `/videos/${id}`, patch, [], leaving),
   deleteVideo: (id: number) => call('DELETE', `/videos/${id}`),
   refreshVideo: (id: number) => call<Video>('POST', `/videos/${id}/refresh`),
   setTags: (id: number, tags: string[]) => call<Video>('PUT', `/videos/${id}/tags`, { tags }),

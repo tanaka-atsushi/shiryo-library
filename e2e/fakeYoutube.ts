@@ -11,10 +11,10 @@ createServer((req, res) => {
   const send = (body: unknown) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
   if (url.pathname === '/videos') {
     const ids = url.searchParams.get('id')!.split(',');
-    // 13番は非公開の動画として扱う
+    // 13番は非公開、14番は埋め込み禁止の動画として扱う
     return send({ items: ids.filter(x => x !== id(13)).map(x => {
       const n = Number(x.replace(/v/g, ''));
-      return { id: x, status: { embeddable: true }, contentDetails: { duration: 'PT10M' }, snippet: {
+      return { id: x, status: { embeddable: n !== 14 }, contentDetails: { duration: 'PT10M' }, snippet: {
         title: `動画その${n}`, channelTitle: '見本チャンネル', publishedAt: '2026-01-01T00:00:00Z', thumbnails: { medium: { url: thumb(n) } } } };
     }) });
   }

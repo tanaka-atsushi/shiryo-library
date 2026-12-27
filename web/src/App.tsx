@@ -12,7 +12,7 @@ import { BulkBar } from './library/BulkBar.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
 import { SORTS, loadSort, saveSort, sortVideos, type SortKey } from './library/sort.ts';
 import { ThemeNav, type View } from './library/ThemeNav.tsx';
-import { VideoDetail } from './library/VideoDetail.tsx';
+import { VideoDetail } from './player/VideoDetail.tsx';
 import { VideoList } from './library/VideoList.tsx';
 
 type Open = null | { kind: 'url' } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
@@ -129,7 +129,7 @@ export function App() {
       {!hasKey && (
         <p className="banner">APIキーが未設定のため、新しい動画を取り込めません。READMEの「APIキーの準備」を見て設定してください。登録済みの動画の整理はできます。</p>
       )}
-      <div className="app">
+      <div className="app" data-dragging={dragging !== null}>
         <ThemeNav themes={themes} view={view} allCount={all.length} noneCount={all.filter(v => !v.themeIds.length).length}
           onView={changeView} onAddUrl={() => setDialog({ kind: 'url' })} onAddTheme={() => setDialog({ kind: 'newTheme', parentId: null })} />
         <section className="list" aria-label="動画一覧">
@@ -178,6 +178,10 @@ export function App() {
         </section>
         {current ? (
           <VideoDetail key={current.id} video={current} themes={themes} allTags={allTags}
+            onSaved={patch => {
+              const apply = (old: Video[]) => old.map(v => v.id === current.id ? { ...v, ...patch } : v);
+              setAll(apply); setThemed(apply);
+            }} onError={fail}
             onPatch={patch => run(() => api.patchVideo(current.id, patch))} onTags={tags => run(() => api.setTags(current.id, tags))}
             onLeaveTheme={id => run(() => api.bulk([current.id], { removeThemeId: id }))}
             onRefresh={() => run(() => api.refreshVideo(current.id))} onDelete={() => setDialog({ kind: 'deleteVideo', video: current })} />

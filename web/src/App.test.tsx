@@ -22,7 +22,7 @@ beforeEach(() => {
     if (init.method && init.method !== 'GET') sent.push({ key, body });
     const base: Record<string, Reply> = {
       'GET /api/status': { body: { hasKey: true } }, 'GET /api/themes': { body: themes },
-      'GET /api/videos': { body: videos }, 'GET /api/videos?theme=7': { body: videos.filter(v => v.themeIds.includes(7)) },
+      'GET /api/videos': { body: videos }, 'GET /api/videos/1/memos': { body: [] }, 'GET /api/videos/2/memos': { body: [] }, 'GET /api/videos?theme=7': { body: videos.filter(v => v.themeIds.includes(7)) },
     };
     const r = replies[key] ?? base[key] ?? { body: { ok: true } };
     const reply = typeof r === 'function' ? r(body) : r;

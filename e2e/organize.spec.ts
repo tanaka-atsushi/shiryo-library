@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures.ts';
 
 const vid = (n: number) => String(n).padStart(11, 'v');
 const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name });

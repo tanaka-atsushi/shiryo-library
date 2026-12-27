@@ -2,16 +2,31 @@ import { useRef, useState } from 'react';
 import type { Theme, Video, VideoStatus } from '../../../shared/types.ts';
 import type { VideoPatch } from '../api.ts';
 import { STATUS, displayName } from '../format.ts';
-import { Thumb } from './VideoList.tsx';
+import { Thumb } from '../library/VideoList.tsx';
+import { Player, type PlayerHandle, type PlayerProblem } from './Player.tsx';
+import { usePlayback } from './usePlayback.ts';
+
+const PROBLEMS: Record<PlayerProblem, string> = {
+  blocked: 'この動画は、投稿者の設定によりアプリ内で再生できません。',
+  gone: 'この動画は、非公開になったか削除されています。自分で付けた名前、タグ、メモは残ります。',
+  offline: 'プレイヤーを読み込めませんでした。ネット接続を確かめてください。',
+  other: 'この動画を再生できませんでした。',
+};
 
 export function VideoDetail({ video: v, ...p }: {
   video: Video; themes: Theme[]; allTags: string[];
   onPatch: (patch: VideoPatch) => void; onTags: (tags: string[]) => void;
+  onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void;
   onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
 }) {
   const [name, setName] = useState(v.customName ?? '');
   const [tag, setTag] = useState('');
   const savedName = useRef(v.customName ?? '');
+  const player = useRef<PlayerHandle>(null);
+  const [failed, setFailed] = useState<PlayerProblem | null>(null);
+  const problem = v.unavailable ? 'gone' : v.meta?.embeddable === false ? 'blocked' : failed;
+  const { stop, ...playback } = usePlayback(v, player, p.onSaved, p.onError);
+  const onYouTube = <a href={`https://www.youtube.com/watch?v=${v.youtubeId}`} target="_blank" rel="noopener">YouTubeで開く</a>;
   const saveName = () => {
     if (name.trim() === savedName.current) return; // Enterの直後にフォーカスが外れても、2回保存しない
     savedName.current = name.trim();
@@ -19,18 +34,25 @@ export function VideoDetail({ video: v, ...p }: {
   };
   return (
     <main className="detail">
-      <div className="screen"><Thumb video={v} /></div>
-      {v.unavailable && (
+      <div className="screen">
+        {problem ? <Thumb video={v} /> : (
+          <Player ref={player} youtubeId={v.youtubeId} startSec={v.positionSec} {...playback}
+            onError={x => { stop(); setFailed(x); }} />
+        )}
+      </div>
+      {problem && (
         <div className="notice">
-          <p>この動画は、非公開になったか削除されています。自分で付けた名前、タグ、メモは残ります。</p>
-          <button className="second" onClick={p.onRefresh}>再確認</button>
+          <p>{PROBLEMS[problem]}</p>
+          {problem === 'gone' && <button className="second" onClick={() => { setFailed(null); p.onRefresh(); }}>再確認</button>}
+          {(problem === 'offline' || problem === 'other') && <button className="second" onClick={() => setFailed(null)}>もう一度読み込む</button>}
+          {onYouTube}
         </div>
       )}
       <h2>{displayName(v)}</h2>
       <p className="meta">
         {v.customName && v.meta && <span>{v.meta.title}</span>}
         {v.meta && <span>{v.meta.channelTitle}</span>}
-        <a href={`https://www.youtube.com/watch?v=${v.youtubeId}`} target="_blank" rel="noopener">YouTubeで開く</a>
+        {!problem && onYouTube}
       </p>
       <div className="props">
         <select aria-label="視聴状況" value={v.status} onChange={e => p.onPatch({ status: e.target.value as VideoStatus })}>
