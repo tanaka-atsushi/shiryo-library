@@ -1,4 +1,4 @@
-import type { ImportResult, Theme, Video } from '../../shared/types.ts';
+import type { ImportResult, Memo, Theme, Video } from '../../shared/types.ts';
 
 export class ApiError extends Error {
   readonly code: string;
@@ -38,6 +38,10 @@ export const api = {
   orderVideos: (ids: number[]) => call('PUT', '/videos/order', { ids }),
   bulk: (ids: number[], change: { addThemeId?: number; removeThemeId?: number; addTags?: string[] }) =>
     call('POST', '/videos/bulk', { ids, ...change }),
+  memos: (videoId: number) => call<Memo[]>('GET', `/videos/${videoId}/memos`),
+  addMemo: (videoId: number, memo: Pick<Memo, 'timeSec' | 'body'>) => call<Memo>('POST', `/videos/${videoId}/memos`, memo),
+  patchMemo: (id: number, patch: Partial<Pick<Memo, 'timeSec' | 'body'>>) => call<Memo>('PATCH', `/memos/${id}`, patch),
+  deleteMemo: (id: number) => call('DELETE', `/memos/${id}`),
   createTheme: (name: string, parentId: number | null) => call<Theme>('POST', '/themes', { name, parentId }),
   renameTheme: (id: number, name: string) => call<Theme>('PATCH', `/themes/${id}`, { name }),
   deleteTheme: (id: number) => call('DELETE', `/themes/${id}`),

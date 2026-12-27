@@ -5,6 +5,7 @@ import { transaction } from './db.ts';
 import { UserError } from './errors.ts';
 import { importUrl } from './importUrl.ts';
 import * as read from './input.ts';
+import * as memos from './repo/memos.ts';
 import * as themes from './repo/themes.ts';
 import * as videos from './repo/videos.ts';
 import { YouTubeError, type YouTubeClient } from './youtube/client.ts';
@@ -125,6 +126,24 @@ function addRoutes(app: Hono, deps: { db: DatabaseSync; yt: YouTubeClient | null
     video(id);
     videos.setTags(db, id, tags);
     return c.json(video(id));
+  });
+
+  app.get('/api/videos/:id/memos', c => c.json(memos.listMemos(db, video(read.id(c.req.param('id'))).id)));
+  app.post('/api/videos/:id/memos', async c => {
+    const { id } = video(read.id(c.req.param('id')));
+    const b = await read.readBody(c);
+    return c.json(memos.createMemo(db, id, { timeSec: read.timeSec(b.timeSec ?? null), body: read.memoBody(b.body) }, now()));
+  });
+  app.patch('/api/memos/:id', async c => {
+    const b = await read.readBody(c);
+    const patch: Partial<memos.MemoInput> = {};
+    if (b.timeSec !== undefined) patch.timeSec = read.timeSec(b.timeSec);
+    if (b.body !== undefined) patch.body = read.memoBody(b.body);
+    return c.json(memos.updateMemo(db, read.id(c.req.param('id')), patch, now()));
+  });
+  app.delete('/api/memos/:id', c => {
+    memos.deleteMemo(db, read.id(c.req.param('id')));
+    return c.json({ ok: true });
   });
 
   app.get('/api/themes', c => c.json(themes.listThemes(db)));

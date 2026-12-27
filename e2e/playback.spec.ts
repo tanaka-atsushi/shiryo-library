@@ -34,3 +34,32 @@ test('埋め込み禁止の動画では、プレイヤーを出さずYouTubeで�
   await expect(page.getByRole('link', { name: 'YouTubeで開く' })).toHaveAttribute('href', /watch\?v=v+14$/);
   await expect(player(page)).toHaveCount(0);
 });
+test('時刻付きメモを残し、押すとその場面から再生し、読み直しても残る', async ({ page }) => {
+  await choose(page, 30);
+  await player(page).click();
+  await expect.poll(() => time(page)).toBeGreaterThan(5);
+  await player(page).click();
+  const at = await time(page);
+  await page.getByLabel('メモ', { exact: true }).fill('定義');
+  await page.getByLabel('メモ', { exact: true }).press('Enter');
+  const stamp = page.locator('.memos .stamp');
+  await expect(stamp).toHaveText(`00:${String(at).padStart(2, '0')}`);
+  await expect(page.locator('.item', { hasText: '動画その30' })).toContainText('メモ1件');
+  await player(page).click();
+  await expect.poll(() => time(page)).toBeGreaterThan(at + 10);
+  await stamp.click();
+  expect(await time(page)).toBeLessThan(at + 8);
+  await page.screenshot({ path: 'test-results/memo.png' });
+  await page.reload();
+  await choose(page, 30);
+  await expect(page.locator('.memos')).toContainText('定義');
+});
+test('埋め込み禁止の動画では、メモの時刻からYouTubeをその位置で開く', async ({ page, context }) => {
+  await choose(page, 14);
+  await page.getByLabel('メモの時刻').fill('1:30');
+  await page.getByLabel('メモ', { exact: true }).fill('ここ');
+  await page.getByLabel('メモ', { exact: true }).press('Enter');
+  const opened = context.waitForEvent('request', r => r.url().includes('/watch?'));
+  await page.getByRole('button', { name: '01:30' }).click();
+  expect((await opened).url()).toMatch(/watch\?v=v+14&t=90s$/);
+});

@@ -64,3 +64,18 @@ test('想定外の失敗では内部の情報を出さない', async () => {
   expect(r.status).toBe(500);
   expect(JSON.stringify(r.body)).not.toContain('秘密');
 });
+test('メモの追加、修正、削除が通しで動き、誤った入力を断る', async () => {
+  const id = await addVideo(1);
+  const memo = (await call('POST', `/videos/${id}/memos`, { timeSec: 192.7, body: ' 定義\n2行目 ' })).body;
+  expect(memo).toMatchObject({ videoId: id, timeSec: 192, body: '定義\n2行目' });
+  expect((await call('PATCH', `/memos/${memo.id}`, { timeSec: null })).body.timeSec).toBeNull();
+  expect((await call('GET', `/videos/${id}/memos`)).body).toHaveLength(1);
+  for (const body of [{ timeSec: -1, body: 'x' }, { timeSec: 1, body: '  ' }, { timeSec: 1 }, { timeSec: '1', body: 'x' }]) {
+    expect((await call('POST', `/videos/${id}/memos`, body)).status).toBe(400);
+  }
+  expect((await call('PATCH', `/memos/${memo.id}`, { body: '' })).status).toBe(400);
+  expect((await call('POST', '/videos/99/memos', { timeSec: 1, body: 'x' })).status).toBe(404);
+  expect((await call('GET', '/videos/99/memos')).status).toBe(404);
+  expect((await call('DELETE', `/memos/${memo.id}`)).status).toBe(200);
+  expect((await call('GET', `/videos/${id}/memos`)).body).toEqual([]);
+});

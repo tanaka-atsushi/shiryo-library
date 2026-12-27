@@ -181,7 +181,7 @@ export function App() {
             onSaved={patch => {
               const apply = (old: Video[]) => old.map(v => v.id === current.id ? { ...v, ...patch } : v);
               setAll(apply); setThemed(apply);
-            }} onError={fail}
+            }} onError={fail} onMemos={() => { load().catch(fail); }}
             onPatch={patch => run(() => api.patchVideo(current.id, patch))} onTags={tags => run(() => api.setTags(current.id, tags))}
             onLeaveTheme={id => run(() => api.bulk([current.id], { removeThemeId: id }))}
             onRefresh={() => run(() => api.refreshVideo(current.id))} onDelete={() => setDialog({ kind: 'deleteVideo', video: current })} />

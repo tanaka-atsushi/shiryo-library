@@ -9,7 +9,7 @@ body {
   margin: 0; background: var(--desk); color: var(--ink); font-variant-numeric: tabular-nums;
   font: 14px/1.6 "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", sans-serif;
 }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; text-align: left; }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
@@ -29,10 +29,10 @@ a { color: var(--blue); }
 .quiet { color: var(--soft); font-size: 12px; padding: 3px 6px; border-radius: 4px; }
 .quiet:hover { background: var(--wash); color: var(--ink); }
 .danger-text { color: var(--red); margin-top: 26px; }
-input:not([type=checkbox]), select {
+input:not([type=checkbox]), select, textarea {
   background: var(--wash); border: 1px solid transparent; border-radius: 6px; padding: 7px 10px; min-width: 0;
 }
-input:not([type=checkbox]):focus { background: #fff; border-color: var(--blue); }
+input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-color: var(--blue); }
 
 .nav { padding: 18px 0 14px 14px; overflow: auto; }
 .nav h1 { font-size: 17px; padding: 0 14px 14px 8px; }
@@ -95,6 +95,21 @@ input:not([type=checkbox]):focus { background: #fff; border-color: var(--blue); 
 .tag { background: var(--wash); border-radius: 4px; padding: 4px 4px 4px 9px; }
 .tag button { padding: 0 6px; color: var(--soft); }
 .tag-input { width: 120px; }
+.memo { margin-bottom: 26px; }
+.memo h3 { margin: 0 0 8px; font-size: 15px; }
+.memo textarea { flex: 1; resize: none; field-sizing: content; min-height: 38px; max-height: 240px; }
+.memo .time { width: 84px; }
+.compose { display: grid; gap: 8px; margin-bottom: 10px; }
+.compose .primary { flex: none; align-self: flex-start; }
+.check { display: flex; gap: 5px; align-items: center; font-size: 12px; color: var(--soft); }
+.memos li { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; gap: 8px; padding: 9px 6px; border-bottom: 1px solid var(--line); align-items: start; }
+.memos li.now { background: #fff9da; }
+.memos li.editing { display: block; }
+.memos form { display: grid; gap: 8px; }
+.memos .row { align-items: flex-start; }
+.memos .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.stamp { color: var(--blue); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; }
+.whole { color: var(--soft); padding: 0 4px; }
 .field label, dialog label { display: block; font-size: 12px; color: var(--soft); }
 .field input, dialog input, dialog select { display: block; width: 100%; margin: 4px 0 14px; font-size: 14px; color: var(--ink); }
 .notice { background: #fff3b5; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; }

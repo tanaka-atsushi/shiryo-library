@@ -21,8 +21,10 @@ export const texts = (v: unknown, what: string): string[] =>
   Array.isArray(v) && v.length <= 100 ? v.map(x => text(x, what, 100)) : bad(what);
 export const status = (v: unknown): VideoStatus =>
   v === 'unwatched' || v === 'watching' || v === 'watched' ? v : bad('視聴状況');
-export const seconds = (v: unknown): number =>
-  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : bad('再生位置');
+export const seconds = (v: unknown, what = '再生位置'): number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : bad(what);
+export const timeSec = (v: unknown): number | null => v === null ? null : Math.floor(seconds(v, '時刻'));
+export const memoBody = (v: unknown): string => text(v, 'メモ', 5000).trim() || bad('メモ');
 /** 省略されていればundefinedのまま返す */
 export const opt = <T>(v: unknown, read: (v: unknown) => T): T | undefined => v === undefined ? undefined : read(v);
 export const orNull = <T>(v: unknown, read: (v: unknown) => T): T | null => v === null ? null : read(v);

@@ -12,7 +12,7 @@ const onError = vi.fn(), onRefresh = vi.fn();
 const view = (id: number) => {
   const video = videos.find(v => v.id === id)!;
   return <VideoDetail key={id} video={video} themes={[]} allTags={[]} onPatch={() => {}} onTags={() => {}} onLeaveTheme={() => {}}
-    onRefresh={onRefresh} onDelete={() => {}} onError={onError}
+    onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}}
     onSaved={p => { videos = videos.map(v => v.id === id ? { ...v, ...p } : v); ui.rerender(view(shown)); }} />;
 };
 let ui: ReturnType<typeof render>, shown = 1;
@@ -27,6 +27,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   yt = installYT();
   patch = vi.spyOn(api, 'patchVideo').mockResolvedValue(sampleVideo);
+  vi.spyOn(api, 'memos').mockResolvedValue([]);
   onError.mockClear(); onRefresh.mockClear();
 });
 afterEach(() => { ui?.unmount(); yt.remove(); vi.useRealTimers(); vi.restoreAllMocks(); });

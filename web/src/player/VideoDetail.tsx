@@ -3,6 +3,7 @@ import type { Theme, Video, VideoStatus } from '../../../shared/types.ts';
 import type { VideoPatch } from '../api.ts';
 import { STATUS, displayName } from '../format.ts';
 import { Thumb } from '../library/VideoList.tsx';
+import { MemoPanel } from '../memo/MemoPanel.tsx';
 import { Player, type PlayerHandle, type PlayerProblem } from './Player.tsx';
 import { usePlayback } from './usePlayback.ts';
 
@@ -16,7 +17,7 @@ const PROBLEMS: Record<PlayerProblem, string> = {
 export function VideoDetail({ video: v, ...p }: {
   video: Video; themes: Theme[]; allTags: string[];
   onPatch: (patch: VideoPatch) => void; onTags: (tags: string[]) => void;
-  onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void;
+  onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; onMemos: () => void;
   onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
 }) {
   const [name, setName] = useState(v.customName ?? '');
@@ -26,6 +27,12 @@ export function VideoDetail({ video: v, ...p }: {
   const [failed, setFailed] = useState<PlayerProblem | null>(null);
   const problem = v.unavailable ? 'gone' : v.meta?.embeddable === false ? 'blocked' : failed;
   const { stop, ...playback } = usePlayback(v, player, p.onSaved, p.onError);
+  const screen = useRef<HTMLDivElement>(null);
+  /** その場面へ移る。アプリ内で再生できなければ、YouTubeをその位置で開く */
+  function goTo(sec: number) {
+    if (problem || !player.current) window.open(`https://www.youtube.com/watch?v=${v.youtubeId}&t=${sec}s`, '_blank', 'noopener');
+    else { player.current.seek(sec); screen.current?.scrollIntoView?.({ block: 'nearest' }); }
+  }
   const onYouTube = <a href={`https://www.youtube.com/watch?v=${v.youtubeId}`} target="_blank" rel="noopener">YouTubeで開く</a>;
   const saveName = () => {
     if (name.trim() === savedName.current) return; // Enterの直後にフォーカスが外れても、2回保存しない
@@ -34,7 +41,7 @@ export function VideoDetail({ video: v, ...p }: {
   };
   return (
     <main className="detail">
-      <div className="screen">
+      <div className="screen" ref={screen}>
         {problem ? <Thumb video={v} /> : (
           <Player ref={player} youtubeId={v.youtubeId} startSec={v.positionSec} {...playback}
             onError={x => { stop(); setFailed(x); }} />
@@ -72,6 +79,8 @@ export function VideoDetail({ video: v, ...p }: {
           <datalist id="all-tags">{p.allTags.map(t => <option key={t} value={t} />)}</datalist>
         </form>
       </div>
+      <MemoPanel videoId={v.id} goTo={goTo} onChanged={p.onMemos}
+        getTime={() => problem ? null : player.current?.getTime() ?? v.positionSec} />
       <form className="field" onSubmit={e => { e.preventDefault(); saveName(); }}>
         <label>自分用の名前<input value={name} maxLength={500} placeholder="付けると、一覧でこの名前を表示します"
           onChange={e => setName(e.target.value)} onBlur={saveName} /></label>
