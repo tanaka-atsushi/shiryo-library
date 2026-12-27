@@ -8,13 +8,14 @@ import type { Tab } from './detail.tsx';
 import { VideoInfo } from './VideoInfo.tsx';
 
 const user = userEvent.setup();
+const onError = vi.fn(), leaving = { current: null as null | (() => Promise<boolean>) };
 const openVideo = vi.fn(), onRefresh = vi.fn(), onPatch = vi.fn();
 const ID = sampleVideo.youtubeId;
 const show = async (over: Partial<Video> = {}, tab: Tab = 'note') => {
   await act(async () => {
     render(<VideoInfo video={{ ...sampleVideo, ...over }} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onLeaveTheme={() => {}}
-      onRefresh={onRefresh} onDelete={() => {}} onError={() => {}} onMemos={() => {}} onSaved={() => {}} tab={tab} onTab={() => {}}
-      wide={false} onWide={() => {}} leaving={{ current: null }} openVideo={openVideo} />);
+      onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}} onSaved={() => {}} tab={tab} onTab={() => {}}
+      wide={false} onWide={() => {}} leaving={leaving} openVideo={openVideo} />);
   });
 };
 beforeEach(() => {
@@ -23,12 +24,12 @@ beforeEach(() => {
     { id: 'b', kind: 'image', file: 'a.png', ratio: 0.5, timeSec: 388, caption: '図', ink: [] }] });
   vi.spyOn(api, 'memos').mockResolvedValue([{ id: 1, videoId: 1, timeSec: 75, body: '定義', createdAt: '', updatedAt: '' }]);
 });
-afterEach(() => { vi.restoreAllMocks(); openVideo.mockClear(); onRefresh.mockClear(); });
+afterEach(() => { vi.restoreAllMocks(); openVideo.mockClear(); onError.mockClear(); onRefresh.mockClear(); });
 
-test('YouTubeで見るを押すと、前回の位置から開く。開いているタブの位置は動かさない', async () => {
+test('YouTubeで見るを押すと、前回の位置から開く', async () => {
   await show({ positionSec: 548.7 });
   await user.click(screen.getByRole('button', { name: 'YouTubeで見る' }));
-  expect(openVideo).toHaveBeenCalledWith(ID, 548.7, true);
+  expect(openVideo).toHaveBeenCalledWith(ID, 548.7);
 });
 test('画像とメモの時刻を押すと、その場面を開く', async () => {
   await show();
@@ -54,4 +55,28 @@ test('利用不可の動画は知らせ、再確認できる', async () => {
   expect(screen.getByText(/非公開になったか削除されています/)).toBeVisible();
   await user.click(screen.getByRole('button', { name: '再確認' }));
   expect(onRefresh).toHaveBeenCalled();
+});
+describe('同じタブで移るので、書きかけを先に守る', () => {
+  const type = (text: string) => user.type(screen.getByLabelText('ノートの文章'), text);
+  const watch = () => user.click(screen.getByRole('button', { name: 'YouTubeで見る' }));
+
+  test('学びノートは、保存し終えてから移る', async () => {
+    let done!: () => void;
+    vi.spyOn(api, 'saveNote').mockImplementation((videoId, rev, blocks) => new Promise(ok => { done = () => ok({ videoId, rev: rev + 1, blocks, updatedAt: '' }); }));
+    await show(); await type('最後の一行'); await watch();
+    expect(openVideo).not.toHaveBeenCalled();
+    await act(async () => done());
+    expect(openVideo).toHaveBeenCalledTimes(1);
+  });
+  test('保存できなければ、移らずに知らせる', async () => {
+    vi.spyOn(api, 'saveNote').mockRejectedValue(new Error());
+    await show(); await type('最後の一行'); await watch();
+    expect(openVideo).not.toHaveBeenCalled();
+    expect(onError.mock.lastCall![0].message).toContain('学びノートを保存できていない');
+  });
+  test('メモを直している途中なら、移らずに知らせる', async () => {
+    await show({}, 'memo'); await user.click(screen.getByRole('button', { name: '直す' })); await watch();
+    expect(openVideo).not.toHaveBeenCalled();
+    expect(onError.mock.lastCall![0].message).toContain('直している途中のメモ');
+  });
 });

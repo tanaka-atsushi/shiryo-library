@@ -242,3 +242,37 @@ describe('学びノート', () => {
     expect(screen.getByRole('region', { name: '動画一覧' })).toBeVisible();
   });
 });
+test('開いているテーマをもう一度押しても、一覧が消えない', async () => {
+  await open();
+  await user.click(screen.getByRole('button', { name: /^研究/ }));
+  await waitFor(() => expect(document.querySelectorAll('.item')).toHaveLength(1));
+  await user.click(screen.getByRole('button', { name: /^研究/ }));
+  expect(document.querySelectorAll('.item')).toHaveLength(1);
+});
+describe('同じタブで離れて戻ったとき', () => {
+  const visit = async () => { cleanup(); render(<App Detail={VideoDetail} keepPlace />); await screen.findByRole('button', { name: /^研究/ }); };
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => sessionStorage.clear());
+
+  test('見ていた一覧、絞り込み、選んだ動画、書く場所に戻る', async () => {
+    await visit();
+    await user.click(screen.getByRole('button', { name: /^研究/ }));
+    await user.selectOptions(screen.getByLabelText('タグで絞り込む'), '重要');
+    await user.click(document.querySelector<HTMLElement>('.item .open')!);
+    await user.click(await screen.findByRole('tab', { name: /時刻メモ/ }));
+    await visit();
+    expect(await screen.findByRole('heading', { name: '研究' })).toBeVisible();
+    expect(await screen.findByRole('tab', { name: /時刻メモ/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByLabelText('タグで絞り込む')).toHaveValue('重要');
+  });
+  test('その間にテーマが消えていたら、すべての動画を出す', async () => {
+    replies['GET /api/videos?theme=99'] = { body: [] };
+    sessionStorage.setItem('place', JSON.stringify({ view: 99, status: '', tag: '', selected: null, tab: 'note' }));
+    await visit(); expect(await screen.findByRole('heading', { name: 'すべての動画' })).toBeVisible();
+  });
+  test('壊れた記録は使わない', async () => {
+    sessionStorage.setItem('place', '{'); await visit();
+    expect(screen.getByRole('heading', { name: 'すべての動画' })).toBeVisible();
+  });
+  test('頼まれなければ覚えない', async () => { await open(); expect(sessionStorage.getItem('place')).toBeNull(); });
+});

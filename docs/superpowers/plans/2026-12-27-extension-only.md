@@ -148,7 +148,7 @@ test('更新が重なっても、1回だけ通信する', async () => { await Pr
 
 **Files:** Create `extension/library.html`、`extension/src/library.tsx`、`extension/src/Settings.tsx`、`web/src/library/VideoInfo.tsx` / Modify `web/src/App.tsx`、`extension/vite.config.ts`、`extension/src/{Panel,youtubeTab}.*`、`extension/src/main.tsx` / Test `Settings.test.tsx`、`VideoInfo.test.tsx`、`e2e/library.spec.ts`
 
-**Interfaces — Produces:** `openVideo(youtubeId: string, sec: number): Promise<void>`（開いているタブがあれば移動、なければ新しいタブ。パネルも開く）
+**Interfaces — Produces:** `openVideo(youtubeId: string, sec: number): Promise<void>`（整理ページのタブのまま移る。パネルも開く）
 
 - [ ] **Step 1: 失敗するテストを書く**
 

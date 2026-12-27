@@ -4,12 +4,13 @@ declare namespace chrome {
   namespace tabs {
     type Tab = { id?: number; url?: string; title?: string; windowId: number; active?: boolean };
     function query(q: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<Tab[]>;
+    /** 呼び出したページのタブ */
+    function getCurrent(): Promise<Tab>;
     function create(o: { url: string }): Promise<Tab>;
     function update(id: number, o: { active?: boolean; url?: string }): Promise<Tab | undefined>;
   }
   namespace windows {
     function update(id: number, o: { focused: boolean }): Promise<unknown>;
-    function getCurrent(): Promise<{ id?: number }>;
   }
   namespace scripting {
     function executeScript<A extends unknown[], R>(o: { target: { tabId: number }; func: (...args: A) => R; args: A }): Promise<{ result?: R }[]>;

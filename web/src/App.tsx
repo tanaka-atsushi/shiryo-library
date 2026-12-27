@@ -9,8 +9,9 @@ import { reorderWithin } from '../../shared/order.ts';
 import { api } from './api.ts';
 import { STATUS, displayName, importSummary } from './format.ts';
 import { BulkBar } from './library/BulkBar.tsx';
-import type { DetailProps, Tab } from './library/detail.tsx';
+import type { DetailProps } from './library/detail.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
+import { loadPlace, savePlace, startPlace } from './library/place.ts';
 import { SORTS, loadSort, saveSort, sortVideos, type SortKey } from './library/sort.ts';
 import { ThemeNav, type View } from './library/ThemeNav.tsx';
 import { VideoList } from './library/VideoList.tsx';
@@ -36,23 +37,26 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   return sortableKeyboardCoordinates(event, { ...args, context: { ...args.context, droppableContainers: videosOnly } });
 };
 
-/** Settingsを渡すと、APIキーなどの設定を画面から開ける */
-export function App({ Detail, Settings }: { Detail: ComponentType<DetailProps>; Settings?: ComponentType<{ onClose: () => void }> }) {
+/** Settingsを渡すと、APIキーなどの設定を画面から開ける。keepPlaceなら、同じタブで離れて戻ったときに、見ていた場所から始める */
+export function App({ Detail, Settings, keepPlace = false }: {
+  Detail: ComponentType<DetailProps>; Settings?: ComponentType<{ onClose: () => void }>; keepPlace?: boolean;
+}) {
+  const [from] = useState(keepPlace ? loadPlace : startPlace);
   const [hasKey, setHasKey] = useState(true);
   const [themes, setThemes] = useState<Theme[]>([]);
   const [all, setAll] = useState<Video[]>([]);
   const [order, setOrder] = useState<number[]>([]); // 開いているテーマの順番
   const [loaded, setLoaded] = useState(false);
-  const [view, setView] = useState<View>('all');
-  const [status, setStatus] = useState<VideoStatus | ''>('');
-  const [tag, setTag] = useState('');
+  const [view, setView] = useState(from.view);
+  const [status, setStatus] = useState(from.status);
+  const [tag, setTag] = useState(from.tag);
   const [sort, setSort] = useState(loadSort);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState(from.selected);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [dialog, setDialog] = useState<Open>(null);
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
-  const [tab, setTab] = useState<Tab>('note');
+  const [tab, setTab] = useState(from.tab);
   const [wide, setWide] = useState(false);
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
   const request = useRef(0);
@@ -74,6 +78,7 @@ export function App({ Detail, Settings }: { Detail: ComponentType<DetailProps>; 
     await load().catch(fail);
   };
   useEffect(() => { load().catch(fail); }, [load]);
+  useEffect(() => { if (keepPlace) savePlace({ view, status, tag, selected, tab }); }, [view, status, tag, selected, tab]);
   useLibraryChange(() => { load().catch(fail); });
   const checkKey = () => { api.status().then(s => setHasKey(s.hasKey)).catch(fail); };
   useEffect(checkKey, []);
@@ -95,10 +100,15 @@ export function App({ Detail, Settings }: { Detail: ComponentType<DetailProps>; 
   const filtered = !!status || !!activeTag;
   const theme = themes.find(t => t.id === view);
   const current = all.find(v => v.id === selected);
+  const themeGone = loaded && typeof view === 'number' && !theme;
   // 表示から外れた動画を、気づかないまま操作しない
   const picked = [...checked].filter(id => shown.some(v => v.id === id));
 
-  const changeView = (v: View) => { setView(v); setOrder([]); setLoaded(false); setStatus(''); setTag(''); setChecked(new Set()); setWide(false); };
+  const changeView = (v: View) => {
+    if (v !== view) { setView(v); setOrder([]); setLoaded(false); } // 同じ一覧なら読み直さないので、消さない
+    setStatus(''); setTag(''); setChecked(new Set()); setWide(false);
+  };
+  useEffect(() => { if (themeGone) changeView('all'); }, [themeGone]);
   /** 学びノートを保存し終えてから移る */
   const select = async (id: number) => {
     if (id !== selected && leaving.current && !await leaving.current()) {

@@ -65,6 +65,7 @@ export async function attachPanel(cdp: CDPSession) {
   return {
     text: () => run('document.body.innerText') as Promise<string>,
     time: () => run(`document.querySelector('.compose .time')?.value`) as Promise<string>,
+    noteText: () => run(`document.querySelector('.note textarea')?.value`) as Promise<string>,
     memo: () => run(`document.querySelector('.compose textarea').value`) as Promise<string>,
     click: (name: string) => run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(name)}).click()`),
     write: async (text: string) => { await run(`document.querySelector('.compose textarea').focus()`); await send('Input.insertText', { text }); },

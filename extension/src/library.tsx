@@ -10,7 +10,7 @@ import { openVideo } from './youtubeTab.ts';
 
 const Detail = (p: DetailProps) => <VideoInfo {...p} openVideo={openVideo} />;
 
-const db = await start(<App Detail={Detail} Settings={Settings} />);
+const db = await start(<App Detail={Detail} Settings={Settings} keepPlace />);
 if (db) {
   // 片付けと取り直しは、画面を出した後に裏で行う
   try {

@@ -57,7 +57,7 @@ test.describe('整理ページ', () => {
     await page.screenshot({ path: 'test-results/ext-library-narrow.png' });
   });
 
-  test('YouTubeで見ると、メモの時刻から、動画と横のパネルが開く。2回目は同じタブで移る', async () => {
+  test('YouTubeで見ると、同じタブで動画と横のパネルが開き、書いた直後の文も残る。戻ると、選んでいた動画に帰る', async () => {
     const page = await enterKey(chrome);
     await page.getByRole('dialog').press('Escape');
     await addVideo(page, 1);
@@ -66,19 +66,22 @@ test.describe('整理ページ', () => {
     await page.getByLabel('メモの時刻').fill('2:05');
     await page.getByLabel('メモ', { exact: true }).fill('実例');
     await page.getByRole('button', { name: 'メモを追加' }).click();
-    const opened = chrome.context.waitForEvent('page');
+    await page.getByRole('tab', { name: '学びノート' }).click();
+    const tabs = chrome.context.pages().length;
+    await page.getByLabel('ノートの文章').fill('最後の一行');
     await page.getByRole('button', { name: 'YouTubeで見る' }).click();
-    const youtube = await opened;
-    // 開いた直後は外部につながらず失敗するので、模擬のページを読み込み直す
-    await expect.poll(() => youtube.reload().then(() => youtube.title(), () => '')).toBe('模擬の動画 - YouTube');
-    expect(youtube.url()).toBe(`https://www.youtube.com/watch?v=${vid(1)}`);
+    await expect(page).toHaveURL(`https://www.youtube.com/watch?v=${vid(1)}`);
+    expect(chrome.context.pages().length).toBe(tabs);
     const panel = await attachPanel(chrome.cdp);
     await expect.poll(panel.text).toContain('実例');
-    await page.bringToFront();
-    const before = chrome.context.pages().length;
+    expect(await panel.noteText()).toBe('最後の一行');
+
+    await page.goBack();
+    await expect(page.getByLabel('ノートの文章')).toHaveValue('最後の一行');
+    await page.getByRole('tab', { name: /時刻メモ/ }).click();
     await page.getByRole('button', { name: '02:05' }).click();
-    await expect.poll(() => youtube.evaluate(() => document.querySelector('video')!.currentTime)).toBe(125);
-    expect(chrome.context.pages().length).toBe(before);
+    await expect(page).toHaveURL(`https://www.youtube.com/watch?v=${vid(1)}&t=125s`);
+    expect(chrome.context.pages().length).toBe(tabs);
   });
 });
 

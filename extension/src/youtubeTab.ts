@@ -54,20 +54,13 @@ export const youtubeTab = {
 };
 export type YouTubeTab = typeof youtubeTab;
 
-/** 動画をYouTubeで開き、横のパネルも出す。resumeなら、開いているタブの今の位置を動かさない */
-export async function openVideo(youtubeId: string, sec: number, resume = false): Promise<void> {
-  const [tabs, here] = await Promise.all([chrome.tabs.query({ url: 'https://www.youtube.com/*' }), chrome.windows.getCurrent()]);
-  const same = tabs.filter(t => t.id !== undefined && videoIdOf(t.url) === youtubeId);
-  const tab = same.find(t => t.windowId === here.id) ?? same[0];
+/** 整理ページのタブのまま、動画をYouTubeで開き、横のパネルも出す。整理ページへは、Chromeの「戻る」で帰れる */
+export async function openVideo(youtubeId: string, sec: number): Promise<void> {
+  const here = await chrome.tabs.getCurrent();
   // パネルは、利用者が押した直後でないと開けない。開けなくても動画は見られるので、先へ進む
-  await chrome.sidePanel.open({ windowId: tab?.windowId ?? here.id! }).catch(() => {});
+  await chrome.sidePanel.open({ windowId: here.windowId }).catch(() => {});
   const at = Math.floor(sec);
-  const url = `https://www.youtube.com/watch?v=${youtubeId}${at ? `&t=${at}s` : ''}`;
-  if (!tab) { await chrome.tabs.create({ url }); return; }
-  await chrome.tabs.update(tab.id!, { active: true });
-  await chrome.windows.update(tab.windowId, { focused: true });
-  // 広告中や、休止中のタブでは動かせない
-  if (!resume && await run(tab.id!, youtubeId, at) === null) await chrome.tabs.update(tab.id!, { url });
+  await chrome.tabs.update(here.id!, { url: `https://www.youtube.com/watch?v=${youtubeId}${at ? `&t=${at}s` : ''}` });
 }
 
 /** 整理ページを開くか、開いているページへ移る。残すと整理ページが狭くなるので、横のパネルは閉じる */
