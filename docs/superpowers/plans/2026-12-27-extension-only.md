@@ -196,7 +196,9 @@ test.each(['壊れたJSON', '新しすぎる形式', '画像でないファイ�
 - [ ] **Step 4:** `e2e` で、控えを取る → アドオンを削除 → 入れ直す → 戻す、を通す。使い捨てのプロフィールと保存先を使う。
 - [ ] **Step 5:** コミットする。
 
-### Task 7: 今のアプリからの引っ越し
+### Task 7: 今のアプリからの引っ越し（取りやめ）
+
+> 2026-12-28、利用者の判断で取りやめ。今のアプリのデータは本番のものではなかったため。以下は記録として残す。
 
 **Files:** Create `web/src/backup/migrate.ts` / Modify `Settings.tsx` / Test `migrate.test.ts`、`e2e/migrate.spec.ts`
 

@@ -1,0 +1,60 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { FAKE_KEY, enterKey, launch, libraryUrl, profileWithDownloads, reinstall, vid } from './extensionChrome.ts';
+import { expect, test } from './fixtures.ts';
+import { paste } from './paste.ts';
+
+test('控えを取り、アドオンを削除して入れ直しても、控えから元に戻せる', async () => {
+  const { profile, downloads } = profileWithDownloads();
+  const chrome = await launch(profile, true);
+  const folder = path.join(downloads, '資料ライブラリの控え');
+  let page = await enterKey(chrome);
+  await page.getByRole('dialog').press('Escape');
+  await page.getByRole('button', { name: 'URLを追加' }).click();
+  await page.getByLabel('動画またはプレイリストのURL').fill(`https://youtu.be/${vid(1)}`);
+  await page.getByRole('button', { name: '追加', exact: true }).click();
+  await page.locator('.item .open').click();
+  await page.getByLabel('ノートの文章').fill('左右対称の分布');
+  await paste(page);
+  await page.getByLabel('画像の説明').fill('正規分布の図');
+  await expect(page.getByText('保存しました')).toBeVisible();
+  await page.getByRole('tab', { name: /時刻メモ/ }).click();
+  await page.getByLabel('メモの時刻').fill('2:05');
+  await page.getByLabel('メモ', { exact: true }).fill('実例');
+  await page.getByRole('button', { name: 'メモを追加' }).click();
+  await expect(page.getByRole('button', { name: '02:05' })).toBeVisible();
+
+  await page.getByRole('button', { name: '設定', exact: true }).click();
+  await page.getByRole('button', { name: '今すぐ控えを取る' }).click();
+  await expect(page.getByText('控えを取りました')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(/最後の控え/)).toBeVisible();
+  await page.screenshot({ path: 'test-results/ext-backup.png' });
+  // 2回目も同じ名前へ上書きし、写しを増やさない
+  await page.getByRole('button', { name: '今すぐ控えを取る' }).click();
+  await expect(page.getByText('控えを取りました')).toBeVisible();
+  const data = readdirSync(folder).filter(f => f.startsWith('data-'));
+  expect(data).toHaveLength(1);
+  expect(readdirSync(path.join(folder, 'images'))).toEqual([expect.stringMatching(/^[0-9a-f-]{36}\.png$/)]);
+  const text = readFileSync(path.join(folder, data[0]!), 'utf8');
+  expect(text).toContain('左右対称の分布');
+  expect(text).not.toContain(FAKE_KEY);
+  expect(text).not.toContain('動画その1');
+
+  await reinstall(chrome);
+  page = await chrome.context.newPage();
+  await page.goto(libraryUrl(chrome));
+  await expect(page.getByText('まだ動画がありません')).toBeVisible();
+  await page.getByRole('button', { name: '設定', exact: true }).click();
+  await page.getByLabel(/控えのフォルダ/).setInputFiles(folder);
+  await expect(page.getByText(/動画1本、テーマ0個、メモ1件、ノート1件、画像1枚/)).toBeVisible();
+  await page.screenshot({ path: 'test-results/ext-restore.png' });
+  await page.getByRole('button', { name: 'この控えから戻す' }).click();
+  await expect(page.getByText(/控えから戻しました/)).toBeVisible();
+  await page.getByRole('button', { name: '閉じる' }).click();
+  await page.locator('.item .open').click();
+  await expect(page.getByLabel('ノートの文章').first()).toHaveValue('左右対称の分布');
+  await expect.poll(() => page.locator('.pic img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
+  await page.getByRole('tab', { name: /時刻メモ/ }).click();
+  await expect(page.getByRole('button', { name: '02:05' })).toBeVisible();
+  await chrome.context.close();
+});

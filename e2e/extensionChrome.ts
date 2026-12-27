@@ -1,4 +1,6 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { chromium, expect, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 
 export type Chrome = { context: BrowserContext; cdp: CDPSession; id: string };
@@ -7,8 +9,9 @@ export const vid = (n: number) => String(n).padStart(11, 'v');
 const watch = `<title>模擬の動画 - YouTube</title><div id="movie_player"><video></video></div>
 <script>const v = document.querySelector('video'); v.currentTime = 75;</script>`;
 
-/** アドオンを入れたChromeを、使い捨てのプロフィールで起動する。profileを渡すと、同じプロフィールで起動し直せる */
-export async function launch(profile = ''): Promise<Chrome> {
+/** アドオンを入れたChromeを、使い捨てのプロフィールで起動する。profileを渡すと、同じプロフィールで起動し直せる。
+ * ダウンロードは、普段はPlaywrightが使い捨ての場所で受け取る。realDownloadsなら、本物と同じ動きで、プロフィールに決めた場所へ保存する */
+export async function launch(profile = '', realDownloads = false): Promise<Chrome> {
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chrome', viewport: null, locale: 'ja-JP',
     ignoreDefaultArgs: ['--disable-extensions'], args: ['--enable-unsafe-extension-debugging', '--window-size=1440,900',
@@ -18,8 +21,24 @@ export async function launch(profile = ''): Promise<Chrome> {
   await context.route(u => /^https?:$/.test(u.protocol) && u.hostname !== '127.0.0.1', r =>
     r.request().url().startsWith('https://www.youtube.com/watch') ? r.fulfill({ contentType: 'text/html; charset=utf-8', body: watch }) : r.abort());
   const cdp = await context.browser()!.newBrowserCDPSession();
-  const { id } = await cdp.send('Extensions.loadUnpacked' as any, { path: process.env.E2E_EXTENSION }) as any;
-  return { context, cdp, id };
+  if (realDownloads) await cdp.send('Browser.setDownloadBehavior', { behavior: 'default' });
+  return { context, cdp, id: await install(cdp) };
+}
+const install = async (cdp: CDPSession): Promise<string> =>
+  (await cdp.send('Extensions.loadUnpacked' as any, { path: process.env.E2E_EXTENSION }) as any).id;
+/** アドオンを削除して、入れ直す。中の保存はすべて消える */
+export async function reinstall({ cdp, id }: Chrome) {
+  await cdp.send('Extensions.uninstall' as any, { id } as any);
+  await install(cdp);
+}
+/** 利用者のダウンロード先に触れないよう、保存先を使い捨ての場所に決めたプロフィールを作る */
+export function profileWithDownloads(): { profile: string; downloads: string } {
+  const profile = mkdtempSync(path.join(tmpdir(), 'ytlib-profile-')), downloads = mkdtempSync(path.join(tmpdir(), 'ytlib-downloads-'));
+  mkdirSync(path.join(profile, 'Default'));
+  writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({
+    download: { default_directory: downloads, prompt_for_download: false }, savefile: { default_directory: downloads },
+  }));
+  return { profile, downloads };
 }
 export const libraryUrl = (c: Chrome) => `chrome-extension://${c.id}/library.html`;
 

@@ -1,13 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Modal } from '../../web/src/library/dialogs.tsx';
 import { hasKey, removeKey, saveKey } from '../../web/src/youtube/key.ts';
 
-export function Settings({ onClose }: { onClose: () => void }) {
-  return <Modal title="設定" onClose={onClose}><ApiKey onClose={onClose} /></Modal>;
+export function Settings({ onClose, children }: { onClose: () => void; children?: ReactNode }) {
+  return (
+    <Modal title="設定" onClose={onClose}>
+      <ApiKey />
+      {children}
+      <div className="row end"><button type="button" className="second" onClick={onClose}>閉じる</button></div>
+    </Modal>
+  );
 }
 
 /** 保存したキーは画面へ戻さず、設定済みかどうかだけを出す */
-function ApiKey({ onClose }: { onClose: () => void }) {
+function ApiKey() {
   const [ready, setReady] = useState<boolean>();
   const [key, setKey] = useState('');
   const [problem, setProblem] = useState('');
@@ -35,7 +41,6 @@ function ApiKey({ onClose }: { onClose: () => void }) {
       </details>
       <p className="hint">キーはこのChromeの中だけに保存し、YouTubeへの問い合わせだけに使います。</p>
       <div className="row end">
-        <button type="button" className="second" onClick={onClose}>閉じる</button>
         {ready && <button type="button" className="second" onClick={() => run(removeKey)}>キーを消す</button>}
         <button className="primary">保存</button>
       </div>

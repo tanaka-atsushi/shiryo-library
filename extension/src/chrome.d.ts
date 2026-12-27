@@ -1,6 +1,13 @@
 // 使う機能だけの型
 declare namespace chrome {
   type Listen<A extends unknown[]> = { addListener(fn: (...args: A) => void): void };
+  namespace downloads {
+    function download(o: { url: string; filename: string; conflictAction: 'overwrite'; saveAs: boolean }): Promise<number>;
+    function search(o: { id: number }): Promise<{ state: 'in_progress' | 'interrupted' | 'complete'; error?: string }[]>;
+    function erase(o: { id: number }): Promise<number[]>;
+    function setUiOptions(o: { enabled: boolean }): Promise<void>;
+    const onChanged: Listen<[]> & { removeListener(fn: () => void): void };
+  }
   namespace tabs {
     type Tab = { id?: number; url?: string; title?: string; windowId: number; active?: boolean };
     function query(q: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<Tab[]>;

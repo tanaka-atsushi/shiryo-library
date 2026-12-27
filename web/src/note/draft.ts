@@ -16,3 +16,8 @@ export function readDraft(videoId: number): Draft | null {
     return Number.isInteger(d?.rev) && Array.isArray(d.blocks) ? d : null;
   } catch { return null; }
 }
+
+/** 控えから戻すと番号の指す動画が変わるので、ノートとメモの下書きをすべて捨てる */
+export function dropAllDrafts() {
+  for (const key of Object.keys(localStorage)) if (/^(note|memo)-draft-/.test(key)) localStorage.removeItem(key);
+}

@@ -3,7 +3,7 @@ import {
   type Announcements, type CollisionDetection, type DragEndEvent, type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import type { ImportResult, Theme, Video, VideoStatus } from '../../shared/types.ts';
 import { reorderWithin } from '../../shared/order.ts';
 import { api } from './api.ts';
@@ -38,8 +38,10 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
 };
 
 /** Settingsを渡すと、APIキーなどの設定を画面から開ける。keepPlaceなら、同じタブで離れて戻ったときに、見ていた場所から始める */
-export function App({ Detail, Settings, keepPlace = false }: {
+export function App({ Detail, Settings, keepPlace = false, footer }: {
   Detail: ComponentType<DetailProps>; Settings?: ComponentType<{ onClose: () => void }>; keepPlace?: boolean;
+  /** テーマの欄の一番下に出す */
+  footer?: ReactNode;
 }) {
   const [from] = useState(keepPlace ? loadPlace : startPlace);
   const [hasKey, setHasKey] = useState(true);
@@ -164,7 +166,7 @@ export function App({ Detail, Settings, keepPlace = false }: {
       <div className={wide && current ? 'app wide' : 'app'} data-dragging={dragging !== null}>
         <ThemeNav themes={themes} view={view} allCount={all.length} noneCount={all.filter(v => !v.themeIds.length).length}
           onView={changeView} onAddUrl={() => setDialog({ kind: 'url' })} onAddTheme={() => setDialog({ kind: 'newTheme', parentId: null })}
-          onSettings={Settings && (() => setDialog({ kind: 'settings' }))} />
+          onSettings={Settings && (() => setDialog({ kind: 'settings' }))} footer={footer} />
         <section className="list" hidden={wide && !!current} aria-label="動画一覧">
           <div className="tools">
             <h2>{view === 'all' ? 'すべての動画' : view === 'none' ? '未整理' : theme?.name}</h2>

@@ -199,3 +199,7 @@ dialog ol { margin: 8px 0; padding-left: 22px; }
   .app.wide .nav { grid-row: 1; }
   .app.wide .detail { display: block; overflow: auto; }
 }
+.nav .hint { padding: 6px 14px 0 10px; }
+.backup { border-top: 1px solid var(--line); margin: 18px 0; padding-top: 4px; }
+.backup h3 { font-size: 15px; margin: 14px 0 6px; }
+.backup > .second { margin-bottom: 4px; }

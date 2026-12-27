@@ -43,3 +43,36 @@ export const images = {
 
 /** テストごとに空の保存場所を作る。使う側で fake-indexeddb/auto を読み込む */
 export const freshDb = () => openLibrary({ name: crypto.randomUUID() });
+
+/** 模擬のダウンロード。保存した順に名前と中身を覚える。failはその名前を含むファイルで失敗させ、duringは書いている間に動かす */
+export function fakeDownloads() {
+  const files: { name: string; blob: Blob }[] = [];
+  const ui: { enabled: boolean }[] = [];
+  const items = new Map<number, { id: number; state: string; error?: string; filename: string }>();
+  const listeners = new Set<() => void>();
+  const fake = {
+    files, ui, fail: '', during: async () => {}, erased: [] as number[],
+    names: () => files.map(f => f.name.replace(/^.*?\//, '')),
+    downloads: {
+      async download(o: { url: string; filename: string; conflictAction: string; saveAs: boolean }) {
+        const { resolveObjectURL } = await import('node:buffer');
+        const id = items.size + 1, blob = resolveObjectURL(o.url) as unknown as Blob;
+        items.set(id, { id, state: 'in_progress', filename: '' });
+        const bytes = await blob.arrayBuffer();
+        await fake.during();
+        setTimeout(() => {
+          const bad = fake.fail && o.filename.includes(fake.fail);
+          items.set(id, { id, state: bad ? 'interrupted' : 'complete', error: bad ? 'FILE_NO_SPACE' : undefined, filename: `C:\\DL\\${o.filename.replaceAll('/', '\\')}` });
+          if (!bad) files.push({ name: o.filename, blob: new Blob([bytes], { type: blob.type }) });
+          listeners.forEach(fn => fn());
+        }, 1);
+        return id;
+      },
+      search: async ({ id }: { id: number }) => [items.get(id)!],
+      erase: async ({ id }: { id: number }) => { fake.erased.push(id); return [id]; },
+      setUiOptions: async (o: { enabled: boolean }) => { ui.push(o); },
+      onChanged: { addListener: (fn: () => void) => { listeners.add(fn); }, removeListener: (fn: () => void) => { listeners.delete(fn); } },
+    },
+  };
+  return fake;
+}

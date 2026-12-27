@@ -5,7 +5,7 @@ import { usedImages } from './notes.ts';
 export const MAX_IMAGE = 10 * 1024 * 1024;
 /** 自分で付けた名前だけを扱う。控えのファイル名にもなるため、フォルダの外を指す文字は入れない */
 export const IMAGE_NAME = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:png|jpg|webp|gif)$/;
-const TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+export const TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 type Kind = keyof typeof TYPES;
 const KEEP_MS = 24 * 3_600_000;
 

@@ -22,6 +22,8 @@ interface Schema extends DBSchema {
   images: { key: string; value: ImageRow };
   state: { key: string; value: unknown };
 }
+/** まだ控えていない変更。nは変更の回数、sinceはその始まり */
+export type Changes = { n: number; since: string };
 type Name = StoreNames<Schema>;
 export type LibraryDb = IDBPDatabase<Schema>;
 export type Tx = IDBPTransaction<Schema, Name[], 'readwrite'>;
@@ -64,6 +66,8 @@ export async function write<T>(db: LibraryDb | Tx, work: (tx: Tx) => Promise<T>)
   const tx = db.transaction(STORES, 'readwrite');
   try {
     const result = await work(tx);
+    const state = tx.objectStore('state'), old = await state.get('changes') as Changes | undefined;
+    await state.put({ n: (old?.n ?? 0) + 1, since: old?.since ?? new Date().toISOString() } satisfies Changes, 'changes');
     await tx.done;
     announce();
     return result;
