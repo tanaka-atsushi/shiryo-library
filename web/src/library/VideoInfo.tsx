@@ -1,3 +1,4 @@
+import { whyStay } from '../note/NoteEditor.tsx';
 import { GONE, Heading, Properties, Writing, type DetailProps } from './detail.tsx';
 import { Thumb } from './VideoList.tsx';
 
@@ -9,11 +10,8 @@ export function VideoInfo({ openVideo, ...p }: DetailProps & { openVideo: OpenVi
   const v = p.video;
   /** 整理ページを離れるので、書きかけが消えないときだけ移る */
   async function watch(sec: number) {
-    if (document.querySelector('.memos .editing')) {
-      p.onError(new Error('直している途中のメモがあります。保存するかキャンセルしてから、もう一度押してください'));
-    } else if (p.leaving.current && !await p.leaving.current()) {
-      p.onError(new Error('学びノートを保存できていないため、YouTubeへ移りませんでした。ノートの案内を確かめてください'));
-    } else openVideo(v.youtubeId, sec);
+    const why = await whyStay(p.leaving);
+    if (why) p.onError(new Error(why)); else openVideo(v.youtubeId, sec);
   }
   return (
     <main className="detail info-page">

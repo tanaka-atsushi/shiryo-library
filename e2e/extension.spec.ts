@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { enterKey, launch, openPanel, vid, type Chrome } from './extensionChrome.ts';
+import { attachPanel, enterKey, launch, libraryUrl, openPanel, vid, type Chrome } from './extensionChrome.ts';
 import { expect, test } from './fixtures.ts';
 
 let chrome: Chrome, youtube: Page;
@@ -36,18 +36,26 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await expect.poll(panel.time).toBe('01:15');
   expect(await youtube.evaluate(() => document.querySelector('video')!.paused)).toBe(false);
 
-  // 書いた直後でも、開いている整理ページへ移ってパネルが閉じ、書いた文も残る
-  await library.getByRole('tab', { name: '学びノート' }).click();
+  // 書いた直後でも、見ているタブのまま整理ページへ移ってパネルが閉じ、書いた文も残る。YouTubeとの往復でタブは増えない
+  await library.close();
   const pages = chrome.context.pages().length;
   await panel.note('最後の一行。');
   await panel.click('整理ページを開く');
   await expect.poll(panel.isOpen).toBe(false);
-  await expect.poll(() => library.evaluate(() => document.visibilityState)).toBe('visible');
+  await expect(youtube).toHaveURL(libraryUrl(chrome));
+  await youtube.locator('.item .open').click();
+  await expect(youtube.getByLabel('ノートの文章')).toHaveValue(/左右対称.*最後の一行。/);
+  await youtube.screenshot({ path: 'test-results/ext-after-close.png' });
+  await youtube.getByRole('button', { name: 'YouTubeで見る' }).click();
+  await expect(youtube).toHaveURL(/youtube\.com\/watch/);
+  const again = await attachPanel(chrome.cdp);
+  await expect.poll(again.text).toContain('ここが要点');
+  await again.click('整理ページを開く');
+  await expect.poll(again.isOpen).toBe(false);
+  await expect(youtube.getByLabel('ノートの文章')).toHaveValue(/最後の一行。/); // 選んでいた動画のまま
   expect(chrome.context.pages().length).toBe(pages);
-  await expect(library.getByLabel('ノートの文章')).toHaveValue(/左右対称.*最後の一行。/);
-  await library.screenshot({ path: 'test-results/ext-after-close.png' });
 });
-test('タブを移ると、見ているタブに合わせて変わる', async () => {
+test('タブを移ると、見ているタブに合わせて変わる。動画でないページからも、同じタブで整理ページへ移る', async () => {
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(2)}`);
   const panel = await openPanel(chrome);
   await expect.poll(panel.text).toContain('模擬の動画');
@@ -55,10 +63,12 @@ test('タブを移ると、見ているタブに合わせて変わる', async ()
   await expect.poll(panel.text).toContain('YouTubeで動画を開くと');
   await other.close();
   await expect.poll(panel.text).toContain('模擬の動画');
-  const opened = chrome.context.waitForEvent('page');
+  await youtube.goto('https://www.youtube.com/watch');
+  await expect.poll(panel.text).toContain('YouTubeで動画を開くと');
   await panel.click('整理ページを開く');
-  await expect((await opened).getByRole('heading', { name: '資料ライブラリ' })).toBeVisible();
+  await expect(youtube.getByRole('heading', { name: '資料ライブラリ' })).toBeVisible();
   await expect.poll(panel.isOpen).toBe(false);
+  expect(chrome.context.pages()).toHaveLength(1);
 });
 test('YouTubeの情報を1日1回更新する予約が入る', async () => {
   const worker = chrome.context.serviceWorkers()[0] ?? await chrome.context.waitForEvent('serviceworker');
@@ -86,7 +96,7 @@ test('狭いパネルでも、画像を貼って書き込める。書きかけ�
   await panel.shoot('test-results/panel-image.png');
   await panel.click('整理ページを開く');
   await expect.poll(panel.isOpen).toBe(false);
-  await youtube.bringToFront();
+  await youtube.goBack();
   const again = await openPanel(chrome);
   await expect.poll(() => again.count('.pic .ink path')).toBe(1);
   expect(await again.memo()).toBe('途中のメモ');

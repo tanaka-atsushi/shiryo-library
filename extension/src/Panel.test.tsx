@@ -130,19 +130,23 @@ test('書いてすぐ別の動画へ移っても、元の動画のノートに�
   expect(vi.mocked(api.saveNote).mock.calls).toEqual([[5, 0, [{ id: 'a', kind: 'text', text: '移る直前' }]]]);
   expect(screen.getByLabelText('ノートの文章')).toHaveValue('');
 });
-test('整理ページは、書きかけを保存し終えてから開く。保存できなければパネルを残す', async () => {
+test('整理ページへは、書きかけを保存し終えてから移る。保存できなければ、移らずに知らせる', async () => {
   await show(); openLibraryPage.mockClear();
   let done!: () => void;
   vi.mocked(api.saveNote).mockImplementationOnce((videoId, rev, blocks) => new Promise(ok => { done = () => ok({ videoId, rev: rev + 1, blocks, updatedAt: '' }); }));
   fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '直前' } });
   await click('整理ページを開く'); expect(openLibraryPage).not.toHaveBeenCalled();
-  await act(async () => done()); expect(openLibraryPage).toHaveBeenLastCalledWith(true);
+  await act(async () => done()); expect(openLibraryPage).toHaveBeenCalledTimes(1);
   vi.mocked(api.saveNote).mockRejectedValue(new Error());
   fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '失敗' } });
-  await click('整理ページを開く'); expect(openLibraryPage).toHaveBeenLastCalledWith(false);
+  await click('整理ページを開く'); expect(openLibraryPage).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/学びノートを保存できていない/)).toBeVisible();
 });
-test('メモを直している途中なら、整理ページを開いてもパネルを残す', async () => {
+test('メモを直している途中なら、移らずに知らせる。直し終えると移れる', async () => {
   vi.mocked(api.memos).mockResolvedValue([{ id: 1, videoId: 5, timeSec: 10, body: '前のメモ', createdAt: '', updatedAt: '' }]);
-  await show(); await click('直す');
-  await click('整理ページを開く'); expect(openLibraryPage).toHaveBeenLastCalledWith(false);
+  await show(); openLibraryPage.mockClear(); await click('直す');
+  await click('整理ページを開く'); expect(openLibraryPage).not.toHaveBeenCalled();
+  expect(screen.getByText(/直している途中のメモ/)).toBeVisible();
+  await click('キャンセル'); await click('整理ページを開く');
+  expect(openLibraryPage).toHaveBeenCalledTimes(1); expect(screen.queryByText(/直している途中のメモ/)).toBeNull();
 });

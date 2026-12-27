@@ -6,7 +6,6 @@ declare namespace chrome {
     function query(q: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<Tab[]>;
     /** 呼び出したページのタブ */
     function getCurrent(): Promise<Tab>;
-    function create(o: { url: string }): Promise<Tab>;
     function update(id: number, o: { active?: boolean; url?: string }): Promise<Tab | undefined>;
   }
   namespace windows {

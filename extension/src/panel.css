@@ -13,3 +13,4 @@ body { background: var(--sheet); }
 .panel .block figure { margin: 10px 0 14px; }
 .panel .cap { flex-wrap: wrap; }
 .panel .cap input { flex: 1 1 100%; }
+.panel .stay { margin: 22px 0 -12px; }

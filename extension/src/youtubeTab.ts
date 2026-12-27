@@ -63,14 +63,17 @@ export async function openVideo(youtubeId: string, sec: number): Promise<void> {
   await chrome.tabs.update(here.id!, { url: `https://www.youtube.com/watch?v=${youtubeId}${at ? `&t=${at}s` : ''}` });
 }
 
-/** 整理ページを開くか、開いているページへ移る。残すと整理ページが狭くなるので、横のパネルは閉じる */
-export async function openLibraryPage(closePanel = true): Promise<void> {
+/**
+ * 見ているタブのまま整理ページへ移り、整理ページが狭くならないよう横のパネルを閉じる。タブは増やさない。
+ * YouTubeのほかを見ていて、整理ページがすでに開いていれば、そのタブへ移る
+ */
+export async function openLibraryPage(): Promise<void> {
   const url = chrome.runtime.getURL('library.html');
-  const [tab] = await chrome.tabs.query({ url: `${url}*` });
-  if (tab?.id === undefined) await chrome.tabs.create({ url });
-  else {
-    await chrome.tabs.update(tab.id, { active: true });
-    await chrome.windows.update(tab.windowId, { focused: true });
-  }
-  if (closePanel) window.close();
+  const [[here], [open]] = await Promise.all([chrome.tabs.query({ active: true, currentWindow: true }), chrome.tabs.query({ url: `${url}*` })]);
+  if (here?.url?.startsWith(url)) { window.close(); return; }
+  if (open && !here?.url?.startsWith('https://www.youtube.com/')) {
+    await chrome.tabs.update(open.id!, { active: true });
+    await chrome.windows.update(open.windowId, { focused: true });
+  } else await chrome.tabs.update(here!.id!, { url });
+  window.close();
 }

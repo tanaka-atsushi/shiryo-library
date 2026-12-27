@@ -3,14 +3,14 @@ import type { Video } from '../../shared/types.ts';
 import { api } from '../../web/src/api.ts';
 import { displayName, stopMessage } from '../../web/src/format.ts';
 import { MemoPanel } from '../../web/src/memo/MemoPanel.tsx';
-import { NoteEditor, type Leaving } from '../../web/src/note/NoteEditor.tsx';
+import { NoteEditor, whyStay, type Leaving } from '../../web/src/note/NoteEditor.tsx';
 import { useLibraryChange } from '../../web/src/store/useLibraryChange.ts';
 import type { Watching, YouTubeTab } from './youtubeTab.ts';
 
 const POLL = 500;
 
 /** 見ているタブの動画を追いかける */
-export function Panel({ youtube, openLibraryPage }: { youtube: YouTubeTab; openLibraryPage: (closePanel: boolean) => void }) {
+export function Panel({ youtube, openLibraryPage }: { youtube: YouTubeTab; openLibraryPage: () => void }) {
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
   const [page, setPage] = useState<Watching | null>(null);
   useEffect(() => {
@@ -29,15 +29,17 @@ export function Panel({ youtube, openLibraryPage }: { youtube: YouTubeTab; openL
     return () => { alive = false; clearInterval(timer); };
   }, []);
 
-  /** 先に書きかけを保存する。保存できないときと、メモを直している途中は、内容が消えないようにパネルを残す */
+  const [stay, setStay] = useState('');
   const toLibrary = async () => {
-    const saved = await leaving.current?.() ?? true;
-    openLibraryPage(saved && !document.querySelector('.memos .editing'));
+    const why = await whyStay(leaving);
+    setStay(why);
+    if (!why) openLibraryPage();
   };
   return (
     <main className="panel">
       {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} leaving={leaving} />
         : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
+      {stay && <p role="alert" className="problem stay">{stay}</p>}
       <button className="second to-library" onClick={toLibrary}>整理ページを開く</button>
     </main>
   );

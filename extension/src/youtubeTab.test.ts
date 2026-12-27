@@ -82,23 +82,35 @@ describe('整理ページから動画を開く', () => {
 
 describe('整理ページを開く', () => {
   const url = 'chrome-extension://x/library.html';
-  let tabs: { id: number; windowId: number }[], log: string[];
+  type Tab = { id: number; windowId: number; url?: string };
+  let here: Tab, library: Tab[], log: unknown[];
   beforeEach(() => {
-    tabs = []; log = [];
-    const note = (name: string) => async () => { log.push(name); return {}; };
+    here = { id: 7, windowId: 1, url: watch }; library = []; log = [];
+    const note = (name: string) => async (...a: unknown[]) => { log.push([name, ...a]); return {}; };
     Object.assign(chrome, { runtime: { getURL: () => url }, windows: { update: note('window') },
-      tabs: { query: async () => tabs, create: note('create'), update: note('update') } });
+      tabs: { query: async (q: { active?: boolean }) => q.active ? [here] : library, create: note('create'), update: note('update') } });
     vi.spyOn(window, 'close').mockImplementation(() => { log.push('close'); });
   });
   afterEach(() => vi.restoreAllMocks());
 
-  test('新しく開いたら、横のパネルを閉じる', async () => { await openLibraryPage(); expect(log).toEqual(['create', 'close']); });
-  test('開いているページへ移っても、横のパネルを閉じる', async () => {
-    tabs = [{ id: 1, windowId: 1 }]; await openLibraryPage(); expect(log).toEqual(['update', 'window', 'close']);
+  test('YouTubeを見ているタブのまま移り、横のパネルを閉じる', async () => {
+    library = [{ id: 1, windowId: 2 }]; // ほかで開いていても、見ているタブで移る
+    await openLibraryPage(); expect(log).toEqual([['update', 7, { url }], 'close']);
   });
-  test('保存できていない内容があれば、横のパネルを残す', async () => { await openLibraryPage(false); expect(log).toEqual(['create']); });
+  test('整理ページを見ているなら、読み直さずに横のパネルを閉じる', async () => {
+    here = { id: 1, windowId: 1, url }; library = [here];
+    await openLibraryPage(); expect(log).toEqual(['close']);
+  });
+  test('ほかのサイトを見ているときも、新しいタブを増やさない', async () => {
+    here = { id: 7, windowId: 1 };
+    await openLibraryPage(); expect(log).toEqual([['update', 7, { url }], 'close']);
+  });
+  test('ほかのサイトを見ていて、整理ページが開いていれば、そこへ移る', async () => {
+    here = { id: 7, windowId: 1 }; library = [{ id: 1, windowId: 2 }];
+    await openLibraryPage(); expect(log).toEqual([['update', 1, { active: true }], ['window', 2, { focused: true }], 'close']);
+  });
   test('開けなければ、横のパネルを残す', async () => {
-    chrome.tabs.create = async () => { throw new Error('x'); };
+    chrome.tabs.update = async () => { throw new Error('x'); };
     await expect(openLibraryPage()).rejects.toThrow(); expect(log).toEqual([]);
   });
 });
