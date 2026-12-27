@@ -63,3 +63,18 @@ test('埋め込み禁止の動画では、メモの時刻からYouTubeをその�
   await page.getByRole('button', { name: '01:30' }).click();
   expect((await opened).url()).toMatch(/watch\?v=v+14&t=90s$/);
 });
+test('題名の場所で自分用の名前を付け、Escでは変えない', async ({ page }) => {
+  await choose(page, 40);
+  await page.getByRole('button', { name: '自分用の名前を付ける' }).click();
+  await page.screenshot({ path: 'test-results/rename.png' });
+  await page.keyboard.type('ゼミの導入');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'ゼミの導入' })).toBeVisible();
+  await expect(page.locator('.item', { hasText: 'ゼミの導入' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/renamed.png' });
+  await page.getByRole('button', { name: '自分用の名前を直す' }).click();
+  await page.keyboard.type('やめる');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(page.locator('.item', { hasText: 'ゼミの導入' })).toBeVisible();
+});

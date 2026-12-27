@@ -162,6 +162,7 @@ test('テーマの追加、改名、削除ができる', async () => {
 test('自分用の名前とタグを直せる', async () => {
   await open();
   await user.click(screen.getByRole('button', { name: /統計学の基礎/ }));
+  await user.click(screen.getByRole('button', { name: '自分用の名前を付ける' }));
   await user.type(screen.getByLabelText('自分用の名前'), 'ゼミ用{Enter}');
   expect(sent[0]).toEqual({ key: 'PATCH /api/videos/1', body: { customName: 'ゼミ用' } });
   await user.type(screen.getByLabelText('タグを追加'), '入門{Enter}');

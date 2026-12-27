@@ -8,10 +8,10 @@ import { problemOf } from './Player.tsx';
 import { VideoDetail } from './VideoDetail.tsx';
 
 let yt: ReturnType<typeof installYT>, videos: Video[], patch: any;
-const onError = vi.fn(), onRefresh = vi.fn();
+const onError = vi.fn(), onRefresh = vi.fn(), onPatch = vi.fn();
 const view = (id: number) => {
   const video = videos.find(v => v.id === id)!;
-  return <VideoDetail key={id} video={video} themes={[]} allTags={[]} onPatch={() => {}} onTags={() => {}} onLeaveTheme={() => {}}
+  return <VideoDetail key={id} video={video} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onLeaveTheme={() => {}}
     onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}}
     onSaved={p => { videos = videos.map(v => v.id === id ? { ...v, ...p } : v); ui.rerender(view(shown)); }} />;
 };
@@ -28,7 +28,7 @@ beforeEach(() => {
   yt = installYT();
   patch = vi.spyOn(api, 'patchVideo').mockResolvedValue(sampleVideo);
   vi.spyOn(api, 'memos').mockResolvedValue([]);
-  onError.mockClear(); onRefresh.mockClear();
+  onError.mockClear(); onRefresh.mockClear(); onPatch.mockClear();
 });
 afterEach(() => { ui?.unmount(); yt.remove(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -100,4 +100,43 @@ test('プレイヤーが10秒で使えなければ知らせ、もう一度読み
   yt = installYT();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'もう一度読み込む' })); });
   expect(yt.Player).toHaveBeenCalledTimes(1);
+});
+
+describe('自分用の名前', () => {
+  const heading = () => screen.getByRole('heading', { level: 2 });
+  const edit = (button: string, text: string) => {
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    fireEvent.change(screen.getByLabelText('自分用の名前'), { target: { value: text } });
+  };
+  test('題名の場所で付けられ、元の題名も残って見える', async () => {
+    await show();
+    edit('自分用の名前を付ける', ' ゼミ用 ');
+    fireEvent.submit(screen.getByLabelText('自分用の名前'));
+    expect(onPatch.mock.calls).toEqual([[{ customName: 'ゼミ用' }]]);
+    expect(heading()).toHaveTextContent('ゼミ用');
+    expect(screen.getByText('元の題名: 統計学の基礎')).toBeVisible();
+  });
+  test('空にすると元の題名へ戻る', async () => {
+    await show({ customName: 'ゼミ用' });
+    fireEvent.click(screen.getByRole('button', { name: '自分用の名前を直す' }));
+    expect(screen.getByLabelText('自分用の名前')).toHaveValue('ゼミ用');
+    fireEvent.change(screen.getByLabelText('自分用の名前'), { target: { value: '' } });
+    fireEvent.blur(screen.getByLabelText('自分用の名前'));
+    expect(onPatch.mock.calls).toEqual([[{ customName: null }]]);
+    expect(heading()).toHaveTextContent('統計学の基礎');
+  });
+  test('Escでやめ、変換中のEscでは閉じない', async () => {
+    await show();
+    edit('自分用の名前を付ける', 'x');
+    fireEvent.keyDown(screen.getByLabelText('自分用の名前'), { key: 'Escape', isComposing: true });
+    fireEvent.keyDown(screen.getByLabelText('自分用の名前'), { key: 'Escape' });
+    expect(screen.queryByLabelText('自分用の名前')).toBeNull();
+    expect(onPatch).not.toHaveBeenCalled();
+  });
+  test('変えずに閉じれば保存しない', async () => {
+    await show();
+    fireEvent.click(screen.getByRole('button', { name: '自分用の名前を付ける' }));
+    fireEvent.blur(screen.getByLabelText('自分用の名前'));
+    expect(onPatch).not.toHaveBeenCalled();
+  });
 });

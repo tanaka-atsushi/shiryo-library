@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import type { Theme, Video, VideoStatus } from '../../../shared/types.ts';
 import type { VideoPatch } from '../api.ts';
-import { STATUS, displayName } from '../format.ts';
+import { STATUS } from '../format.ts';
 import { Thumb } from '../library/VideoList.tsx';
 import { MemoPanel } from '../memo/MemoPanel.tsx';
 import { Player, type PlayerHandle, type PlayerProblem } from './Player.tsx';
+import { Title } from './Title.tsx';
 import { usePlayback } from './usePlayback.ts';
 
 const PROBLEMS: Record<PlayerProblem, string> = {
@@ -20,9 +21,7 @@ export function VideoDetail({ video: v, ...p }: {
   onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; onMemos: () => void;
   onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
 }) {
-  const [name, setName] = useState(v.customName ?? '');
   const [tag, setTag] = useState('');
-  const savedName = useRef(v.customName ?? '');
   const player = useRef<PlayerHandle>(null);
   const [failed, setFailed] = useState<PlayerProblem | null>(null);
   const problem = v.unavailable ? 'gone' : v.meta?.embeddable === false ? 'blocked' : failed;
@@ -34,11 +33,6 @@ export function VideoDetail({ video: v, ...p }: {
     else { player.current.seek(sec); screen.current?.scrollIntoView?.({ block: 'nearest' }); }
   }
   const onYouTube = <a href={`https://www.youtube.com/watch?v=${v.youtubeId}`} target="_blank" rel="noopener">YouTubeで開く</a>;
-  const saveName = () => {
-    if (name.trim() === savedName.current) return; // Enterの直後にフォーカスが外れても、2回保存しない
-    savedName.current = name.trim();
-    p.onPatch({ customName: name.trim() || null });
-  };
   return (
     <main className="detail">
       <div className="screen" ref={screen}>
@@ -55,9 +49,9 @@ export function VideoDetail({ video: v, ...p }: {
           {onYouTube}
         </div>
       )}
-      <h2>{displayName(v)}</h2>
+      <Title video={v} onRename={customName => { p.onSaved({ customName }); p.onPatch({ customName }); }} />
       <p className="meta">
-        {v.customName && v.meta && <span>{v.meta.title}</span>}
+        {v.customName && v.meta && <span>元の題名: {v.meta.title}</span>}
         {v.meta && <span>{v.meta.channelTitle}</span>}
         {!problem && onYouTube}
       </p>
@@ -81,10 +75,6 @@ export function VideoDetail({ video: v, ...p }: {
       </div>
       <MemoPanel videoId={v.id} goTo={goTo} onChanged={p.onMemos}
         getTime={() => problem ? null : player.current?.getTime() ?? v.positionSec} />
-      <form className="field" onSubmit={e => { e.preventDefault(); saveName(); }}>
-        <label>自分用の名前<input value={name} maxLength={500} placeholder="付けると、一覧でこの名前を表示します"
-          onChange={e => setName(e.target.value)} onBlur={saveName} /></label>
-      </form>
       <button className="quiet danger-text" onClick={p.onDelete}>この動画を削除</button>
     </main>
   );

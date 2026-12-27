@@ -90,6 +90,8 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 /* 埋め込みの上ではマウスの動きが届かず、ドラッグが途切れるため */
 .app[data-dragging=true] iframe { pointer-events: none; }
 .screen .thumb { height: auto; aspect-ratio: 16/9; max-height: 52vh; border-radius: 6px; margin-bottom: 16px; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px; }
+.title input { width: 100%; font-size: 19px; font-weight: 700; }
 .detail h2 { font-size: 19px; line-height: 1.45; overflow-wrap: anywhere; }
 .props { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 18px; }
 .tag { background: var(--wash); border-radius: 4px; padding: 4px 4px 4px 9px; }
@@ -110,8 +112,8 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .memos .body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .stamp { color: var(--blue); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; }
 .whole { color: var(--soft); padding: 0 4px; }
-.field label, dialog label { display: block; font-size: 12px; color: var(--soft); }
-.field input, dialog input, dialog select { display: block; width: 100%; margin: 4px 0 14px; font-size: 14px; color: var(--ink); }
+dialog label { display: block; font-size: 12px; color: var(--soft); }
+dialog input, dialog select { display: block; width: 100%; margin: 4px 0 14px; font-size: 14px; color: var(--ink); }
 .notice { background: #fff3b5; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; }
 .notice a { flex: none; }
 .notice .second { flex: none; background: #fff; }
