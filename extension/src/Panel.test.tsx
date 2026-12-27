@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ImportResult, Video } from '../../shared/types.ts';
 import { ApiError, api } from '../../web/src/api.ts';
+import { picture } from '../../web/src/note/picture.ts';
 import { announceToAll } from '../../web/src/store/changes.ts';
 import { Panel } from './Panel.tsx';
 import type { Watching } from './youtubeTab.ts';
@@ -21,7 +22,10 @@ beforeEach(() => {
   page = { youtubeId: ID, title: '元の題名', time: 75.5 };
   library = [{ ...saved, id: 4, youtubeId: 'aaaaaaaaaaa' }, saved];
   vi.spyOn(api, 'videos').mockImplementation(async () => library);
+  localStorage.clear();
   vi.spyOn(api, 'memos').mockResolvedValue([]);
+  vi.spyOn(api, 'note').mockImplementation(async videoId => ({ videoId, rev: 0, updatedAt: '', blocks: [{ id: 'a', kind: 'text', text: '' }] }));
+  vi.spyOn(api, 'saveNote').mockImplementation(async (videoId, rev, blocks) => ({ videoId, rev: rev + 1, blocks, updatedAt: '' }));
   vi.spyOn(api, 'addMemo').mockImplementation(async (videoId, m) => ({ id: 9, videoId, ...m, createdAt: '', updatedAt: '' }));
   vi.spyOn(api, 'importUrl').mockImplementation(async () => { library = [saved]; return done; });
 });
@@ -98,4 +102,47 @@ test('遅れて届いた前の動画の結果で、今の動画を上書きし�
 test('広告の間は、直前の時刻を使う', async () => {
   await show(); page = { ...page!, time: null }; await wait(1200);
   expect(screen.getByLabelText('メモの時刻')).toHaveValue('01:15');
+});
+test('「メモを追加」のすぐ下に、学びノートを書ける', async () => {
+  vi.mocked(api.memos).mockResolvedValue([{ id: 1, videoId: 5, timeSec: 10, body: '前のメモ', createdAt: '', updatedAt: '' }]);
+  await show();
+  const note = screen.getByLabelText('ノートの文章');
+  const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(after(screen.getByRole('button', { name: 'メモを追加' }), note)).toBe(true);
+  expect(after(note, screen.getByText('前のメモ'))).toBe(true);
+  fireEvent.change(note, { target: { value: '学び' } }); await wait(1000);
+  expect(api.saveNote).toHaveBeenCalledWith(5, 0, [{ id: 'a', kind: 'text', text: '学び' }]);
+});
+test('貼った画像に、今の再生時刻が付く', async () => {
+  vi.spyOn(picture, 'ratio').mockResolvedValue(0.5);
+  vi.spyOn(api, 'uploadImage').mockResolvedValue({ file: 'x.png' });
+  vi.spyOn(api, 'image').mockReturnValue('data:,');
+  await show();
+  const e = new Event('paste', { bubbles: true, cancelable: true });
+  Object.assign(e, { clipboardData: { files: [new File(['x'], 'a.png', { type: 'image/png' })], getData: () => '' } });
+  await act(async () => { document.body.dispatchEvent(e); }); await wait(1000);
+  expect(vi.mocked(api.saveNote).mock.lastCall![2]).toContainEqual(expect.objectContaining({ kind: 'image', timeSec: 75 }));
+});
+test('書いてすぐ別の動画へ移っても、元の動画のノートに保存する', async () => {
+  await show();
+  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '移る直前' } });
+  page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: 1 }; await wait(600);
+  expect(vi.mocked(api.saveNote).mock.calls).toEqual([[5, 0, [{ id: 'a', kind: 'text', text: '移る直前' }]]]);
+  expect(screen.getByLabelText('ノートの文章')).toHaveValue('');
+});
+test('整理ページは、書きかけを保存し終えてから開く。保存できなければパネルを残す', async () => {
+  await show(); openLibraryPage.mockClear();
+  let done!: () => void;
+  vi.mocked(api.saveNote).mockImplementationOnce((videoId, rev, blocks) => new Promise(ok => { done = () => ok({ videoId, rev: rev + 1, blocks, updatedAt: '' }); }));
+  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '直前' } });
+  await click('整理ページを開く'); expect(openLibraryPage).not.toHaveBeenCalled();
+  await act(async () => done()); expect(openLibraryPage).toHaveBeenLastCalledWith(true);
+  vi.mocked(api.saveNote).mockRejectedValue(new Error());
+  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '失敗' } });
+  await click('整理ページを開く'); expect(openLibraryPage).toHaveBeenLastCalledWith(false);
+});
+test('メモを直している途中なら、整理ページを開いてもパネルを残す', async () => {
+  vi.mocked(api.memos).mockResolvedValue([{ id: 1, videoId: 5, timeSec: 10, body: '前のメモ', createdAt: '', updatedAt: '' }]);
+  await show(); await click('直す');
+  await click('整理ページを開く'); expect(openLibraryPage).toHaveBeenLastCalledWith(false);
 });

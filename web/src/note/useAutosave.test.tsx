@@ -68,3 +68,20 @@ test('保存の途中で閉じるときは、続きをすぐに送る', async ()
   expect(saved()).toEqual(['A', 'AB']);
   await finish();
 });
+test('書いてすぐ部品が消えても保存し、続きも送る', async () => {
+  const finish = slow();
+  type('A'); await advance(800); type('AB'); ui.unmount();
+  expect(saved()).toEqual(['A']);
+  await finish();
+  expect(saved()).toEqual(['A', 'AB']);
+});
+test('保存済みか、競合していれば、消えるときに送らない', async () => {
+  type('A'); await advance(800); ui.unmount(); expect(saved()).toEqual(['A']);
+  save.mockReset().mockRejectedValue(new ApiError('conflict', '')); start();
+  type('B'); await advance(800); ui.unmount(); expect(saved()).toEqual(['B']);
+});
+test('保存していない内容から始めたら、保存する', async () => {
+  ui.unmount();
+  ui = renderHook(() => useAutosave({ value: '下書き', saved: '', save, delayMs: 800 }));
+  await advance(800); expect(saved()).toEqual(['下書き']);
+});

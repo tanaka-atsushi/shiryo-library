@@ -9,3 +9,7 @@ body { background: var(--sheet); }
 .panel .memos li { grid-template-columns: auto minmax(0, 1fr); }
 .panel .memos li > :last-child { grid-column: 2; }
 .panel .to-library { margin-top: 22px; }
+.panel h3 { font-size: 13px; margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.panel .block figure { margin: 10px 0 14px; }
+.panel .cap { flex-wrap: wrap; }
+.panel .cap input { flex: 1 1 100%; }

@@ -70,11 +70,14 @@ export async function openVideo(youtubeId: string, sec: number, resume = false):
   if (!resume && await run(tab.id!, youtubeId, at) === null) await chrome.tabs.update(tab.id!, { url });
 }
 
-/** 整理ページを開く。すでに開いていれば、そこへ移る */
-export async function openLibraryPage(): Promise<void> {
+/** 整理ページを開くか、開いているページへ移る。残すと整理ページが狭くなるので、横のパネルは閉じる */
+export async function openLibraryPage(closePanel = true): Promise<void> {
   const url = chrome.runtime.getURL('library.html');
   const [tab] = await chrome.tabs.query({ url: `${url}*` });
-  if (tab?.id === undefined) { await chrome.tabs.create({ url }); return; }
-  await chrome.tabs.update(tab.id, { active: true });
-  await chrome.windows.update(tab.windowId, { focused: true });
+  if (tab?.id === undefined) await chrome.tabs.create({ url });
+  else {
+    await chrome.tabs.update(tab.id, { active: true });
+    await chrome.windows.update(tab.windowId, { focused: true });
+  }
+  if (closePanel) window.close();
 }

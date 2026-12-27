@@ -2,9 +2,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { NoteBlock } from '../../../shared/types.ts';
 import { ApiError, api } from '../api.ts';
+import { announceToAll } from '../store/changes.ts';
 import { NoteEditor } from './NoteEditor.tsx';
 import { picture } from './picture.ts';
 
+const realTimeout = globalThis.setTimeout;
 const player = { time: 388.9 as number | null };
 const goTo = vi.fn(), onChanged = vi.fn(), onShow = vi.fn(), onInk = vi.fn();
 const leaving = { current: null as null | (() => Promise<boolean>) };
@@ -16,6 +18,8 @@ const show = async (hasNote = false) => {
   await act(async () => { ui = render(<NoteEditor videoId={1} hasNote={hasNote} leaving={leaving} getTime={() => player.time} goTo={goTo} onChanged={onChanged} onShow={onShow} onInk={onInk} />); });
 };
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+/** 別の画面の知らせは、時計を止めていても本物の時間で届く */
+const heard = async () => { await act(async () => { await new Promise(ok => realTimeout(ok, 50)); }); await advance(200); };
 const boxes = () => screen.getAllByLabelText('ノートの文章');
 const type = (value: string, i = 0) => fireEvent.change(boxes()[i]!, { target: { value } });
 const file = (kind = 'image/png', size = 10) => { const f = new File(['x'], 'a.png', { type: kind }); Object.defineProperty(f, 'size', { value: size }); return f; };
@@ -168,4 +172,58 @@ test('一覧の「ノートあり」が変わるときだけ、一覧を読み�
   await show(); type('A'); await advance(800); expect(onChanged).toHaveBeenCalledTimes(1);
   ui.rerender(<NoteEditor videoId={1} hasNote leaving={leaving} getTime={() => 0} goTo={goTo} onChanged={onChanged} onShow={onShow} onInk={onInk} />);
   type('AB'); await advance(800); expect(onChanged).toHaveBeenCalledTimes(1);
+});
+test('別の画面で直した内容は、書きかけでなければ出す', async () => {
+  given([text('a', '前')]); await show(true);
+  given([text('a', '整理ページで直した文')], 4); announceToAll(); await heard();
+  expect(boxes()[0]).toHaveValue('整理ページで直した文');
+  type('続き'); await advance(800); expect(put.mock.lastCall.slice(0, 2)).toEqual([1, 4]);
+});
+test('書きかけの間は、別の画面の内容で置き換えない', async () => {
+  given([text('a', '前')]); await show(true); type('書きかけ');
+  given([text('a', '相手')], 4); announceToAll(); await heard();
+  expect(boxes()[0]).toHaveValue('書きかけ');
+});
+describe('下書き', () => {
+  const draft = () => localStorage.getItem('note-draft-1');
+  const showDraft = () => act(async () => { ui = render(<NoteEditor videoId={1} hasNote keepDraft leaving={leaving} getTime={() => 0} goTo={goTo} onChanged={onChanged} onShow={onShow} onInk={onInk} />); });
+  /** 保存が終わる前に画面ごと消えたことにする */
+  const closeAtOnce = () => { const left = draft(); put.mockImplementation(() => new Promise(() => {})); ui.unmount(); localStorage.setItem('note-draft-1', left!); working(); };
+  const working = () => put.mockImplementation(async (videoId: number, base: number, blocks: NoteBlock[]) => {
+    if (base !== rev) throw new ApiError('conflict', '');
+    return { videoId, rev: ++rev, blocks, updatedAt: '' };
+  });
+  beforeEach(() => { localStorage.clear(); given([text('a', '前')]); });
+
+  test('書いてすぐ閉じても、次に開くと残っていて、保存される', async () => {
+    await showDraft(); type('最後の一行'); closeAtOnce();
+    await showDraft(); expect(boxes()[0]).toHaveValue('最後の一行');
+    await advance(800); expect(last()[0]).toMatchObject({ text: '最後の一行' });
+    expect(draft()).toBeNull();
+  });
+  test('保存できたら残さず、開いただけでも作らない', async () => {
+    await showDraft(); expect(draft()).toBeNull();
+    type('A'); expect(draft()).toContain('A');
+    await advance(800); expect(draft()).toBeNull();
+  });
+  test('閉じる間際の保存が間に合っていたら、知らせずに片付ける', async () => {
+    await showDraft(); type('間に合った'); closeAtOnce();
+    given([text('a', '間に合った')], 4); await showDraft(); await advance(800);
+    expect(screen.queryByRole('alert')).toBeNull(); expect(draft()).toBeNull(); expect(put.mock.calls).toHaveLength(1);
+  });
+  test('下書きより新しい保存があれば、上書きせず知らせ、最新を選べる', async () => {
+    await showDraft(); type('自分の分'); closeAtOnce();
+    given([text('a', '相手の分')], 4); await showDraft(); await advance(800);
+    expect(screen.getByRole('alert')).toHaveTextContent('更新されました'); expect(boxes()[0]).toHaveValue('自分の分');
+    await click('最新を読み込む'); expect(boxes()[0]).toHaveValue('相手の分'); expect(draft()).toBeNull();
+  });
+  test('保存に失敗している間は残す', async () => {
+    await showDraft(); put.mockRejectedValue(new Error()); type('A'); await advance(800);
+    expect(draft()).toContain('A');
+  });
+  test('壊れた下書きは使わない', async () => {
+    localStorage.setItem('note-draft-1', '{'); await showDraft();
+    expect(boxes()[0]).toHaveValue('前');
+  });
+  test('頼まれなければ、下書きを作らない', async () => { await show(true); type('A'); expect(draft()).toBeNull(); });
 });

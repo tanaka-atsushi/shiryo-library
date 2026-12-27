@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import type { Note, NoteBlock } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { formatTime } from '../format.ts';
+import { useLibraryChange } from '../store/useLibraryChange.ts';
+import { dropDraft, readDraft, saveDraft } from './draft.ts';
 import { ImageBlock, type Picture } from './ImageBlock.tsx';
 import { picture } from './picture.ts';
 import { useAutosave } from './useAutosave.ts';
@@ -21,6 +23,8 @@ type Props = {
   onShow: () => void;
   /** 画像への書き込みを始めるので、再生を止めてほしい */
   onInk: () => void;
+  /** 保存が終わるまで下書きを残す。閉じるときに引き止められない、横のパネルで使う */
+  keepDraft?: boolean;
 };
 
 const newText = (): NoteBlock => ({ id: crypto.randomUUID(), kind: 'text', text: '' });
@@ -38,21 +42,45 @@ export function NoteEditor(props: Props) {
   const [round, setRound] = useState(0);
   const load = () => api.note(props.videoId).then(n => { setNote(n); setRound(r => r + 1); setProblem(''); }, e => setProblem(e.message));
   useEffect(() => { load(); }, []);
+  const idle = useRef(() => true); // 書きかけがないかどうか
+  useLibraryChange(async () => {
+    const latest = await api.note(props.videoId).catch(() => null); // 読めなければ、今の表示を残す
+    if (!latest || latest.rev === note?.rev || !idle.current() || inDialog()) return;
+    setNote(latest); setRound(r => r + 1);
+  });
+  const reload = () => { if (props.keepDraft) dropDraft(props.videoId); load(); };
   const failed = problem && (
     <p role="alert" className="problem">{problem} <button className="second" onClick={load}>もう一度読み込む</button></p>
   );
-  return <>{failed}{note && <Editor key={round} note={note} onReload={load} {...props} />}</>;
+  return <>{failed}{note && <Editor key={round} note={note} idle={idle} onReload={reload} {...props} />}</>;
 }
 
-function Editor({ note, onReload, ...p }: Props & { note: Note; onReload: () => void }) {
-  const [blocks, setBlocks] = useState(() => withText(note.blocks));
-  const [first] = useState(blocks);
+/** 残っていた下書き。閉じる間際の保存が間に合っていれば使わない */
+function leftDraft({ videoId, blocks }: Note) {
+  const draft = readDraft(videoId);
+  if (draft && JSON.stringify(draft.blocks) !== JSON.stringify(blocks)) return draft;
+  dropDraft(videoId);
+  return null;
+}
+
+function Editor({ note, idle, onReload, ...p }: Props & { note: Note; idle: RefObject<() => boolean>; onReload: () => void }) {
+  const [first] = useState(() => withText(note.blocks));
+  const [draft] = useState(() => p.keepDraft ? leftDraft(note) : null);
+  const [blocks, setBlocks] = useState(() => draft ? withText(draft.blocks) : first);
   const [removed, setRemoved] = useState<{ block: NoteBlock; index: number } | null>(null);
   const [problem, setProblem] = useState('');
   const [copied, setCopied] = useState('');
   const latest = useRef(p);
   latest.current = p;
-  const s = useRef({ rev: note.rev, pending: 0, at: null as string | null, uploads: Promise.resolve() }).current;
+  const s = useRef({
+    // 下書きより新しい保存があれば、保存が断られ、どちらを残すか選べる
+    rev: draft?.rev ?? note.rev, saved: first, pending: 0, at: null as string | null, uploads: Promise.resolve(),
+  }).current;
+  const now = useRef(blocks);
+  now.current = blocks;
+  const keep = () => { if (p.keepDraft) saveDraft(p.videoId, { rev: s.rev + s.pending, blocks: now.current }); };
+  useLayoutEffect(() => { if (blocks !== s.saved) keep(); }, [blocks]);
+  idle.current = () => now.current === s.saved;
   const root = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -61,12 +89,14 @@ function Editor({ note, onReload, ...p }: Props & { note: Note; onReload: () => 
     s.pending++;
     try {
       s.rev = Math.max(s.rev, (await api.saveNote(p.videoId, base, next)).rev);
+      s.saved = next;
     } finally {
       s.pending--;
     }
+    if (p.keepDraft && now.current === next) dropDraft(p.videoId);
     if (isFilled(next) !== latest.current.hasNote) latest.current.onChanged();
   }
-  const { state, flush } = useAutosave({ value: blocks, save });
+  const { state, flush } = useAutosave({ value: blocks, saved: first, save });
   const change = (id: string, patch: { text: string } | Partial<Picture>) =>
     setBlocks(old => old.map(b => b.id === id ? { ...b, ...patch } as NoteBlock : b));
 

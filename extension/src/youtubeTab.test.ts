@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { openVideo, youtubeTab } from './youtubeTab.ts';
+import { openLibraryPage, openVideo, youtubeTab } from './youtubeTab.ts';
 
 const ID = 'M7lc1UVf-VE';
 let tab: { id: number; url?: string; title?: string } | undefined;
@@ -99,5 +99,28 @@ describe('整理ページから動画を開く', () => {
     chrome.sidePanel.open = async () => { throw new Error(); };
     await openVideo(ID, 0);
     expect(log).toEqual([['create', { url: `https://www.youtube.com/watch?v=${ID}` }]]);
+  });
+});
+
+describe('整理ページを開く', () => {
+  const url = 'chrome-extension://x/library.html';
+  let tabs: { id: number; windowId: number }[], log: string[];
+  beforeEach(() => {
+    tabs = []; log = [];
+    const note = (name: string) => async () => { log.push(name); return {}; };
+    Object.assign(chrome, { runtime: { getURL: () => url }, windows: { update: note('window') },
+      tabs: { query: async () => tabs, create: note('create'), update: note('update') } });
+    vi.spyOn(window, 'close').mockImplementation(() => { log.push('close'); });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  test('新しく開いたら、横のパネルを閉じる', async () => { await openLibraryPage(); expect(log).toEqual(['create', 'close']); });
+  test('開いているページへ移っても、横のパネルを閉じる', async () => {
+    tabs = [{ id: 1, windowId: 1 }]; await openLibraryPage(); expect(log).toEqual(['update', 'window', 'close']);
+  });
+  test('保存できていない内容があれば、横のパネルを残す', async () => { await openLibraryPage(false); expect(log).toEqual(['create']); });
+  test('開けなければ、横のパネルを残す', async () => {
+    chrome.tabs.create = async () => { throw new Error('x'); };
+    await expect(openLibraryPage()).rejects.toThrow(); expect(log).toEqual([]);
   });
 });

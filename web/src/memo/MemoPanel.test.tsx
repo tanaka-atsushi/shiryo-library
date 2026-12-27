@@ -145,3 +145,10 @@ test('別の画面で足したメモが出て、書きかけは残る', async ()
   await new Promise(ok => setTimeout(ok, 300));
   expect(screen.queryByRole('alert')).toBeNull();
 });
+test('書きかけのメモは、画面ごと閉じても残り、追加すると消える', async () => {
+  await show(); await user.type(input(), '途中のメモ');
+  expect(localStorage.getItem('memo-draft-1')).toBe('途中のメモ');
+  cleanup(); await show(); expect(input()).toHaveValue('途中のメモ');
+  await user.click(screen.getByRole('button', { name: 'メモを追加' }));
+  expect(input()).toHaveValue(''); expect(localStorage.getItem('memo-draft-1')).toBeNull();
+});

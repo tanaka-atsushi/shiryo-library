@@ -25,37 +25,69 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await library.getByRole('tab', { name: /時刻メモ/ }).click();
   await expect(library.locator('.memos li')).toHaveText(/01:15.*ここが要点/);
   mkdirSync('test-results', { recursive: true });
+  await panel.note('左右対称の分布。平均と中央値が一致する。');
+  await expect.poll(panel.text).toContain('保存しました');
   await panel.shoot('test-results/panel.png');
-
-  // すでに開いている整理ページへ移り、2枚目は開かない
-  const pages = chrome.context.pages().length;
-  await panel.click('整理ページを開く');
-  await expect.poll(() => library.evaluate(() => document.visibilityState)).toBe('visible');
-  expect(chrome.context.pages().length).toBe(pages);
-  await youtube.bringToFront();
+  expect(await panel.overflow()).toBe(0);
 
   await youtube.evaluate(() => { document.querySelector('video')!.currentTime = 300; });
   await expect.poll(panel.time).toBe('05:00');
   await panel.click('01:15');
   await expect.poll(panel.time).toBe('01:15');
   expect(await youtube.evaluate(() => document.querySelector('video')!.paused)).toBe(false);
+
+  // 書いた直後でも、開いている整理ページへ移ってパネルが閉じ、書いた文も残る
+  await library.getByRole('tab', { name: '学びノート' }).click();
+  const pages = chrome.context.pages().length;
+  await panel.note('最後の一行。');
+  await panel.click('整理ページを開く');
+  await expect.poll(panel.isOpen).toBe(false);
+  await expect.poll(() => library.evaluate(() => document.visibilityState)).toBe('visible');
+  expect(chrome.context.pages().length).toBe(pages);
+  await expect(library.getByLabel('ノートの文章')).toHaveValue(/左右対称.*最後の一行。/);
+  await library.screenshot({ path: 'test-results/ext-after-close.png' });
 });
 test('タブを移ると、見ているタブに合わせて変わる', async () => {
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(2)}`);
   const panel = await openPanel(chrome);
   await expect.poll(panel.text).toContain('模擬の動画');
-  const opened = chrome.context.waitForEvent('page');
-  await panel.click('整理ページを開く');
-  const library = await opened;
-  await expect(library.getByRole('heading', { name: '資料ライブラリ' })).toBeVisible();
-  await library.close();
-  await youtube.bringToFront();
   const other = await chrome.context.newPage();
   await expect.poll(panel.text).toContain('YouTubeで動画を開くと');
   await other.close();
   await expect.poll(panel.text).toContain('模擬の動画');
+  const opened = chrome.context.waitForEvent('page');
+  await panel.click('整理ページを開く');
+  await expect((await opened).getByRole('heading', { name: '資料ライブラリ' })).toBeVisible();
+  await expect.poll(panel.isOpen).toBe(false);
 });
 test('YouTubeの情報を1日1回更新する予約が入る', async () => {
   const worker = chrome.context.serviceWorkers()[0] ?? await chrome.context.waitForEvent('serviceworker');
   await expect.poll(() => worker.evaluate(async () => (await (globalThis as any).chrome.alarms.get('refresh'))?.periodInMinutes)).toBe(1440);
+});
+test('狭いパネルでも、画像を貼って書き込める。書きかけのメモは、パネルが閉じても残る', async () => {
+  const library = await enterKey(chrome);
+  await library.close();
+  await youtube.goto(`https://www.youtube.com/watch?v=${vid(3)}`);
+  const panel = await openPanel(chrome);
+  await expect.poll(panel.text).toContain('ライブラリに追加');
+  await panel.click('ライブラリに追加');
+  await expect.poll(() => panel.count('.note textarea')).toBe(1);
+  await panel.paste();
+  await expect.poll(() => panel.count('.note figure')).toBe(1);
+  await expect.poll(panel.text).toContain('01:15');
+  await panel.click('書き込む');
+  await expect.poll(() => panel.count('.canvas')).toBe(1);
+  await panel.draw();
+  await panel.shoot('test-results/panel-ink.png');
+  expect(await panel.overflow()).toBe(0);
+  await panel.click('完了');
+  await expect.poll(() => panel.count('.pic .ink path')).toBe(1);
+  await panel.write('途中のメモ');
+  await panel.shoot('test-results/panel-image.png');
+  await panel.click('整理ページを開く');
+  await expect.poll(panel.isOpen).toBe(false);
+  await youtube.bringToFront();
+  const again = await openPanel(chrome);
+  await expect.poll(() => again.count('.pic .ink path')).toBe(1);
+  expect(await again.memo()).toBe('途中のメモ');
 });

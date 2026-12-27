@@ -65,8 +65,27 @@ export async function attachPanel(cdp: CDPSession) {
   return {
     text: () => run('document.body.innerText') as Promise<string>,
     time: () => run(`document.querySelector('.compose .time')?.value`) as Promise<string>,
+    memo: () => run(`document.querySelector('.compose textarea').value`) as Promise<string>,
     click: (name: string) => run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(name)}).click()`),
     write: async (text: string) => { await run(`document.querySelector('.compose textarea').focus()`); await send('Input.insertText', { text }); },
+    note: async (text: string) => { await run(`document.querySelector('.note textarea').focus()`); await send('Input.insertText', { text }); },
+    /** 画像を貼る。図の代わりに、色を塗った絵を使う */
+    paste: () => run(`(async () => {
+      const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }), g = c.getContext('2d');
+      g.fillStyle = '#7fae6a'; g.fillRect(0, 0, 640, 360);
+      const data = new DataTransfer();
+      data.items.add(new File([await new Promise(ok => c.toBlob(ok))], 'a.png', { type: 'image/png' }));
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    })()`),
+    /** 書き込みの画面に、斜めの線を引く */
+    draw: async () => {
+      const r = await run(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector('.canvas').getBoundingClientRect())`);
+      const mouse = (type: string, at: number) => send('Input.dispatchMouseEvent', { type, button: 'left', buttons: 1, clickCount: 1, x: r.x + r.width * at, y: r.y + r.height * at });
+      await mouse('mousePressed', 0.2); await mouse('mouseMoved', 0.5); await mouse('mouseMoved', 0.8); await mouse('mouseReleased', 0.8);
+    },
+    count: (selector: string) => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`) as Promise<number>,
+    isOpen: async () => !!await find(),
+    overflow: () => run('document.documentElement.scrollWidth - document.documentElement.clientWidth') as Promise<number>,
     shoot: async (file: string) => writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).data, 'base64')),
   };
 }

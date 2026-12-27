@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Memo } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { formatTime } from '../format.ts';
@@ -10,13 +10,20 @@ type Props = {
   videoId: number; goTo: (sec: number) => void; onChanged: () => void;
   /** 今の再生時刻。アプリ内で再生できない動画ではnull */
   getTime: () => number | null;
+  /** 「メモを追加」と一覧の間に置くもの */
+  children?: ReactNode;
 };
 const BAD_TIME = '時刻は「3:12」のように入力してください。空にすると、時刻なしのメモになります';
 const MAX = 5000;
 const inOrder = (list: Memo[]) => [...list].sort((a, b) => (a.timeSec ?? -1) - (b.timeSec ?? -1) || a.id - b.id);
 
-// 書きかけのまま別の動画へ移っても、戻ったときに続きを書けるようにする
-const drafts = new Map<number, string>();
+// 書きかけのまま別の動画へ移ったり、画面を閉じたりしても、続きを書けるようにする
+const draftOf = (videoId: number) => `memo-draft-${videoId}`;
+function keepDraft(videoId: number, text: string) {
+  try {
+    if (text) localStorage.setItem(draftOf(videoId), text); else localStorage.removeItem(draftOf(videoId));
+  } catch { /* 空きがなくても、書き続けられるようにする */ }
+}
 
 /** Enterで送る。変換を確定するEnterと、改行のShift+Enterでは送らない */
 const onEnter = (send: () => void) => (e: KeyboardEvent) => {
@@ -29,10 +36,10 @@ function readTime(text: string): number | null | undefined {
   return text.trim() ? parseTime(text) ?? undefined : null;
 }
 
-export function MemoPanel({ videoId, getTime, goTo, onChanged }: Props) {
+export function MemoPanel({ videoId, getTime, goTo, onChanged, children }: Props) {
   const [memos, setMemos] = useState<Memo[] | null>(null);
   const [now, setNow] = useState(getTime);
-  const [body, setBody] = useState(drafts.get(videoId) ?? '');
+  const [body, setBody] = useState(() => localStorage.getItem(draftOf(videoId)) ?? '');
   const [fixed, setFixed] = useState<string | null>(null); // nullなら再生に合わせる
   const [noTime, setNoTime] = useState(false);
   const [problem, setProblem] = useState('');
@@ -50,7 +57,7 @@ export function MemoPanel({ videoId, getTime, goTo, onChanged }: Props) {
     return () => clearInterval(timer);
   }, []);
 
-  const write = (text: string) => { setBody(text); if (text) drafts.set(videoId, text); else drafts.delete(videoId); };
+  const write = (text: string) => { setBody(text); keepDraft(videoId, text); };
   async function add() {
     if (!body.trim() || busy.current) return;
     const playing = getTime();
@@ -99,6 +106,7 @@ export function MemoPanel({ videoId, getTime, goTo, onChanged }: Props) {
         <p role="alert" className="problem">{problem}
           {!memos && <button className="second" onClick={load}>もう一度読み込む</button>}</p>
       )}
+      {children && <>{children}<h3>時刻メモ</h3></>}
       <ul className="memos">
         {memos?.map(m => (
           <MemoRow key={m.id} memo={m} reached={m.id === reached} goTo={goTo} onDelete={() => setDeleting(m)}

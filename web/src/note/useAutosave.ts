@@ -5,12 +5,15 @@ export type SaveState = 'saved' | 'saving' | 'failed' | 'conflict';
 
 /**
  * 書き終えてしばらくすると保存する。valueは、変えるたびに別の値を渡す。
- * 1件ずつ順番に送り、送っている間に変わっていれば、続けて最後の内容を送る
+ * 1件ずつ順番に送り、送っている間に変わっていれば、続けて最後の内容を送る。
+ * savedは、最初から保存してある内容。省くと、最初のvalueを保存済みとみなす
  */
-export function useAutosave<T>({ value, save, delayMs = 800 }: { value: T; save: (value: T) => Promise<void>; delayMs?: number }) {
+export function useAutosave<T>({ value, saved = value, save, delayMs = 800 }: {
+  value: T; saved?: T; save: (value: T) => Promise<void>; delayMs?: number;
+}) {
   const [state, setState] = useState<SaveState>('saved');
   const s = useRef({
-    value, save, saved: value, sent: value, conflict: false,
+    value, save, saved, sent: saved, conflict: false,
     timer: undefined as ReturnType<typeof setTimeout> | undefined, running: null as Promise<void> | null,
   }).current;
   s.value = value;
@@ -51,7 +54,7 @@ export function useAutosave<T>({ value, save, delayMs = 800 }: { value: T; save:
     window.addEventListener('beforeunload', warn);
     window.addEventListener('pagehide', leave);
     return () => {
-      clearTimeout(s.timer);
+      if (dirty() && !s.conflict) run(); else clearTimeout(s.timer); // 部品が消えても、書いた内容は保存する
       window.removeEventListener('beforeunload', warn);
       window.removeEventListener('pagehide', leave);
     };

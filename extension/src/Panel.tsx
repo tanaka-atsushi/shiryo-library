@@ -3,13 +3,15 @@ import type { Video } from '../../shared/types.ts';
 import { api } from '../../web/src/api.ts';
 import { displayName, stopMessage } from '../../web/src/format.ts';
 import { MemoPanel } from '../../web/src/memo/MemoPanel.tsx';
+import { NoteEditor, type Leaving } from '../../web/src/note/NoteEditor.tsx';
 import { useLibraryChange } from '../../web/src/store/useLibraryChange.ts';
 import type { Watching, YouTubeTab } from './youtubeTab.ts';
 
 const POLL = 500;
 
 /** 見ているタブの動画を追いかける */
-export function Panel({ youtube, openLibraryPage }: { youtube: YouTubeTab; openLibraryPage: () => void }) {
+export function Panel({ youtube, openLibraryPage }: { youtube: YouTubeTab; openLibraryPage: (closePanel: boolean) => void }) {
+  const leaving = useRef<(() => Promise<boolean>) | null>(null);
   const [page, setPage] = useState<Watching | null>(null);
   useEffect(() => {
     let alive = true, busy = false;
@@ -27,16 +29,21 @@ export function Panel({ youtube, openLibraryPage }: { youtube: YouTubeTab; openL
     return () => { alive = false; clearInterval(timer); };
   }, []);
 
+  /** 先に書きかけを保存する。保存できないときと、メモを直している途中は、内容が消えないようにパネルを残す */
+  const toLibrary = async () => {
+    const saved = await leaving.current?.() ?? true;
+    openLibraryPage(saved && !document.querySelector('.memos .editing'));
+  };
   return (
     <main className="panel">
-      {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} />
-        : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加と時刻メモができます。</p>}
-      <button className="second to-library" onClick={openLibraryPage}>整理ページを開く</button>
+      {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} leaving={leaving} />
+        : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
+      <button className="second to-library" onClick={toLibrary}>整理ページを開く</button>
     </main>
   );
 }
 
-function OnVideo({ page, youtube }: { page: Watching; youtube: YouTubeTab }) {
+function OnVideo({ page, youtube, leaving }: { page: Watching; youtube: YouTubeTab; leaving: Leaving }) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
@@ -71,6 +78,8 @@ function OnVideo({ page, youtube }: { page: Watching; youtube: YouTubeTab }) {
     }
   }
 
+  const getTime = () => time.current;
+  const goTo = (sec: number) => { youtube.seek(page.youtubeId, sec); };
   return (
     <>
       <h2>{video ? displayName(video) : page.title}</h2>
@@ -78,12 +87,16 @@ function OnVideo({ page, youtube }: { page: Watching; youtube: YouTubeTab }) {
       {problem && <p role="alert" className="problem">{problem}</p>}
       {!unread && video === null && (
         <div className="unsaved">
-          <p className="hint">まだライブラリにない動画です。追加すると、時刻メモを書けます。</p>
+          <p className="hint">まだライブラリにない動画です。追加すると、メモとノートを書けます。</p>
           <button className="primary" disabled={adding} onClick={add}>{adding ? '追加しています' : 'ライブラリに追加'}</button>
         </div>
       )}
       {video && (
-        <MemoPanel videoId={video.id} getTime={() => time.current} goTo={sec => { youtube.seek(page.youtubeId, sec); }} onChanged={() => {}} />
+        <MemoPanel key={video.id} videoId={video.id} getTime={getTime} goTo={goTo} onChanged={() => {}}>
+          <h3>学びノート</h3>
+          <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} getTime={getTime} goTo={goTo}
+            onChanged={look} onShow={() => {}} onInk={() => {}} />
+        </MemoPanel>
       )}
     </>
   );
