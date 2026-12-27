@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { attachPanel, enterKey, launch, libraryUrl, openPanel, vid, type Chrome } from './extensionChrome.ts';
+import { attachPanel, enterKey, launch, libraryUrl, openPanel, pressIcon, vid, type Chrome } from './extensionChrome.ts';
 import { expect, test } from './fixtures.ts';
 
 let chrome: Chrome, youtube: Page;
@@ -12,7 +12,7 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await library.getByRole('dialog').press('Escape');
   await youtube.bringToFront();
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(1)}`);
-  const panel = await openPanel(chrome);
+  const panel = await openPanel(chrome, youtube);
   await expect.poll(panel.text).toContain('まだライブラリにない動画です');
   await panel.click('ライブラリに追加');
   await expect.poll(panel.text).toContain('動画その1');
@@ -57,7 +57,7 @@ test('横のパネルから追加と時刻メモができ、開いている整�
 });
 test('タブを移ると、見ているタブに合わせて変わる。動画でないページからも、同じタブで整理ページへ移る', async () => {
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(2)}`);
-  const panel = await openPanel(chrome);
+  const panel = await openPanel(chrome, youtube);
   await expect.poll(panel.text).toContain('模擬の動画');
   const other = await chrome.context.newPage();
   await expect.poll(panel.text).toContain('YouTubeで動画を開くと');
@@ -78,7 +78,7 @@ test('狭いパネルでも、画像を貼って書き込める。書きかけ�
   const library = await enterKey(chrome);
   await library.close();
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(3)}`);
-  const panel = await openPanel(chrome);
+  const panel = await openPanel(chrome, youtube);
   await expect.poll(panel.text).toContain('ライブラリに追加');
   await panel.click('ライブラリに追加');
   await expect.poll(() => panel.count('.note textarea')).toBe(1);
@@ -97,7 +97,32 @@ test('狭いパネルでも、画像を貼って書き込める。書きかけ�
   await panel.click('整理ページを開く');
   await expect.poll(panel.isOpen).toBe(false);
   await youtube.goBack();
-  const again = await openPanel(chrome);
+  const again = await openPanel(chrome, youtube);
   await expect.poll(() => again.count('.pic .ink path')).toBe(1);
   expect(await again.memo()).toBe('途中のメモ');
+});
+test('アイコンを押すと、動画ではパネルが開閉し、それ以外では同じタブで整理ページが出る', async () => {
+  await youtube.goto(`https://www.youtube.com/watch?v=${vid(4)}`);
+  const panel = await openPanel(chrome, youtube);
+  await expect.poll(panel.text).toContain('模擬の動画');
+  await pressIcon(chrome, youtube);
+  await expect.poll(panel.isOpen).toBe(false);
+  await pressIcon(chrome, youtube);
+  await expect.poll(panel.isOpen).toBe(true);
+
+  await youtube.goto('https://www.youtube.com/watch'); // 個別の動画ではないページ
+  await pressIcon(chrome, youtube);
+  await expect(youtube).toHaveURL(libraryUrl(chrome));
+  await expect.poll(panel.isOpen).toBe(false);
+
+  await youtube.evaluate(() => { document.title = '読み直していない'; });
+  await pressIcon(chrome, youtube);
+  await youtube.waitForTimeout(500);
+  expect(await youtube.title()).toBe('読み直していない');
+
+  await youtube.goto('about:blank'); // YouTubeのほか
+  await pressIcon(chrome, youtube);
+  await expect(youtube.getByRole('heading', { name: '資料ライブラリ' })).toBeVisible();
+  expect(await panel.isOpen()).toBe(false);
+  expect(chrome.context.pages()).toHaveLength(1);
 });

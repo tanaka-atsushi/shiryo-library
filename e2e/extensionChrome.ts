@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { chromium, expect, type BrowserContext, type CDPSession } from '@playwright/test';
+import { chromium, expect, type BrowserContext, type CDPSession, type Page } from '@playwright/test';
 
 export type Chrome = { context: BrowserContext; cdp: CDPSession; id: string };
 export const vid = (n: number) => String(n).padStart(11, 'v');
@@ -35,13 +35,17 @@ export async function enterKey(c: Chrome) {
   return page;
 }
 
-/** ツールバーのボタンを押して横のパネルを開き、その中を操作する。パネルはPlaywrightのページに入らないので、直接つなぐ */
-export async function openPanel({ context, cdp, id }: Chrome) {
+/** 見ているページで、ツールバーのアイコンを押す */
+export async function pressIcon({ context, cdp, id }: Chrome, page: Page) {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
-  await expect.poll(() => worker.evaluate(async () => (await (globalThis as any).chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick)).toBe(true);
-  const targets = async (type: string) => (await cdp.send('Target.getTargets', { filter: [{ type }] })).targetInfos;
-  await cdp.send('Extensions.triggerAction' as any, { id, targetId: (await targets('tab'))[0].targetId } as any);
-  return attachPanel(cdp);
+  await expect.poll(() => worker.evaluate(async () => (await (globalThis as any).chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick)).toBe(false);
+  const tabs = (await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] })).targetInfos;
+  await cdp.send('Extensions.triggerAction' as any, { id, targetId: tabs.find(t => t.url === page.url())!.targetId } as any);
+}
+/** アイコンで横のパネルを開き、その中を操作する。パネルはPlaywrightのページに入らないので、直接つなぐ */
+export async function openPanel(chrome: Chrome, page: Page) {
+  await pressIcon(chrome, page);
+  return attachPanel(chrome.cdp);
 }
 
 /** 開いている横のパネルにつなぐ */

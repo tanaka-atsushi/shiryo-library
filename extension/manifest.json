@@ -7,7 +7,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnlJzpZndFitr/qesQpPyFJKOZ1DW7WTYl006nIDqL8lsTnu9Ap6HUujXp2VzHBnjzZ7M+3w80qQS6EYUPC7ZsjUUfxmsCB6CvvRBg5qg2cgtmzwTLp0INrp0OwpPd39HWew4k6flEB2dtOJiyqWuO+L3iO7q7+WGpEMpas6k7PRC04vxU9wBiL2jneGlyHCZ/hxd8rL7kUuPHls/NMPKINqrSZ0QAmaDnBooDbEPc2KqHqs2W/vgeBIK+aZPo3WY/IGEwfRosL9su5PIoTh6cm//uS4dJUKIdP+24T+V555UpXU7qhQEgi4CmjFvx68wFDaI4dQMo0UadGgi1eKK7QIDAQAB",
   "permissions": ["sidePanel", "scripting", "storage", "unlimitedStorage", "alarms"],
   "host_permissions": ["https://www.youtube.com/*", "https://www.googleapis.com/*", "http://127.0.0.1:4317/*"],
-  "action": { "default_title": "資料ライブラリを横に開く" },
+  "action": { "default_title": "資料ライブラリを開く" },
   "background": { "service_worker": "background.js", "type": "module" },
   "side_panel": { "default_path": "panel.html" }
 }

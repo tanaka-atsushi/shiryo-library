@@ -8,7 +8,11 @@ declare namespace chrome {
     function getCurrent(): Promise<Tab>;
     function update(id: number, o: { active?: boolean; url?: string }): Promise<Tab | undefined>;
   }
+  namespace action {
+    const onClicked: Listen<[tabs.Tab]>;
+  }
   namespace windows {
+    function getCurrent(): Promise<{ id?: number }>;
     function update(id: number, o: { focused: boolean }): Promise<unknown>;
   }
   namespace scripting {
@@ -33,5 +37,7 @@ declare namespace chrome {
     const onStartup: Listen<[]>;
     const onInstalled: Listen<[]>;
     function getURL(path: string): string;
+    function sendMessage(m: unknown): Promise<unknown>;
+    const onMessage: Listen<[unknown]> & { removeListener(fn: (m: unknown) => void): void };
   }
 }

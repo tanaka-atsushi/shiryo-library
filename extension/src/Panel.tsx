@@ -10,7 +10,11 @@ import type { Watching, YouTubeTab } from './youtubeTab.ts';
 const POLL = 500;
 
 /** 見ているタブの動画を追いかける */
-export function Panel({ youtube, openLibraryPage }: { youtube: YouTubeTab; openLibraryPage: () => void }) {
+export function Panel({ youtube, openLibraryPage, onIcon }: {
+  youtube: YouTubeTab; openLibraryPage: () => void;
+  /** パネルを開いたままアイコンが押されたら呼ぶ。返り値で取り消す */
+  onIcon: (pressed: () => void) => () => void;
+}) {
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
   const [page, setPage] = useState<Watching | null>(null);
   useEffect(() => {
@@ -30,17 +34,19 @@ export function Panel({ youtube, openLibraryPage }: { youtube: YouTubeTab; openL
   }, []);
 
   const [stay, setStay] = useState('');
-  const toLibrary = async () => {
+  /** パネルが閉じる前に、書きかけを守る */
+  const leave = async (go: () => void) => {
     const why = await whyStay(leaving);
     setStay(why);
-    if (!why) openLibraryPage();
+    if (!why) go();
   };
+  useEffect(() => onIcon(() => { leave(() => window.close()); }), []);
   return (
     <main className="panel">
       {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} leaving={leaving} />
         : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
       {stay && <p role="alert" className="problem stay">{stay}</p>}
-      <button className="second to-library" onClick={toLibrary}>整理ページを開く</button>
+      <button className="second to-library" onClick={() => leave(openLibraryPage)}>整理ページを開く</button>
     </main>
   );
 }

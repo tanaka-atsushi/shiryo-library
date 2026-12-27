@@ -13,8 +13,10 @@ const done: ImportResult = { added: 1, existing: 0, unavailable: 0, videoIds: [5
 let page: Watching | null, library: Video[];
 const youtube = { read: vi.fn(async () => page), seek: vi.fn(async () => {}) };
 const openLibraryPage = vi.fn();
+let pressIcon = () => {};
+const onIcon = (fn: () => void) => { pressIcon = fn; return () => {}; };
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-const show = async () => { render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} />); await wait(600); };
+const show = async () => { render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} onIcon={onIcon} />); await wait(600); };
 const click = async (name: string) => { fireEvent.click(screen.getByRole('button', { name })); await wait(600); };
 
 beforeEach(() => {
@@ -71,7 +73,7 @@ test('保存した内容を読めなければ知らせ、もう一度読める',
 });
 test('整理ページでの追加と削除に合わせて変わる', async () => {
   vi.useRealTimers(); library = [];
-  render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} />);
+  render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} onIcon={onIcon} />);
   await screen.findByRole('button', { name: 'ライブラリに追加' });
   library = [saved]; announceToAll();
   expect(await screen.findByLabelText('メモ')).toBeInTheDocument();
@@ -149,4 +151,17 @@ test('メモを直している途中なら、移らずに知らせる。直し�
   expect(screen.getByText(/直している途中のメモ/)).toBeVisible();
   await click('キャンセル'); await click('整理ページを開く');
   expect(openLibraryPage).toHaveBeenCalledTimes(1); expect(screen.queryByText(/直している途中のメモ/)).toBeNull();
+});
+test('アイコンをもう一度押すと、書きかけを保存し終えてからパネルを閉じる。保存できなければ、閉じずに知らせる', async () => {
+  const close = vi.spyOn(window, 'close').mockImplementation(() => {});
+  await show();
+  let done!: () => void;
+  vi.mocked(api.saveNote).mockImplementationOnce((videoId, rev, blocks) => new Promise(ok => { done = () => ok({ videoId, rev: rev + 1, blocks, updatedAt: '' }); }));
+  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '直前' } });
+  await act(async () => pressIcon()); expect(close).not.toHaveBeenCalled();
+  await act(async () => done()); expect(close).toHaveBeenCalledTimes(1);
+  vi.mocked(api.saveNote).mockRejectedValue(new Error());
+  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '失敗' } });
+  await act(async () => pressIcon()); expect(close).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(/学びノートを保存できていない/)).toBeVisible();
 });

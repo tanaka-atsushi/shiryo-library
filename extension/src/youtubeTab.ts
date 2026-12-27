@@ -64,16 +64,41 @@ export async function openVideo(youtubeId: string, sec: number): Promise<void> {
 }
 
 /**
- * 見ているタブのまま整理ページへ移り、整理ページが狭くならないよう横のパネルを閉じる。タブは増やさない。
+ * 見ているタブのまま整理ページへ移る。タブは増やさない。
  * YouTubeのほかを見ていて、整理ページがすでに開いていれば、そのタブへ移る
  */
-export async function openLibraryPage(): Promise<void> {
+async function showLibrary(here: chrome.tabs.Tab): Promise<void> {
   const url = chrome.runtime.getURL('library.html');
-  const [[here], [open]] = await Promise.all([chrome.tabs.query({ active: true, currentWindow: true }), chrome.tabs.query({ url: `${url}*` })]);
-  if (here?.url?.startsWith(url)) { window.close(); return; }
-  if (open && !here?.url?.startsWith('https://www.youtube.com/')) {
+  if (here.url?.startsWith(url)) return;
+  const [open] = here.url?.startsWith('https://www.youtube.com/') ? [] : await chrome.tabs.query({ url: `${url}*` });
+  if (open) {
     await chrome.tabs.update(open.id!, { active: true });
     await chrome.windows.update(open.windowId, { focused: true });
-  } else await chrome.tabs.update(here!.id!, { url });
+  } else await chrome.tabs.update(here.id!, { url });
+}
+
+/** 横のパネルから整理ページへ移る。整理ページが狭くならないよう、パネルは閉じる */
+export async function openLibraryPage(): Promise<void> {
+  const [here] = await chrome.tabs.query({ active: true, currentWindow: true });
+  await showLibrary(here!);
   window.close();
+}
+
+/** ツールバーのアイコンを押したとき。動画のページなら横のパネルを出し、ほかなら整理ページへ移る */
+export async function pressIcon(here: chrome.tabs.Tab): Promise<void> {
+  // すでに開いているパネルには閉じてもらう。開いていなければ、受け取る相手がなく失敗する
+  chrome.runtime.sendMessage({ iconPressed: here.windowId }).catch(() => {});
+  // パネルは、押した直後でないと開けない。何も待たずに開く
+  if (videoIdOf(here.url)) await chrome.sidePanel.open({ windowId: here.windowId });
+  else await showLibrary(here);
+}
+/** 開いているパネルが、自分のウィンドウでアイコンが押されたことを知る。どのウィンドウのパネルかは、パネル自身しか分からない */
+export function onIconPressed(fn: () => void): () => void {
+  const hear = async (m: unknown) => {
+    const at = (m as { iconPressed?: number }).iconPressed;
+    if (at !== undefined && at === (await chrome.windows.getCurrent()).id) fn();
+  };
+  const listen = (m: unknown) => { hear(m); }; // Promiseを返すと、返事を待たせてしまう
+  chrome.runtime.onMessage.addListener(listen);
+  return () => chrome.runtime.onMessage.removeListener(listen);
 }
