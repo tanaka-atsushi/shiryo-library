@@ -1,12 +1,7 @@
+import { ApiError } from './errors.ts';
 import type { ImportResult, Memo, Note, NoteBlock, Theme, Video } from '../../shared/types.ts';
 
-export class ApiError extends Error {
-  readonly code: string;
-  constructor(code: string, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+export { ApiError };
 
 let origin = '';
 /** 連携アドオンのように、アプリと別の場所で動く画面から使う */
