@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>資料ライブラリ 画面見本</title>
+<style>
+:root{
+  --desk:#dfe6ea; --sheet:#fff; --ink:#1b2c3f; --soft:#566778; --line:#c6d0d7;
+  --mark:#ffd52e; --blue:#1f55b5; --wash:#edf2f5;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;background:var(--desk);color:var(--ink);
+  font:14px/1.6 "BIZ UDPGothic","Hiragino Sans","Yu Gothic UI",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;text-align:left}
+:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+h1,h2,p,ul{margin:0;padding:0} ul{list-style:none}
+.app{display:grid;grid-template-columns:216px minmax(330px,1fr) minmax(460px,1.35fr);height:100vh}
+.nav{padding:18px 0 14px 14px;display:flex;flex-direction:column;overflow:auto}
+.nav h1{font-size:17px;padding:0 14px 14px 8px}
+.primary{background:var(--blue);color:#fff;border-radius:6px;padding:8px 14px;font-weight:700}
+.primary:hover{background:#17458f}
+.nav .primary{margin:0 14px 18px 0;text-align:center}
+.nav li button{width:100%;display:flex;justify-content:space-between;gap:8px;padding:7px 14px 7px 10px;border-radius:7px 0 0 7px}
+.nav li.child button{padding-left:28px}
+.nav li button:hover{background:#d0dae0}
+.nav li button[aria-current=true]{background:var(--sheet);font-weight:700}
+.nav li button.over{background:var(--mark)}
+.nav .n{color:var(--soft);font-weight:400}
+.nav .gap{margin-top:18px}
+.nav small{margin:auto 14px 0 8px;padding-top:20px;color:var(--soft);font-size:12px;line-height:1.5}
+.list{background:var(--sheet);display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}
+.tools{padding:18px 18px 12px}
+.tools h2{font-size:20px;line-height:1.3;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center}
+input,select,textarea{background:var(--wash);border:1px solid transparent;border-radius:6px;padding:7px 10px;min-width:0}
+input:focus,textarea:focus{background:#fff;border-color:var(--blue)}
+.tools input{flex:1}
+.items{overflow:auto;flex:1;padding-bottom:20px}
+.item{display:grid;grid-template-columns:112px 1fr;gap:12px;width:100%;padding:11px 18px}
+.item:hover{background:var(--wash)}
+.item[aria-current=true]{background:#e0eaf7}
+.thumb{height:63px;border-radius:4px;overflow:hidden;position:relative;background:#33475a}
+.thumb svg{width:100%;height:100%;display:block}
+.thumb b{position:absolute;right:4px;bottom:4px;background:#14202ddd;color:#fff;font-size:11px;font-weight:400;line-height:1;padding:3px 4px;border-radius:2px}
+.item strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45}
+.meta{color:var(--soft);font-size:12px;display:flex;flex-wrap:wrap;gap:0 10px}
+.hit{display:block;background:#fff3b5;font-size:12px;padding:3px 7px;margin-top:5px;border-radius:3px}
+/* 時間の帯: 視聴した範囲と、メモの位置 */
+.rail{position:relative;height:5px;background:#ccd6dd;border-radius:3px;margin-top:7px;display:block}
+.rail i{position:absolute;left:0;top:0;bottom:0;background:#7890a5;border-radius:3px}
+.rail u{position:absolute;top:-3px;width:4px;height:11px;margin-left:-2px;background:var(--mark);border:1px solid #92750a;border-radius:1px}
+.detail{background:var(--sheet);overflow:auto;padding:18px 22px 30px}
+.screen{position:relative;aspect-ratio:16/9;max-height:52vh;width:100%;background:#22364a;border-radius:6px;overflow:hidden}
+.screen svg{width:100%;height:100%;display:block}
+.blocked{position:absolute;inset:0;background:#1b2c3f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
+.bar{display:flex;align-items:center;gap:14px;padding:12px 0 16px}
+.bar .play{width:72px;text-align:center;background:var(--ink);color:#fff;border-radius:6px;padding:6px}
+.big{flex:1;height:14px;margin:0;cursor:pointer;border-radius:4px}
+.big i{border-radius:4px}
+.big button{position:absolute;top:-5px;width:9px;height:24px;margin-left:-4px;background:var(--mark);border:1px solid #92750a;border-radius:2px;padding:0}
+.big button:hover{transform:scaleY(1.2)}
+.detail h2{font-size:19px;line-height:1.45}
+.props{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 20px}
+.tag{background:var(--wash);border-radius:4px;padding:4px 9px}
+.compose{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;background:#fff3b5;padding:10px;border-radius:6px}
+.compose input{background:#fff}
+.stamp{color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:2px 4px}
+.memos li{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:10px 6px;border-bottom:1px solid var(--line);align-items:start}
+.memos li.now{background:#fff9da}
+.quiet{color:var(--soft);font-size:12px;padding:3px 6px;border-radius:4px}.quiet:hover{background:var(--wash);color:var(--ink)}
+.empty{padding:34px 18px;color:var(--soft)}
+.channels{grid-column:2/4;background:var(--sheet);overflow:auto;padding:18px 26px}
+.channels h2{font-size:20px}.channels>p{color:var(--soft);margin:4px 0 14px}
+.ch{display:grid;grid-template-columns:minmax(200px,.8fr) 1.4fr;gap:26px;padding:18px 0;border-top:1px solid var(--line)}
+.ch h3{font-size:16px;margin:0 0 4px}
+.new{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:5px 0}
+.second{background:var(--wash);border-radius:6px;padding:6px 12px}.second:hover{background:#dbe4ea}
+dialog{border:0;border-radius:10px;padding:24px;width:min(500px,92vw);color:var(--ink)}
+dialog::backdrop{background:#1b2c3f99}
+dialog h2{font-size:18px;margin-bottom:12px}dialog input,dialog select{width:100%;margin:4px 0 14px}
+dialog .row{justify-content:flex-end}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:6px}
+/* 学びノート */
+.tabs{display:flex;align-items:center;gap:4px;border-bottom:2px solid var(--line);margin-bottom:14px}
+.tabs [role=tab]{padding:8px 14px;color:var(--soft);margin-bottom:-2px;border-bottom:3px solid transparent}
+.tabs [role=tab][aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--blue)}
+.tabs .second{margin-left:auto}
+.note{padding-bottom:20px}
+.block{position:relative;padding-right:46px}
+.block>.quiet{position:absolute;right:0;top:4px;opacity:0}
+.block:hover>.quiet,.block:focus-within>.quiet{opacity:1}
+.block textarea{display:block;width:100%;resize:none;overflow:hidden;background:none;font-size:15px;line-height:1.85;padding:4px 8px;field-sizing:content;min-height:36px}
+.block textarea:focus{background:var(--wash);border-color:transparent}
+.block figure{margin:10px 8px 14px;max-width:560px}
+.block figure img,.block figure svg{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:4px}
+.pic{position:relative}
+.block figure .ink,.canvas .ink{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.ink path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ink .marker{opacity:.5}
+#inkDlg{width:min(1120px,96vw);max-width:none;padding:16px 20px 20px}
+.inkbar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-bottom:12px}
+.inkbar>div{display:flex;gap:4px;align-items:center}
+.inkbar button[aria-pressed]{background:var(--wash);border:2px solid transparent;border-radius:6px;padding:5px 12px}
+.inkbar button[aria-pressed=true]{border-color:var(--ink);background:#fff;font-weight:700}
+.inkbar button.sw{width:34px;height:34px;padding:3px;background:#fff}
+.sw span{display:block;height:100%;border-radius:3px}
+.inkbar .end{margin-left:auto}
+.inkbar button:disabled{opacity:.45;cursor:default}
+.canvas{outline:1px solid var(--line);position:relative;margin:0 auto;touch-action:none;cursor:crosshair;user-select:none;overflow:hidden;border-radius:4px}
+.canvas>img,.canvas>svg:first-child{display:block;width:100%;height:100%;pointer-events:none}
+.cap{display:flex;gap:6px;align-items:center;margin-top:5px}.cap input{flex:1;padding:4px 8px}
+.pastebox{border:2px dashed #a9b8c3;border-radius:6px;padding:12px 14px;margin-top:14px;color:var(--soft);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pastebox p{flex:1 1 230px}
+.pastebox.over{background:#fff3b5;border-color:#92750a}
+.app.wide{grid-template-columns:216px 1fr}
+.app.wide .detail{display:grid;grid-template-columns:minmax(380px,1fr) minmax(400px,1.1fr);gap:28px;overflow:hidden}
+.app.wide .detail>div{overflow:auto;min-width:0;padding:3px}
+@media(max-width:1000px){
+  .app.wide{grid-template-columns:180px 1fr}.app.wide .detail{display:block;overflow:visible}
+  body,.app{height:auto}.app{grid-template-columns:180px 1fr}.nav{grid-row:1/3}
+  .items{max-height:380px}.detail,.channels{grid-column:2}
+}
+@media(max-width:640px){.app{display:block}.nav{padding-right:14px}.nav li button{border-radius:7px}.ch{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="nav" aria-label="テーマ">
+    <h1>資料ライブラリ</h1>
+    <button class="primary" data-act="open">URLを追加</button>
+    <ul id="nav"></ul>
+    <small>画面見本です。動画、チャンネル、メモは架空の内容で、変更は保存されません。</small>
+  </nav>
+  <section class="list" id="list" aria-label="動画一覧">
+    <div class="tools">
+      <h2 id="heading"></h2>
+      <div class="row">
+        <input id="q" type="search" placeholder="タイトル、タグ、メモを検索" aria-label="検索">
+        <select id="st" aria-label="視聴状況"><option value="">すべて</option><option>未視聴</option><option>視聴中</option><option>視聴済み</option></select>
+      </div>
+    </div>
+    <div class="items" id="items"></div>
+  </section>
+  <main class="detail" id="detail"></main>
+  <main class="channels" id="channels" hidden></main>
+</div>
+<dialog id="dlg">
+  <form id="addForm">
+    <h2>URLを追加</h2>
+    <label>動画またはプレイリストのURL<input id="url" required placeholder="https://www.youtube.com/watch?v=…"></label>
+    <label>追加先<select id="dest"></select></label>
+    <div class="row"><button type="button" class="second" data-act="close">キャンセル</button><button class="primary">追加</button></div>
+  </form>
+</dialog>
+<dialog id="inkDlg" aria-label="画像に書き込む">
+  <div class="inkbar">
+    <div role="group" aria-label="道具"><button data-tool="pen">ペン</button><button data-tool="marker">マーカー</button><button data-tool="eraser">消しゴム</button></div>
+    <div role="group" aria-label="色" id="colors"></div>
+    <div role="group" aria-label="太さ"><button data-w="0">細</button><button data-w="1">中</button><button data-w="2">太</button></div>
+    <div><button class="second" data-ink="undo">元に戻す</button><button class="second" data-ink="redo">やり直す</button><button class="second" data-ink="clear">すべて消す</button></div>
+    <button class="primary end" data-ink="done">完了</button>
+  </div>
+  <div class="canvas" id="canvas"></div>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const themes=[{id:'none',name:'未整理'},{id:'res',name:'研究'},{id:'stat',name:'統計',child:1},{id:'write',name:'論文の書き方',child:1},{id:'design',name:'デザイン'},{id:'tool',name:'ツールの使い方'}];
+const art={
+ curve:['#264d70','<path d="M10 78H150" stroke="#9fb9cc"/><path d="M12 77C55 77 58 18 80 18S105 77 148 77Z" fill="#ffd52e"/><path d="M80 18V78" stroke="#264d70" stroke-width="2"/>'],
+ dots:['#e3ebdf','<path d="M20 76L142 16" stroke="#2f6b4f" stroke-width="3"/><g fill="#2f6b4f"><circle cx="32" cy="62" r="4"/><circle cx="50" cy="66" r="4"/><circle cx="66" cy="46" r="4"/><circle cx="84" cy="50" r="4"/><circle cx="104" cy="28" r="4"/><circle cx="126" cy="32" r="4"/></g>'],
+ page:['#8a3f4d','<path d="M52 12H108V80H52Z" fill="#fff"/><path d="M60 24H100M60 34H100M60 44H88M60 58H100M60 68H80" stroke="#8a3f4d" stroke-width="3"/>'],
+ grid:['#f0b63c','<g fill="#1b2c3f"><path d="M28 14H78V76H28Z"/><path d="M86 14H132V40H86Z"/><path d="M86 48H106V76H86Z"/></g><path d="M114 48H132V76H114Z" fill="#fff"/>'],
+ color:['#fff','<g style="mix-blend-mode:multiply"><circle cx="64" cy="38" r="26" fill="#3aa6d0"/><circle cx="96" cy="38" r="26" fill="#e85d8a" opacity=".8"/><circle cx="80" cy="60" r="26" fill="#ffd52e" opacity=".8"/></g>'],
+ table:['#3c6a52','<path d="M26 16H134V74H26Z" fill="#fff"/><path d="M26 30H134M26 45H134M26 60H134M62 16V74M98 16V74" stroke="#3c6a52" stroke-width="2"/><path d="M63 31H97V44H63Z" fill="#ffd52e"/>']};
+const pic=k=>`<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="160" height="90" fill="${art[k][0]}"/>${art[k][1]}</svg>`;
+let videos=[
+ {id:1,t:'統計学の基礎 第3回 正規分布を図で理解する',c:'まなびの統計室',d:1122,p:645,s:'視聴中',th:['res','stat'],tags:['入門','重要'],a:'curve',m:[[192,'正規分布の定義。平均と分散だけで形が決まる'],[388,'標準化の手順。ゼミ資料の図2に使えそう'],[645,'実例：試験の点数。偏差値の説明はここが一番わかりやすい'],[930,'よくある誤解。どんなデータも正規分布になるわけではない']]},
+ {id:2,t:'相関と因果はどう違うのか 5つの例で考える',c:'まなびの統計室',d:864,p:864,s:'視聴済み',th:['stat'],tags:['重要'],a:'dots',m:[[140,'アイスの売上と水難事故の例'],[512,'交絡因子の説明']]},
+ {id:3,t:'論文の序論を組み立てる 4段落の型',c:'研究の道具箱',d:1530,p:0,s:'未視聴',th:['res','write'],tags:['執筆'],a:'page',m:[]},
+ {id:4,t:'余白と整列だけで資料を見やすくする',c:'かたちの研究',d:735,p:300,s:'視聴中',th:['design'],tags:['スライド'],a:'grid',m:[[96,'関係のある要素を近づける'],[300,'修正前と修正後の比較']]},
+ {id:5,t:'配色の決め方 色数を絞るところから始める',c:'かたちの研究',d:982,p:0,s:'未視聴',th:['design'],tags:['入門'],a:'color',m:[],blocked:1},
+ {id:6,t:'表計算で集計を速くする ピボットテーブル入門',c:'仕事の表計算',d:1410,p:0,s:'未視聴',th:['tool','stat'],tags:['表計算'],a:'table',m:[[75,'元データは1行1件にそろえる']]},
+ {id:7,t:'グラフの選び方 棒、折れ線、散布図の使い分け',c:'まなびの統計室',d:1048,p:0,s:'未視聴',th:[],tags:[],a:'dots',m:[]}];
+const chans=[
+ {n:'まなびの統計室',th:'統計',why:'用語の説明が正確。ゼミの前に確認する。',v:[['検定力とは何か サンプルサイズの決め方',1215,'curve'],['箱ひげ図の読み方',540,'dots']]},
+ {n:'研究の道具箱',th:'論文の書き方',why:'執筆の手順が具体的。',v:[['査読コメントへの返答の書き方',1322,'page']]},
+ {n:'かたちの研究',th:'デザイン',why:'発表スライドを作るときの参考。',v:[]}];
+videos.forEach(v=>v.note=[{k:'t',x:''}]);
+videos[0].note=[{k:'t',x:'正規分布は、平均と標準偏差の2つだけで形が決まる。\n平均は山の位置、標準偏差は山の広がりを表す。'},{k:'i',a:'curve',t:388,x:'左右対称の形。中央の線が平均',ink:[{tool:'marker',c:'#ffd800',w:30,p:[[330,505],[670,505]]},{tool:'pen',c:'#e0263c',w:6,p:[[640,60],[600,75],[560,100],[528,130]]},{tool:'pen',c:'#e0263c',w:6,p:[[560,92],[528,130],[575,132]]}]},{k:'t',x:'標準化すると、単位の違うデータどうしを比べられる。偏差値もこの考え方を使っている。\n\n次に調べること：正規分布に従わないデータでは、何を使えばよいか。'}];
+let tab='note',wide=false,cur='all',sel=1,playing=false,draft='';
+const V=()=>videos.find(v=>v.id===sel);
+const inT=(v,id)=>id==='all'||(id==='none'?!v.th.length:v.th.includes(id));
+const nameOf=id=>id==='all'?'すべての動画':themes.find(t=>t.id===id).name;
+function nav(){
+  const li=(id,name,n,cls='')=>`<li class="${cls}"><button data-theme="${id}" aria-current="${cur===id}"><span>${name}</span><span class="n">${n}</span></button></li>`;
+  $('nav').innerHTML=li('all','すべての動画',videos.length)+themes.map((t,i)=>li(t.id,t.name,videos.filter(v=>inT(v,t.id)).length,(t.child?'child':'')+(i===1?' gap':''))).join('')
+   +li('ch','チャンネル','新着'+chans.reduce((a,c)=>a+c.v.length,0),'gap');
+}
+function list(){
+  const words=$('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean),st=$('st').value;
+  $('heading').textContent=nameOf(cur);
+  const r=videos.filter(v=>inT(v,cur)&&(!st||v.s===st)&&words.every(w=>[v.t,v.c,...v.tags,...v.m.map(m=>m[1]),...v.note.map(b=>b.x)].join(' ').toLowerCase().includes(w)));
+  $('items').innerHTML=r.map(v=>{
+    const h=words.length&&v.m.find(m=>words.some(w=>m[1].toLowerCase().includes(w)));
+    const nh=!h&&words.length&&v.note.flatMap(b=>b.x.split('\n')).find(x=>words.some(w=>x.toLowerCase().includes(w)));
+    return `<button class="item" ${nh?'data-note="1"':''} draggable="true" data-video="${v.id}" ${h?`data-at="${h[0]}"`:''} aria-current="${v.id===sel}">
+    <span class="thumb">${pic(v.a)}<b>${fmt(v.d)}</b></span><span><strong>${esc(v.t)}</strong>
+    <span class="meta"><span>${esc(v.c)}</span><span>${v.s}</span>${v.m.length?`<span>メモ${v.m.length}件</span>`:''}${v.note.some(b=>b.x||b.k==='i')?'<span>ノートあり</span>':''}</span>
+    <span class="rail"><i style="width:${v.p/v.d*100}%"></i>${v.m.map(m=>`<u style="left:${m[0]/v.d*100}%"></u>`).join('')}</span>
+    ${h?`<span class="hit">${fmt(h[0])}　${esc(h[1])}</span>`:nh?`<span class="hit">ノート　${esc(nh)}</span>`:''}</span></button>`}).join('')
+    ||`<p class="empty">${words.length||st?'条件に合う動画はありません。検索語か視聴状況を変えてください。':'まだ動画がありません。「URLを追加」から登録するか、一覧の動画をこのテーマへドラッグしてください。'}</p>`;
+}
+function detail(){
+  const v=V();
+  document.querySelector('.app').classList.toggle('wide',wide&&cur!=='ch');$('list').hidden=wide||cur==='ch';
+  const keep=[...document.querySelectorAll('.detail,.detail>div')].map(x=>x.scrollTop);
+  $('detail').innerHTML=`<div><div class="screen">${pic(v.a)}${v.blocked?'<div class="blocked"><p>この動画は、投稿者の設定によりアプリ内で再生できません。<br>メモと整理はこのまま使えます。</p><button class="primary" data-act="yt">YouTubeで開く</button></div>':''}</div>
+  <div class="bar"><button class="play" data-act="play" ${v.blocked?'disabled':''}>${playing?'停止':'再生'}</button>
+   <div class="rail big" id="big"><i id="fill"></i>${v.m.map(m=>`<button data-seek="${m[0]}" title="${fmt(m[0])} ${esc(m[1])}" aria-label="${fmt(m[0])}のメモへ移動" style="left:${m[0]/v.d*100}%"></button>`).join('')}</div>
+   <span><span id="now"></span> / ${fmt(v.d)}</span></div>
+  <h2>${esc(v.t)}</h2><p class="meta">${esc(v.c)}</p>
+  <div class="props"><select id="status" aria-label="視聴状況">${['未視聴','視聴中','視聴済み'].map(s=>`<option ${s===v.s?'selected':''}>${s}</option>`).join('')}</select>
+   ${v.th.map(t=>`<span class="tag">${nameOf(t)}</span>`).join('')}${v.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>
+  </div><div><div class="tabs" role="tablist"><button role="tab" data-tab="note" aria-selected="${tab==='note'}">学びノート</button><button role="tab" data-tab="memo" aria-selected="${tab==='memo'}">時刻メモ ${v.m.length}</button><button class="second" data-act="wide">${wide?'一覧に戻る':'広げて書く'}</button></div>
+  <div ${tab==='memo'?'hidden':''}>${noteHtml(v)}</div><div ${tab==='note'?'hidden':''}><form class="compose" id="memoForm"><strong id="at"></strong><input id="memo" value="${esc(draft)}" placeholder="今の時刻にメモを残す" aria-label="メモ" autocomplete="off"><button class="primary">メモを追加</button></form>
+  <ul class="memos">${v.m.map((m,i)=>`<li data-t="${m[0]}"><button class="stamp" data-seek="${m[0]}">${fmt(m[0])}</button><span>${esc(m[1])}</span><button class="quiet" data-del="${i}">削除</button></li>`).join('')||'<li style="display:block;border:0" class="empty">メモはまだありません。気になった場面で書くと、時刻と一緒に残ります。</li>'}</ul></div></div>`;
+  [...document.querySelectorAll('.detail,.detail>div')].forEach((x,i)=>x.scrollTop=keep[i]||0);
+  tick();
+}
+function noteHtml(v){return `<div class="note">${v.note.map((b,i)=>`<div class="block">${b.k==='t'?`<textarea data-b="${i}" rows="1" aria-label="ノートの文章" placeholder="${i?'続きを書く':'この動画で学んだことを、自分の言葉で書く'}">${esc(b.x)}</textarea>`
+  :`<figure><div class="pic">${b.src?`<img src="${b.src}" alt="${esc(b.x||'貼り付けた画像')}">`:pic(b.a)}${inkSvg(b)}</div><div class="cap"><button class="stamp" data-seek="${b.t}">${fmt(b.t)}</button><input data-b="${i}" value="${esc(b.x)}" placeholder="画像の説明を書く" aria-label="画像の説明"><button class="second" data-draw="${i}">${b.ink&&b.ink.length?'書き込みを直す':'書き込む'}</button></div></figure>`}${v.note.length>1?`<button class="quiet" data-delb="${i}">削除</button>`:''}</div>`).join('')}
+  <div class="pastebox" id="pastebox"><p>Windows + Shift + S で画面を切り取り、Ctrl + V で貼り付け</p><button class="second" data-act="pick">画像を選ぶ</button><input type="file" id="file" accept="image/*" hidden></div></div>`}
+/* 書き込み: 元画像は変えず、線だけを横幅1000の座標で持つ */
+const ratio=b=>b.r||90/160,H=b=>1000*ratio(b);
+const colors=[['赤','#e0263c'],['青','#1f6fe0'],['緑','#17924f'],['黄','#ffd800'],['黒','#111111'],['白','#ffffff']];
+const widths={pen:[3,6,12],marker:[18,30,48]};
+const pathD=p=>'M'+p.map(a=>a.map(n=>n.toFixed(1)).join(' ')).join('L')+(p.length===1?'l.1 0':'');
+const strokes=b=>(b.ink||[]).map(k=>`<path class="${k.tool}" d="${pathD(k.p)}" stroke="${k.c}" stroke-width="${k.w}"/>`).join('');
+const inkSvg=b=>`<svg class="ink" viewBox="0 0 1000 ${H(b)}" preserveAspectRatio="none" aria-hidden="true">${strokes(b)}</svg>`;
+let ib=null,tool='pen',pick={pen:'#e0263c',marker:'#ffd800'},wi={pen:1,marker:1},undo=[],redo=[],line=null,erasing=false,before=null;
+function inkBar(){
+  const er=tool==='eraser';
+  document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===tool));
+  $('colors').innerHTML=colors.map(c=>`<button class="sw" data-color="${c[1]}" aria-label="${c[0]}" title="${c[0]}" aria-pressed="${pick[tool]===c[1]}" ${er?'disabled':''}><span style="background:${c[1]};${c[0]==='白'?'box-shadow:inset 0 0 0 1px #8a99a5':''}"></span></button>`).join('');
+  document.querySelectorAll('[data-w]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.w===wi[tool]);b.disabled=er});
+  document.querySelector('[data-ink=undo]').disabled=!undo.length;document.querySelector('[data-ink=redo]').disabled=!redo.length;
+  document.querySelector('[data-ink=clear]').disabled=!ib.ink.length;
+}
+const inkDraw=()=>{document.querySelector('#canvas .ink').innerHTML=strokes(ib)};
+function openInk(i){
+  ib=V().note[i];ib.ink=ib.ink||[];undo=[];redo=[];playing=false;
+  const c=$('canvas');c.innerHTML=(ib.src?`<img src="${ib.src}" alt="">`:pic(ib.a))+inkSvg(ib);
+  c.style.aspectRatio='1 / '+ratio(ib);c.style.width=`min(100%, ${74/ratio(ib)}vh)`;inkBar();$('inkDlg').showModal();
+}
+const saveStep=old=>{undo.push(old);redo=[];inkBar()};
+function step(from,to){if(!from.length||line||erasing)return;to.push(ib.ink);ib.ink=from.pop();inkDraw();inkBar()}
+const pos=e=>{const r=$('canvas').getBoundingClientRect();return [Math.max(0,Math.min(1000,(e.clientX-r.left)/r.width*1000)),Math.max(0,Math.min(H(ib),(e.clientY-r.top)/r.height*H(ib)))]};
+const dist=(p,a,b)=>{const x=b[0]-a[0],y=b[1]-a[1],l=x*x+y*y,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/l)):0;return Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y)};
+function erase(p){const n=ib.ink.filter(k=>!k.p.some((a,i)=>dist(p,a,k.p[i+1]||a)<k.w/2+8));if(n.length!==ib.ink.length){ib.ink=n;inkDraw()}}
+$('canvas').onpointerdown=e=>{if(e.button||line||erasing)return;e.preventDefault();$('canvas').setPointerCapture(e.pointerId);before=ib.ink;
+  if(tool==='eraser'){erasing=true;erase(pos(e))}else{line={tool,c:pick[tool],w:widths[tool][wi[tool]],p:[pos(e)]};ib.ink=[...ib.ink,line];inkDraw()}};
+$('canvas').onpointermove=e=>{if(erasing)erase(pos(e));else if(line){const p=pos(e);line.p=e.shiftKey?[line.p[0],p]:[...line.p,p];document.querySelector('#canvas .ink').lastElementChild.setAttribute('d',pathD(line.p))}};
+$('canvas').onpointerup=$('canvas').onpointercancel=()=>{if(!line&&!erasing)return;const changed=ib.ink!==before;line=null;erasing=false;if(changed)saveStep(before)};
+$('inkDlg').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.tool)tool=d.tool;else if(d.color)pick[tool]=d.color;else if(d.w)wi[tool]=+d.w;
+  else if(d.ink==='undo')step(undo,redo);else if(d.ink==='redo')step(redo,undo);
+  else if(d.ink==='clear'){const o=ib.ink;ib.ink=[];inkDraw();saveStep(o)}
+  else if(d.ink==='done')$('inkDlg').close();
+  if($('inkDlg').open)inkBar()};
+$('inkDlg').onkeydown=e=>{if(!(e.ctrlKey||e.metaKey))return;const k=e.key.toLowerCase();if(k==='z'){e.preventDefault();e.shiftKey?step(redo,undo):step(undo,redo)}else if(k==='y'){e.preventDefault();step(redo,undo)}};
+$('inkDlg').onclose=()=>{line=null;erasing=false;draft=$('memo').value;detail()};
+let at=null;
+function putImage(file){const v=V(),t=Math.floor(v.p),n=at===null?v.note.length:Math.min(at+1,v.note.length),rd=new FileReader();
+  rd.onload=()=>{const im=new Image();im.onerror=()=>toast('画像を読み込めませんでした。別の画像を選んでください');im.onload=()=>{v.note.splice(n,0,{k:'i',src:rd.result,t,x:'',r:im.naturalHeight/im.naturalWidth});if(!v.note[n+1]||v.note[n+1].k!=='t')v.note.splice(n+1,0,{k:'t',x:''});at=null;tab='note';if($('memo'))draft=$('memo').value;list();detail();document.querySelector('.cap [data-b="'+n+'"]').focus();toast(fmt(t)+'の画像として貼り付けました')};im.src=rd.result};rd.readAsDataURL(file)}
+const image=l=>[...l].find(f=>/^image\/(png|jpeg|webp|gif)$/.test(f.type));
+document.addEventListener('paste',e=>{if(cur==='ch'||$('dlg').open||$('inkDlg').open)return;const f=image(e.clipboardData.files);if(f){e.preventDefault();putImage(f)}});
+document.addEventListener('input',e=>{const i=e.target.dataset.b;if(i!==undefined)V().note[i].x=e.target.value});
+document.addEventListener('focusin',e=>{if(e.target.dataset.b!==undefined)at=+e.target.dataset.b});
+document.addEventListener('change',e=>{if(e.target.id==='file'){const f=image(e.target.files);f?putImage(f):toast('PNG、JPEG、WebP、GIFの画像を選んでください')}});
+document.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();if(e.target.closest('#pastebox'))$('pastebox').classList.add('over')}});
+document.addEventListener('drop',e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();const f=image(e.dataTransfer.files);if(f&&cur!=='ch'&&!$('inkDlg').open)putImage(f)});
+function tick(){
+  const v=V();$('fill').style.width=v.p/v.d*100+'%';$('now').textContent=$('at').textContent=fmt(v.p);
+  let last;document.querySelectorAll('.memos li[data-t]').forEach(l=>{l.classList.remove('now');if(+l.dataset.t<=v.p)last=l});last&&last.classList.add('now');
+}
+function channels(){
+  $('channels').innerHTML='<h2>チャンネル</h2><p>第2段階で作る画面です。新着は、選んだものだけライブラリに入ります。</p>'+chans.map((c,i)=>`<section class="ch"><div><h3>${c.n}</h3><span class="tag">${c.th}</span><p style="margin-top:8px">${c.why}</p></div><div>${c.v.map((x,j)=>`<div class="new"><span>${x[0]}<br><span class="meta">${fmt(x[1])}</span></span><button class="second" data-new="${i},${j}">未整理に追加</button></div>`).join('')||'<p class="meta">新着はありません。</p>'}</div></section>`).join('');
+}
+function draw(){const ch=cur==='ch';document.querySelector('.app').classList.toggle('wide',wide&&!ch);$('list').hidden=ch||wide;$('detail').hidden=ch;$('channels').hidden=!ch;nav();if(ch)channels();else{list();detail()}}
+let tt;function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,2600)}
+function seek(t){const v=V();v.p=Math.max(0,Math.min(v.d,t));if(v.s==='未視聴')v.s='視聴中';draft=$('memo').value;list();detail()}
+function add(t,c,d,a,th){const id=Math.max(...videos.map(v=>v.id))+1;videos.unshift({id,t,c,d,p:0,s:'未視聴',th,tags:[],a,m:[]});return id}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b){if(e.target.closest('#big')&&!V().blocked){const r=$('big').getBoundingClientRect();seek((e.clientX-r.left)/r.width*V().d)}return}
+  const d=b.dataset;
+  if(d.theme){cur=d.theme;wide=false;at=null;playing=false;$('q').value='';$('st').value='';if(cur!=='ch'){const f=videos.find(v=>inT(v,cur));if(f&&!inT(V(),cur)){sel=f.id;draft=''}}draw()}
+  else if(d.tab){tab=d.tab;draft=$('memo').value;detail()}
+  else if(d.delb!==undefined){V().note.splice(+d.delb,1);at=null;if(!V().note.some(b=>b.k==='t'))V().note.push({k:'t',x:''});draft=$('memo').value;list();detail()}
+  else if(d.act==='wide'){wide=!wide;draft=$('memo').value;detail()}
+  else if(d.draw!==undefined)openInk(+d.draw);
+  else if(d.act==='pick')$('file').click();
+  else if(d.video){sel=+d.video;at=null;if(d.at)tab='memo';else if(d.note)tab='note';playing=false;draft='';if(d.at)V().p=+d.at;list();detail()}
+  else if(d.seek){if(V().blocked)toast('実際のアプリでは、YouTubeをこの時刻で開きます');else seek(+d.seek)}
+  else if(d.del){const[m]=V().m.splice(+d.del,1);draft=$('memo').value;list();detail();toast(fmt(m[0])+'のメモを削除しました')}
+  else if(d.new){const[i,j]=d.new.split(',').map(Number),[x]=chans[i].v.splice(j,1);add(x[0],chans[i].n,x[1],x[2],[]);draw();toast('未整理に追加しました')}
+  else if(d.act==='play'){playing=!playing;if(V().s==='未視聴')V().s='視聴中';draft=$('memo').value;list();detail()}
+  else if(d.act==='yt')toast('実際のアプリでは、YouTubeが新しいタブで開きます');
+  else if(d.act==='open'){$('dest').innerHTML=themes.map(t=>`<option value="${t.id}" ${t.id===cur?'selected':''}>${t.name}</option>`).join('');$('dlg').showModal()}
+  else if(d.act==='close')$('dlg').close();
+});
+document.addEventListener('submit',e=>{e.preventDefault();
+  if(e.target.id==='memoForm'){const x=$('memo').value.trim();if(!x)return;const v=V();v.m.push([Math.floor(v.p),x]);v.m.sort((a,b)=>a[0]-b[0]);draft='';list();detail();$('memo').focus()}
+  else{const t=$('dest').value;sel=add('追加した動画の見本','見本チャンネル',900,'grid',t==='none'?[]:[t]);cur=t;draft='';playing=false;$('url').value='';$('dlg').close();draw();toast(nameOf(t)+'に追加しました')}});
+$('q').oninput=$('st').onchange=list;
+document.addEventListener('change',e=>{if(e.target.id==='status'){V().s=e.target.value;list()}});
+document.addEventListener('dragstart',e=>{const b=e.target.closest('[data-video]');if(b)e.dataTransfer.setData('text/plain',b.dataset.video)});
+const drop=e=>{const b=e.target.closest&&e.target.closest('[data-theme]');return b&&!['all','none','ch'].includes(b.dataset.theme)?b:null};
+document.addEventListener('dragover',e=>{document.querySelectorAll('.over').forEach(x=>x.classList.remove('over'));const b=drop(e);if(b){e.preventDefault();b.classList.add('over')}});
+document.addEventListener('dragend',()=>document.querySelectorAll('.over').forEach(x=>x.classList.remove('over')));
+document.addEventListener('drop',e=>{const b=drop(e);if(!b)return;e.preventDefault();const v=videos.find(v=>v.id===+e.dataTransfer.getData('text/plain'));if(!v)return;const t=b.dataset.theme;if(!v.th.includes(t))v.th.push(t);draw();toast(nameOf(t)+'に入れました')});
+setInterval(()=>{if(!playing||cur==='ch')return;const v=V();v.p=Math.min(v.d,v.p+1);if(v.p>=v.d){playing=false;v.s='視聴済み';draft=$('memo').value;list();detail()}else tick()},1000);
+draw();
+</script>
+</body>
+</html>
