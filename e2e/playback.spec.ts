@@ -96,16 +96,30 @@ test('映像の外の操作バーで、再生、停止、コマ送り、移動�
   const video = (await page.locator('.player').boundingBox())!, bar = (await page.locator('.controls').boundingBox())!;
   expect(bar.y).toBeGreaterThanOrEqual(video.y + video.height);
 });
-test('再生中は、映像の下のほうでだけプレイヤーにマウスが届く', async ({ page }) => {
+test('外の操作バーで音量と字幕を変え、次の動画でも同じ設定を使う', async ({ page }) => {
   await choose(page, 42);
+  await page.getByLabel('字幕').selectOption({ label: '日本語（自動翻訳）' });
+  await page.getByLabel('音量').fill('70');
+  await expect(player(page)).toHaveAttribute('data-caption', 'ja');
+  await choose(page, 43);
+  await expect(player(page)).toHaveAttribute('data-caption', 'ja');
+  await expect(page.getByLabel('音量')).toHaveValue('70');
+});
+test('全画面では、映像に重ねずに操作バーを出し入れする', async ({ page }) => {
+  await choose(page, 44);
   await page.getByRole('button', { name: '再生', exact: true }).click();
-  await expect.poll(() => time(page)).toBeGreaterThan(1);
-  const r = (await page.locator('.player').boundingBox())!;
-  const under = () => page.evaluate(([x, y]) => (document.elementFromPoint(x, y) as HTMLElement).dataset.testid ?? 'box', [r.x + r.width / 2, r.y + r.height - 20]);
-  await page.mouse.move(r.x + r.width / 2, r.y + 150);
-  expect(await under()).toBe('box');
-  await page.mouse.move(r.x + r.width / 2, r.y + r.height - 20);
-  await expect.poll(under).toBe('fake-player');
-  await page.mouse.move(r.x + r.width / 2, r.y + 150);
-  await expect.poll(async () => { await page.mouse.move(r.x + r.width / 2 + Math.random() * 20, r.y + 150); return page.locator('.player').getAttribute('data-mouse'); }).toBe('off');
+  await page.getByRole('button', { name: '全画面' }).click();
+  const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+  const height = await page.evaluate(() => innerHeight);
+  await page.mouse.move(700, height - 10);
+  await expect.poll(async () => (await box('.controls')).height).toBeGreaterThan(50);
+  const video = await box('.player'), bar = await box('.controls');
+  expect(video.y + video.height).toBeLessThanOrEqual(bar.y + 1);
+  expect(bar.y + bar.height).toBeLessThanOrEqual(height + 1);
+  await page.screenshot({ path: 'test-results/fullscreen.png' });
+  await page.mouse.move(700, 200);
+  await expect.poll(async () => (await box('.player')).height).toBe(height);
+  await page.mouse.move(700, height - 10);
+  await page.getByRole('button', { name: '全画面を終える' }).click();
+  await expect(page.locator('.list')).toBeInViewport();
 });

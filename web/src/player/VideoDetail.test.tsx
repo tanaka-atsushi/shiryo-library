@@ -28,6 +28,7 @@ const patchedIds = () => patch.mock.calls.map((c: any[]) => c[0]);
 
 beforeEach(() => {
   vi.useFakeTimers();
+  localStorage.clear();
   tab = 'note';
   yt = installYT();
   vi.spyOn(api, 'note').mockResolvedValue({ videoId: 1, rev: 0, blocks: [{ id: 'a', kind: 'text', text: '' }], updatedAt: '' });
@@ -237,85 +238,126 @@ describe('映像の下の操作バー', () => {
   });
 });
 
+describe('音量・字幕・全画面', () => {
+  const en = { languageCode: 'en', displayName: '英語', kind: '', is_translateable: true, vss_id: '.en' };
+  const auto = { languageCode: 'en', displayName: '英語 (自動生成)', kind: 'asr', is_translateable: true, vss_id: 'a.en' };
+  const ja = { languageCode: 'ja', displayName: '日本語', kind: '', is_translateable: true, vss_id: '.ja' };
+  const start = async () => { await show(); await yt.ready(); await yt.play(); await yt.advance(300); };
+  const volume = () => screen.getByLabelText<HTMLInputElement>('音量');
+  const captions = () => screen.getByLabelText<HTMLSelectElement>('字幕');
+  const labels = () => [...captions().options].map(o => o.text);
+  const choose = (value: string) => fireEvent.change(captions(), { target: { value } });
+  const track = () => yt.last().setOption.mock.lastCall;
+  const click = (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+
+  test('YouTubeの操作部分を出さない設定で読み込む', async () => {
+    await show(); expect(yt.last().opts.playerVars).toMatchObject({ controls: 0, fs: 0 });
+  });
+  test('最初はプレイヤーの音量を映し、変えた音量は次の動画でも使う', async () => {
+    await start(); expect(volume()).toHaveValue('40');
+    fireEvent.change(volume(), { target: { value: '70' } });
+    expect(yt.last().setVolume).toHaveBeenLastCalledWith(70);
+    expect(volume()).toHaveValue('70');
+    shown = 2; await act(async () => ui.rerender(view(2))); await yt.ready();
+    expect(yt.last().setVolume).toHaveBeenLastCalledWith(70);
+  });
+  test('消音と解除を切り替え、音量を動かすと消音を解く', async () => {
+    await start(); await click('消音'); expect(yt.last().muted).toBe(true);
+    await click('消音を解除'); expect([yt.last().muted, yt.last().volume]).toEqual([false, 40]);
+    await click('消音'); fireEvent.change(volume(), { target: { value: '55' } });
+    expect([yt.last().muted, yt.last().volume]).toEqual([false, 55]);
+  });
+  test('字幕を選んで切り替え、なしに戻せる', async () => {
+    await start(); expect(captions()).toBeDisabled();
+    await yt.captions([en, auto]); await yt.advance(300);
+    expect(labels()).toEqual(['字幕なし', '英語', '英語 (自動生成)', '日本語（自動翻訳）']);
+    choose('en:asr'); expect(track()).toEqual(['captions', 'track', auto]);
+    choose('ja:translated'); expect(track()).toEqual(['captions', 'track', { ...en, translationLanguage: { languageCode: 'ja', languageName: '日本語' } }]);
+    expect(captions()).toHaveValue('ja:translated');
+    choose(''); expect(track()).toEqual(['captions', 'track', {}]);
+  });
+  test('日本語の字幕があれば、自動翻訳は出さない', async () => {
+    await start(); await yt.captions([en, ja]); await yt.advance(300);
+    expect(labels()).toEqual(['字幕なし', '英語', '日本語']);
+  });
+  test('選んだ字幕の言語は次の動画でも使い、なければ字幕なしにする', async () => {
+    await start(); await yt.captions([en]); await yt.advance(300); choose('ja:translated');
+    shown = 2; await act(async () => ui.rerender(view(2))); await yt.ready(); await yt.play();
+    await yt.captions([en, ja]); await yt.advance(300);
+    expect(track()[2]).toEqual(ja); expect(captions()).toHaveValue('ja');
+    await yt.captions([]); await yt.advance(300);
+    expect(captions()).toHaveValue(''); expect(captions()).toBeDisabled();
+    await yt.pause();
+  });
+  test('字幕の仕組みが使えなくても、再生は続けられる', async () => {
+    await start(); yt.last().getOption = () => { throw new Error(); };
+    await yt.captions([]); await yt.advance(2000);
+    expect(captions()).toBeDisabled(); expect(screen.getByRole('button', { name: '停止' })).toBeEnabled();
+    await yt.pause();
+  });
+
+  describe('全画面', () => {
+    let full: Element | null, stage: HTMLElement;
+    const move = (clientY: number) => fireEvent.mouseMove(stage, { clientY });
+    const bar = () => stage.dataset.bar === 'on';
+    beforeEach(async () => {
+      full = null;
+      Object.defineProperty(document, 'fullscreenElement', { get: () => full, configurable: true });
+      const set = (el: Element | null) => async () => { full = el; document.dispatchEvent(new Event('fullscreenchange')); };
+      document.exitFullscreen = vi.fn(set(null));
+      await start(); stage = document.querySelector('.stage')!;
+      stage.requestFullscreen = vi.fn(set(stage));
+    });
+    afterEach(() => { delete (document as any).fullscreenElement; });
+
+    test('映像と操作バーをまとめて全画面にし、同じボタンで戻す', async () => {
+      await click('全画面'); expect(full).toContainElement(screen.getByLabelText('再生位置'));
+      await click('全画面を終える'); expect(full).toBeNull();
+    });
+    test('操作バーは最初だけ出し、その後は画面の下へマウスを動かしたときに出す', async () => {
+      await click('全画面'); expect(bar()).toBe(true);
+      await yt.advance(3000); expect(bar()).toBe(false);
+      move(300); expect(bar()).toBe(false);
+      move(innerHeight - 10); expect(bar()).toBe(true);
+      await yt.advance(5000); expect(bar()).toBe(true);
+      move(300); expect(bar()).toBe(false);
+    });
+    test('つまみを引いている間は、上へずれても隠さない', async () => {
+      await click('全画面'); move(innerHeight - 10);
+      fireEvent.mouseMove(stage, { clientY: 100, buttons: 1 }); expect(bar()).toBe(true);
+    });
+    test('全画面の途中で再生できなくなったら、案内が見えるように戻す', async () => {
+      await click('全画面'); await yt.fail(100); expect(full).toBeNull();
+    });
+    test('全画面にできなければ知らせる', async () => {
+      stage.requestFullscreen = vi.fn().mockRejectedValue(new Error()); await click('全画面');
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: '全画面にできませんでした' }));
+    });
+  });
+});
+
 describe('映像の上のマウス', () => {
   const box = () => document.querySelector<HTMLElement>('.player')!;
-  const reaches = () => box().dataset.mouse === 'on'; // プレイヤーにマウスの動きが届くか
-  const at = (clientX: number, clientY: number) => fireEvent.mouseMove(box(), { clientX, clientY });
-  const start = async () => {
-    await show(); await yt.ready();
-    box().getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, right: 640, bottom: 360, width: 640, height: 360 }) as DOMRect;
-    expect(reaches()).toBe(true); // 再生前と広告中は、そのまま届ける
-    await yt.play();
-  };
-  test('再生中は、下のほうと右上でだけ届く', async () => {
-    await start();
-    at(300, 150); expect(reaches()).toBe(false);
-    at(300, 330); expect(reaches()).toBe(true);
-    fireEvent.mouseLeave(box()); expect(reaches()).toBe(false);
-    at(600, 20); expect(reaches()).toBe(true);
-    fireEvent.mouseLeave(box());
-    at(100, 20); expect(reaches()).toBe(false);
-  });
-  test('下から映像の中ほどへ戻ると、届かなくなる', async () => {
-    await start();
-    at(300, 330);
-    await yt.advance(510); expect(reaches()).toBe(false); // 位置を知るため、一瞬だけ受け取る
-    at(300, 150); await yt.advance(100); expect(reaches()).toBe(false);
-    at(300, 330); await yt.advance(510);
-    await yt.advance(50); expect(reaches()).toBe(true); // 動いていなければ、すぐ戻す
-    await yt.pause();
-  });
-  const pressInside = async () => {
-    const inner = box().querySelector('iframe') ?? box().appendChild(document.createElement('iframe'));
-    inner.tabIndex = 0; inner.focus();
-    window.dispatchEvent(new Event('blur'));
-    await yt.advance(10);
-  };
-  test('設定を開いたら、離れるまで届け続ける。下から素早く移って押しても同じ', async () => {
-    await start();
-    at(300, 330); // 右上へ移ったことは、まだ分かっていない
-    await pressInside(); await yt.advance(5000);
-    expect(reaches()).toBe(true);
-    await yt.advance(510); expect(reaches()).toBe(true);
-    fireEvent.mouseLeave(box()); expect(reaches()).toBe(false);
-    await yt.pause();
-  });
-  test('タイムバーで位置を動かしたときは、中ほどへ戻ると届かなくなる', async () => {
-    await start();
-    at(300, 330);
-    await pressInside();
-    await act(async () => yt.last().opts.events.onStateChange({ data: 3 }));
-    await yt.play();
-    await yt.advance(505); expect(reaches()).toBe(false);
-    at(300, 150); await yt.advance(100); expect(reaches()).toBe(false);
-    await yt.pause();
-  });
-  test('停止中は、下でも右上でも届かない', async () => {
-    await start(); await yt.advance(300); await yt.pause();
-    at(300, 330); expect(reaches()).toBe(false);
-    at(590, 20); expect(reaches()).toBe(false);
-  });
-  test('設定を開いた後、離れた知らせが来なくても、映像の外でマウスが動けば届かなくなる', async () => {
-    await start();
-    at(300, 330);
-    await pressInside(); await yt.advance(2000);
-    expect(reaches()).toBe(true);
-    fireEvent.mouseMove(document.body);
-    expect(reaches()).toBe(false);
-    await yt.pause();
+  const reaches = () => box().dataset.mouse === 'on'; // プレイヤーにマウスが届くか
+  test('再生前と見終わった後だけ届き、再生中と停止中は届かない', async () => {
+    await show(); await yt.ready(); expect(reaches()).toBe(true);
+    await yt.play(); expect(reaches()).toBe(false);
+    await act(async () => yt.last().opts.events.onStateChange({ data: 3 })); expect(reaches()).toBe(false);
+    await yt.pause(); expect(reaches()).toBe(false);
+    await yt.end(); expect(reaches()).toBe(true);
   });
   test('映像を押すと停止と再生を切り替える', async () => {
-    await start();
-    fireEvent.click(box(), { clientX: 300, clientY: 150 });
-    expect(yt.last().pauseVideo).toHaveBeenCalledTimes(1);
+    await show(); await yt.ready(); await yt.play();
+    fireEvent.click(box()); expect(yt.last().pauseVideo).toHaveBeenCalledTimes(1);
     await yt.pause();
-    fireEvent.click(box(), { clientX: 300, clientY: 150 });
-    expect(yt.last().playVideo).toHaveBeenCalledTimes(1);
+    fireEvent.click(box()); expect(yt.last().playVideo).toHaveBeenCalledTimes(1);
   });
-  test('読み込み待ちでは変えず、見終わったらプレイヤーに任せる', async () => {
-    await start(); at(300, 150);
-    await act(async () => yt.last().opts.events.onStateChange({ data: 3 }));
-    expect(reaches()).toBe(false);
-    await yt.end(); expect(reaches()).toBe(true);
+  test('再生中なのに位置が進まなければ、広告を飛ばせるように届け、進み始めたら戻す', async () => {
+    await show(); await yt.ready(); await yt.play();
+    await yt.advance(1000); await yt.advance(1000); expect(reaches()).toBe(false);
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); }); expect(reaches()).toBe(true);
+    fireEvent.click(box()); expect(yt.last().pauseVideo).not.toHaveBeenCalled();
+    await yt.advance(1000); expect(reaches()).toBe(false);
+    await yt.pause();
   });
 });

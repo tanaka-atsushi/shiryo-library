@@ -1,5 +1,7 @@
 export type YTPlayer = {
   getCurrentTime(): number; getDuration(): number; getPlaybackRate(): number; setPlaybackRate(rate: number): void; seekTo(sec: number, allowSeekAhead: boolean): void;
+  getVolume(): number; setVolume(volume: number): void; isMuted(): boolean; mute(): void; unMute(): void;
+  getOption(module: string, option: string): unknown; setOption(module: string, option: string, value: object): void;
   playVideo(): void; pauseVideo(): void; destroy(): void;
 };
 type YTApi = { Player: new (el: HTMLElement, options: object) => YTPlayer };

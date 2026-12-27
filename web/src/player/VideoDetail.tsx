@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Theme, Video, VideoStatus } from '../../../shared/types.ts';
 import type { VideoPatch } from '../api.ts';
 import { STATUS } from '../format.ts';
@@ -8,6 +8,7 @@ import { NoteEditor, type Leaving } from '../note/NoteEditor.tsx';
 import { Controls } from './Controls.tsx';
 import { Player, type PlayerHandle, type PlayerProblem } from './Player.tsx';
 import { Title } from './Title.tsx';
+import { useFullscreen } from './useFullscreen.ts';
 import { usePlayback } from './usePlayback.ts';
 
 const PROBLEMS: Record<PlayerProblem, string> = {
@@ -31,24 +32,26 @@ export function VideoDetail({ video: v, ...p }: {
   const [failed, setFailed] = useState<PlayerProblem | null>(null);
   const problem = v.unavailable ? 'gone' : v.meta?.embeddable === false ? 'blocked' : failed;
   const { stop, ...playback } = usePlayback(v, player, p.onSaved, p.onError);
-  const screen = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const fullscreen = useFullscreen(stage, p.onError);
+  useEffect(() => { if (problem) fullscreen.exit(); }, [problem]); // 案内は全画面の外に出る
   /** その場面へ移る。アプリ内で再生できなければ、YouTubeをその位置で開く */
   function goTo(sec: number) {
     if (problem || !player.current) window.open(`https://www.youtube.com/watch?v=${v.youtubeId}&t=${sec}s`, '_blank', 'noopener');
-    else { player.current.seek(sec); screen.current?.scrollIntoView?.({ block: 'nearest' }); }
+    else { player.current.seek(sec); stage.current?.scrollIntoView?.({ block: 'nearest' }); }
   }
   const getTime = () => problem ? null : player.current?.getTime() ?? v.positionSec;
   const onYouTube = <a href={`https://www.youtube.com/watch?v=${v.youtubeId}`} target="_blank" rel="noopener">YouTubeで開く</a>;
   return (
     <main className="detail">
       <div>
-        <div className="screen" ref={screen}>
-          {problem ? <Thumb video={v} /> : (
+        <div className="stage" ref={stage} data-bar={fullscreen.bar ? 'on' : 'off'} onMouseMove={fullscreen.onMouseMove}>
+          {problem ? <Thumb video={v} /> : <>
             <Player ref={player} youtubeId={v.youtubeId} startSec={v.positionSec} {...playback}
               onError={x => { stop(); setFailed(x); }} />
-          )}
+            <Controls player={player} full={fullscreen.full} onFull={fullscreen.toggle} />
+          </>}
         </div>
-        {!problem && <Controls player={player} />}
         {problem && (
           <div className="notice">
             <p>{PROBLEMS[problem]}</p>

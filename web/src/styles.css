@@ -88,17 +88,24 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .detail { background: var(--sheet); overflow: auto; padding: 18px 22px 30px; }
 .player { aspect-ratio: 16/9; min-height: 200px; max-height: 60vh; width: 100%; background: #000; margin-bottom: 8px; }
 .controls { display: grid; gap: 6px; margin-bottom: 18px; }
-.controls input[type=range] { width: 100%; padding: 0; accent-color: var(--blue); }
+.controls input[type=range] { width: 100%; min-width: 0; padding: 0; accent-color: var(--blue); }
 .controls .row { flex-wrap: wrap; }
 .controls .primary { min-width: 64px; text-align: center; }
+.controls .volume[type=range] { width: 110px; }
+.controls select { max-width: 200px; }
+.controls .full { margin-left: auto; }
 .controls .clock { margin-left: auto; color: var(--soft); }
 .player iframe { display: block; width: 100%; height: 100%; border: 0; }
-/* 全画面では、マウスを必ずプレイヤーに届ける */
-.player[data-mouse=off] > :not(:fullscreen) { pointer-events: none; }
+.player[data-mouse=off] > * { pointer-events: none; }
 .player[data-mouse=off] { cursor: pointer; }
 /* 埋め込みの上ではマウスの動きが届かず、ドラッグが途切れるため */
 .app[data-dragging=true] iframe { pointer-events: none; }
-.screen .thumb { height: auto; aspect-ratio: 16/9; max-height: 52vh; border-radius: 6px; margin-bottom: 16px; }
+.stage:fullscreen { display: flex; flex-direction: column; background: #000; }
+.stage:fullscreen .player { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; margin: 0; }
+.stage:fullscreen .controls { margin: 0; padding: 8px 16px 10px; background: var(--sheet); }
+/* 隠している間も、キーボードで移れば出る */
+.stage:fullscreen[data-bar=off] .controls:not(:has(:focus-visible)) { height: 0; padding: 0; overflow: hidden; }
+.stage .thumb { height: auto; aspect-ratio: 16/9; max-height: 52vh; border-radius: 6px; margin-bottom: 16px; }
 .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px; }
 .title input { width: 100%; font-size: 19px; font-weight: 700; }
 .detail h2 { font-size: 19px; line-height: 1.45; overflow-wrap: anywhere; }

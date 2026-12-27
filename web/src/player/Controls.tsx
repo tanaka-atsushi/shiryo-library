@@ -9,9 +9,9 @@ const HOLD = 500;
 
 /**
  * 映像の下に置く操作バー。
- * YouTubeの操作部分が出ているときに止めると、停止中ずっと残る。外から止めれば残らない
+ * YouTube側の操作部分は出さない設定なので、再生中の操作はすべてここで行う
  */
-export function Controls({ player }: { player: RefObject<PlayerHandle | null> }) {
+export function Controls({ player, full, onFull }: { player: RefObject<PlayerHandle | null>; full: boolean; onFull: () => void }) {
   const [now, setNow] = useState<PlayerState | null>(null);
   const held = useRef({ sec: 0, until: 0 }); // 移動の直後は古い位置が返ることがあるので、少しの間は移動先を使う
   const dragging = useRef(false);
@@ -42,6 +42,8 @@ export function Controls({ player }: { player: RefObject<PlayerHandle | null> })
     dragging.current = false;
     move(sec);
   }
+  const sound = now?.sound ?? { volume: 100, muted: false };
+  const change = (next: typeof sound) => { player.current?.setSound(next); refresh(); };
   const time = now?.time ?? 0, duration = now?.duration ?? 0;
   return (
     <div className="controls">
@@ -61,7 +63,17 @@ export function Controls({ player }: { player: RefObject<PlayerHandle | null> })
         </select>
         <span className="clock">{formatTime(time)} / {formatTime(duration)}</span>
       </div>
-      <p className="hint">再生中は、映像の下のほうか右上にマウスを置くとYouTubeの操作部分が出ます。映像を押すと停止・再生します。</p>
+      <div className="row">
+        <button className="second" disabled={!now} onClick={() => change({ ...sound, muted: !sound.muted })}>{sound.muted ? '消音を解除' : '消音'}</button>
+        <input type="range" className="volume" aria-label="音量" min={0} max={100} step={1} disabled={!now}
+          value={sound.muted ? 0 : sound.volume} onChange={e => change({ volume: Number(e.target.value), muted: false })} />
+        <select aria-label="字幕" value={now?.caption ?? ''} disabled={!now?.captions.length}
+          onChange={e => { player.current?.setCaption(e.target.value); refresh(); }}>
+          <option value="">字幕なし</option>
+          {now?.captions.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </select>
+        <button className="second full" onClick={onFull}>{full ? '全画面を終える' : '全画面'}</button>
+      </div>
     </div>
   );
 }
