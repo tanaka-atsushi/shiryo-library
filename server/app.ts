@@ -7,10 +7,19 @@ import { importUrl } from './importUrl.ts';
 import * as read from './input.ts';
 import * as themes from './repo/themes.ts';
 import * as videos from './repo/videos.ts';
-import type { YouTubeClient } from './youtube/client.ts';
+import { YouTubeError, type YouTubeClient } from './youtube/client.ts';
+import { refreshVideos } from './youtube/refresh.ts';
 
 export type AppDeps = {
   db?: DatabaseSync; yt?: YouTubeClient | null; dataDir?: string; now?: () => Date; dev?: boolean; port?: number;
+};
+
+const YOUTUBE_FAILED = {
+  quota: '本日の取得上限に達しました。明日もう一度試してください',
+  key: 'APIキーが未設定か、正しくありません',
+  network: 'YouTubeに接続できませんでした。ネット接続を確かめてください',
+  temporary: 'YouTubeが一時的に応答できません。少し待ってから試してください',
+  notFound: 'YouTubeで見つかりませんでした',
 };
 
 export function createApp(deps: AppDeps): Hono {
@@ -33,6 +42,7 @@ export function createApp(deps: AppDeps): Hono {
   });
   app.onError((e, c) => {
     if (e instanceof UserError) return c.json({ error: { code: e.code, message: e.message } }, e.status);
+    if (e instanceof YouTubeError) return c.json({ error: { code: e.reason, message: YOUTUBE_FAILED[e.reason] } }, 502);
     console.error(e);
     return c.json({ error: { code: 'internal', message: '処理できませんでした。もう一度試してください' } }, 500);
   });
@@ -99,6 +109,11 @@ function addRoutes(app: Hono, deps: { db: DatabaseSync; yt: YouTubeClient | null
   app.delete('/api/videos/:id', c => {
     videos.deleteVideo(db, read.id(c.req.param('id')));
     return c.json({ ok: true });
+  });
+  app.post('/api/videos/:id/refresh', async c => {
+    const target = video(read.id(c.req.param('id')));
+    await refreshVideos(deps, [target]);
+    return c.json(video(target.id));
   });
   app.put('/api/videos/:id/tags', async c => {
     const id = read.id(c.req.param('id'));
