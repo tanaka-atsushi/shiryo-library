@@ -383,6 +383,8 @@ test('何も消さなければ履歴を増やさない', () => { eraseAt(empty);
 - [ ] **Step 4:** 同じ命令と `npm run e2e -- ink` が成功することを確認し、コミットする。
 - [ ] **Step 5: 節目Cの確認。** `Windows + Shift + S` の画像を実際に貼って書き込む。タッチやペンの機器があれば試し、なければ未確認と記録する。利用者の確認を待つ。
 
+> **2026-12-27:** タスク11と12は、[アドオン版の計画](2026-12-27-extension-only.md)に置き換えた。
+
 ### Task 11: 検索
 
 **Files:** Create `server/search.ts`、`web/src/library/SearchBar.tsx` / Modify `server/app.ts`、`VideoList.tsx` / Test `server/search.test.ts`、`SearchBar.test.tsx`
