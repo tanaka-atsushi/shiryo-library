@@ -1,0 +1,190 @@
+import {
+  DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors,
+  type Announcements, type CollisionDetection, type DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ImportResult, Theme, Video, VideoStatus } from '../../shared/types.ts';
+import { api } from './api.ts';
+import { STATUS, displayName, importSummary } from './format.ts';
+import { BulkBar } from './library/BulkBar.tsx';
+import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
+import { ThemeNav, type View } from './library/ThemeNav.tsx';
+import { VideoDetail } from './library/VideoDetail.tsx';
+import { VideoList } from './library/VideoList.tsx';
+
+type Open = null | { kind: 'url' } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
+  | { kind: 'deleteVideo'; video: Video };
+
+// テーマの上ならテーマを優先し、それ以外は並べ替え先を探す
+const collision: CollisionDetection = args => {
+  const themes = pointerWithin(args).filter(c => String(c.id).startsWith('theme-'));
+  if (themes.length) return themes;
+  return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter(c => typeof c.id === 'number') });
+};
+
+export function App() {
+  const [hasKey, setHasKey] = useState(true);
+  const [themes, setThemes] = useState<Theme[]>([]);
+  const [all, setAll] = useState<Video[]>([]);
+  const [themed, setThemed] = useState<Video[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [view, setView] = useState<View>('all');
+  const [status, setStatus] = useState<VideoStatus | ''>('');
+  const [tag, setTag] = useState('');
+  const [selected, setSelected] = useState<number | null>(null);
+  const [checked, setChecked] = useState<Set<number>>(new Set());
+  const [dialog, setDialog] = useState<Open>(null);
+  const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const request = useRef(0);
+
+  const load = useCallback(async () => {
+    const mine = ++request.current;
+    const [t, a, o] = await Promise.all([api.themes(), api.videos(), typeof view === 'number' ? api.videos(view) : []]);
+    if (mine !== request.current) return; // 古い応答で新しい表示を上書きしない
+    setThemes(t); setAll(a); setThemed(o); setLoaded(true);
+  }, [view]);
+  const fail = (e: unknown) => setToast({ text: (e as Error).message, bad: true });
+  /** 変更してから読み直す */
+  const run = async (action: () => Promise<unknown>, done?: string) => {
+    try { await action(); if (done) setToast({ text: done }); } catch (e) { fail(e); }
+    await load().catch(fail);
+  };
+  useEffect(() => { load().catch(fail); }, [load]);
+  useEffect(() => { api.status().then(s => setHasKey(s.hasKey)).catch(fail); }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), toast.bad ? 8000 : 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const allTags = useMemo(() => [...new Set(all.flatMap(v => v.tags))].sort((a, b) => a.localeCompare(b, 'ja')), [all]);
+  const activeTag = allTags.includes(tag) ? tag : '';
+  const base = view === 'all' ? all : view === 'none' ? all.filter(v => !v.themeIds.length) : themed;
+  const shown = base.filter(v => (!status || v.status === status) && (!activeTag || v.tags.includes(activeTag)));
+  const filtered = !!status || !!activeTag;
+  const sortable = typeof view === 'number' && !filtered;
+  const theme = themes.find(t => t.id === view);
+  const current = all.find(v => v.id === selected);
+  // 表示から外れた動画を、気づかないまま操作しない
+  const picked = [...checked].filter(id => shown.some(v => v.id === id));
+
+  const changeView = (v: View) => { setView(v); setThemed([]); setLoaded(false); setStatus(''); setTag(''); setChecked(new Set()); };
+  const toggle = (id: number) => setChecked(old => { const s = new Set(old); if (!s.delete(id)) s.add(id); return s; });
+  const intoTheme = (id: number, ids: number[]) =>
+    run(() => api.bulk(ids, { addThemeId: id }), `${ids.length}本を「${themes.find(t => t.id === id)?.name}」に入れました`);
+  const imported = (r: ImportResult) => { if (!r.stopped) setToast({ text: importSummary(r) }); load().catch(fail); };
+
+  function dropped({ active, over }: DragEndEvent) {
+    setDragging(null);
+    if (!over) return;
+    const id = active.id as number;
+    const themeId = over.data.current?.themeId as number | undefined;
+    if (themeId !== undefined) { intoTheme(themeId, picked.includes(id) ? picked : [id]); return; }
+    if (!sortable || over.id === id) return;
+    const ids = themed.map(v => v.id);
+    const next = arrayMove(themed, ids.indexOf(id), ids.indexOf(over.id as number));
+    setThemed(next);
+    run(() => api.orderTheme(view as number, next.map(v => v.id)));
+  }
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const place = (id: unknown) => {
+    const t = themes.find(x => `theme-${x.id}` === id);
+    return t ? `テーマ「${t.name}」` : `${shown.findIndex(v => v.id === id) + 1}番目`;
+  };
+  const announcements: Announcements = {
+    onDragStart: () => '動画を持ち上げました',
+    onDragOver: ({ over }) => over ? `${place(over.id)}に移動中です` : '移動先の外です',
+    onDragEnd: ({ over }) => over ? `${place(over.id)}に置きました` : '元の場所に戻しました',
+    onDragCancel: () => '移動をやめました',
+  };
+  const close = () => setDialog(null);
+  const dragged = all.find(v => v.id === dragging);
+
+  return (
+    <DndContext sensors={sensors} collisionDetection={collision} onDragStart={e => setDragging(e.active.id as number)}
+      accessibility={{ announcements, screenReaderInstructions: { draggable: 'スペースキーで持ち上げ、矢印キーで動かし、もう一度スペースキーで置きます。Escでやめます。' } }}
+      onDragCancel={() => setDragging(null)} onDragEnd={dropped}>
+      {!hasKey && (
+        <p className="banner">APIキーが未設定のため、新しい動画を取り込めません。READMEの「APIキーの準備」を見て設定してください。登録済みの動画の整理はできます。</p>
+      )}
+      <div className="app">
+        <ThemeNav themes={themes} view={view} allCount={all.length} noneCount={all.filter(v => !v.themeIds.length).length}
+          onView={changeView} onAddUrl={() => setDialog({ kind: 'url' })} onAddTheme={() => setDialog({ kind: 'newTheme', parentId: null })} />
+        <section className="list" aria-label="動画一覧">
+          <div className="tools">
+            <h2>{view === 'all' ? 'すべての動画' : view === 'none' ? '未整理' : theme?.name}</h2>
+            {theme && (
+              <div className="row links">
+                <button className="quiet" onClick={() => setDialog({ kind: 'rename', theme })}>名前を変える</button>
+                {theme.parentId === null && (
+                  <button className="quiet" onClick={() => setDialog({ kind: 'newTheme', parentId: theme.id })}>下の階層にテーマを作る</button>
+                )}
+                <button className="quiet" onClick={() => setDialog({ kind: 'deleteTheme', theme })}>テーマを削除</button>
+              </div>
+            )}
+            <div className="row">
+              <select aria-label="視聴状況で絞り込む" value={status} onChange={e => setStatus(e.target.value as VideoStatus | '')}>
+                <option value="">すべての状況</option>
+                {Object.entries(STATUS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
+              <select aria-label="タグで絞り込む" value={activeTag} onChange={e => setTag(e.target.value)}>
+                <option value="">すべてのタグ</option>
+                {allTags.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+          </div>
+          {picked.length > 0 && (
+            <BulkBar count={picked.length} themes={themes} inTheme={!!theme} onTheme={id => intoTheme(id, picked)}
+              onTags={tags => run(() => api.bulk(picked, { addTags: tags }), `${picked.length}本にタグを付けました`)}
+              onRemove={() => run(() => api.bulk(picked, { removeThemeId: theme!.id }), `${picked.length}本をテーマから外しました`)}
+              onClear={() => setChecked(new Set())} />
+          )}
+          <SortableContext items={shown.map(v => v.id)} strategy={sortable ? verticalListSortingStrategy : () => null}>
+            <VideoList key={view} videos={shown} sortable={sortable} selected={selected} checked={checked}
+              onSelect={setSelected} onCheck={toggle}
+              empty={!loaded ? '' : filtered ? '条件に合う動画はありません。視聴状況かタグを変えてください。'
+                : view === 'none' ? '未整理の動画はありません。'
+                  : view === 'all' ? 'まだ動画がありません。「URLを追加」から登録してください。'
+                    : 'まだ動画がありません。「URLを追加」から登録するか、ほかの一覧の動画をこのテーマへドラッグしてください。'} />
+          </SortableContext>
+        </section>
+        {current ? (
+          <VideoDetail key={current.id} video={current} themes={themes} allTags={allTags}
+            onPatch={patch => run(() => api.patchVideo(current.id, patch))} onTags={tags => run(() => api.setTags(current.id, tags))}
+            onLeaveTheme={id => run(() => api.bulk([current.id], { removeThemeId: id }))}
+            onRefresh={() => run(() => api.refreshVideo(current.id))} onDelete={() => setDialog({ kind: 'deleteVideo', video: current })} />
+        ) : <main className="detail"><p className="empty">一覧から動画を選ぶと、ここに詳細が出ます。</p></main>}
+      </div>
+      <DragOverlay dropAnimation={null}>
+        {dragged && <div className="drag">{picked.includes(dragged.id) && picked.length > 1 ? `${picked.length}本の動画` : displayName(dragged)}</div>}
+      </DragOverlay>
+
+      {dialog?.kind === 'url' && (
+        <AddUrlDialog themes={themes} themeId={theme?.id ?? null} onClose={close} onImported={imported} />
+      )}
+      {dialog?.kind === 'newTheme' && (
+        <NameDialog title="テーマを追加" onClose={close} onOk={name => run(() => api.createTheme(name, dialog.parentId))} />
+      )}
+      {dialog?.kind === 'rename' && (
+        <NameDialog title="名前を変える" initial={dialog.theme.name} onClose={close} onOk={name => run(() => api.renameTheme(dialog.theme.id, name))} />
+      )}
+      {dialog?.kind === 'deleteTheme' && (
+        <ConfirmDialog title={`「${dialog.theme.name}」を削除`} message="テーマだけを削除します。中の動画は残ります。" onClose={close}
+          onOk={async () => {
+            try { await api.deleteTheme(dialog.theme.id); changeView('all'); } catch (e) { fail(e); }
+          }} />
+      )}
+      {dialog?.kind === 'deleteVideo' && (
+        <ConfirmDialog title={`「${displayName(dialog.video)}」を削除`}
+          message={`この動画と、メモ${dialog.video.memoCount}件、学びノートを削除します。元に戻せません。`} onClose={close}
+          onOk={() => run(() => api.deleteVideo(dialog.video.id))} />
+      )}
+      {toast && <div className="toast" role={toast.bad ? 'alert' : 'status'}>{toast.text}</div>}
+    </DndContext>
+  );
+}

@@ -1,0 +1,72 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+const vid = (n: number) => String(n).padStart(11, 'v');
+const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name });
+const titles = (page: Page) => page.locator('.item strong').allTextContents();
+
+async function addUrl(page: Page, url: string, summary: string) {
+  await page.getByRole('button', { name: 'URLを追加' }).click();
+  await page.getByLabel('動画またはプレイリストのURL').fill(url);
+  await page.getByRole('button', { name: '追加', exact: true }).click();
+  await expect(page.getByText(summary)).toBeVisible();
+}
+async function drag(page: Page, from: Locator, to: Locator) {
+  const [a, b] = [(await from.boundingBox())!, (await to.boundingBox())!];
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 });
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+}
+
+test('集めて、分類して、並べ替え、読み直しても残る', async ({ page }) => {
+  await page.goto('/');
+  for (const n of [1, 2, 3]) await addUrl(page, `https://youtu.be/${vid(n)}`, '追加1件、登録済み0件、取得不可0件');
+  await expect(page.locator('.item')).toHaveCount(3);
+
+  await page.getByRole('button', { name: 'テーマを追加' }).click();
+  await page.getByLabel('テーマの名前').fill('研究');
+  await page.getByRole('button', { name: '保存' }).click();
+  await expect(nav(page, '研究')).toBeVisible();
+  const row = (n: number) => page.locator('.item', { hasText: `動画その${n}` });
+  for (const n of [1, 2, 3]) {
+    await drag(page, row(n).locator('strong'), nav(page, '研究'));
+    await expect(nav(page, '研究')).toContainText(String(n));
+  }
+  await nav(page, '研究').click();
+  await expect.poll(() => titles(page)).toEqual(['動画その1', '動画その2', '動画その3']);
+  await drag(page, row(3).locator('.grip'), row(1).locator('.grip'));
+  await expect.poll(() => titles(page)).toEqual(['動画その3', '動画その1', '動画その2']);
+
+  await row(1).getByRole('checkbox').check();
+  await row(3).getByRole('checkbox').check();
+  await page.getByLabel('付けるタグ').fill('重要');
+  await page.getByRole('button', { name: 'タグを付ける' }).click();
+  await expect(row(3)).toContainText('#重要');
+
+  await page.reload();
+  await nav(page, '研究').click();
+  await expect.poll(() => titles(page)).toEqual(['動画その3', '動画その1', '動画その2']);
+  await page.getByLabel('タグで絞り込む').selectOption('重要');
+  await expect.poll(() => titles(page)).toEqual(['動画その3', '動画その1']);
+});
+
+test('キーボードだけで並べ替えられる', async ({ page }) => {
+  await page.goto('/');
+  await nav(page, '研究').click();
+  await expect(page.locator('.item')).toHaveCount(3);
+  const before = await titles(page);
+  await page.locator('.grip').first().focus();
+  for (const key of ['Space', 'ArrowDown', 'Space']) { await page.keyboard.press(key); await page.waitForTimeout(300); }
+  await expect.poll(() => titles(page)).toEqual([before[1], before[0], before[2]]);
+});
+
+test('120本のプレイリストを取り込み、2回目は増えない', async ({ page }) => {
+  await page.goto('/');
+  const list = 'https://www.youtube.com/playlist?list=PLabcdefghijklmnop';
+  await addUrl(page, list, '追加116件、登録済み3件、取得不可1件');
+  await addUrl(page, list, '追加0件、登録済み119件、取得不可1件');
+  await expect(nav(page, 'すべての動画')).toContainText('119');
+  await page.locator('.item').first().getByRole('button', { name: /動画その/ }).click();
+  await page.screenshot({ path: 'test-results/library.png' });
+});

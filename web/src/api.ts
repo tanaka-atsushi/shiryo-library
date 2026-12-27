@@ -1,0 +1,43 @@
+import type { ImportResult, Theme, Video } from '../../shared/types.ts';
+
+export class ApiError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown, accept: number[] = []): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      method, ...(body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    });
+  } catch {
+    throw new ApiError('offline', 'アプリに接続できません。起動しているか確かめてください');
+  }
+  const data = await res.json().catch(() => null);
+  if (res.ok || accept.includes(res.status)) return data as T;
+  throw new ApiError(data?.error?.code ?? 'internal', data?.error?.message ?? 'アプリに接続できません。起動しているか確かめてください');
+}
+
+export type Choose = 'video' | 'playlist';
+export type VideoPatch = Partial<Pick<Video, 'customName' | 'status' | 'positionSec'>>;
+export const api = {
+  status: () => call<{ hasKey: boolean }>('GET', '/status'),
+  videos: (theme?: number) => call<Video[]>('GET', theme === undefined ? '/videos' : `/videos?theme=${theme}`),
+  themes: () => call<Theme[]>('GET', '/themes'),
+  importUrl: (url: string, themeId: number | null, choose?: Choose) =>
+    call<ImportResult | { needsChoice: true }>('POST', '/import', { url, themeId, choose }, [409]),
+  patchVideo: (id: number, patch: VideoPatch) => call<Video>('PATCH', `/videos/${id}`, patch),
+  deleteVideo: (id: number) => call('DELETE', `/videos/${id}`),
+  refreshVideo: (id: number) => call<Video>('POST', `/videos/${id}/refresh`),
+  setTags: (id: number, tags: string[]) => call<Video>('PUT', `/videos/${id}/tags`, { tags }),
+  bulk: (ids: number[], change: { addThemeId?: number; removeThemeId?: number; addTags?: string[] }) =>
+    call('POST', '/videos/bulk', { ids, ...change }),
+  createTheme: (name: string, parentId: number | null) => call<Theme>('POST', '/themes', { name, parentId }),
+  renameTheme: (id: number, name: string) => call<Theme>('PATCH', `/themes/${id}`, { name }),
+  deleteTheme: (id: number) => call('DELETE', `/themes/${id}`),
+  orderTheme: (id: number, ids: number[]) => call('PUT', `/themes/${id}/order`, { ids }),
+};

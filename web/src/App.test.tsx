@@ -1,0 +1,149 @@
+// @vitest-environment jsdom
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ImportResult, Theme, Video } from '../../shared/types.ts';
+import { App } from './App.tsx';
+import { sampleVideo } from './sample.ts';
+
+type Reply = { status?: number; body: unknown };
+let videos: Video[], themes: Theme[], replies: Record<string, Reply | ((body: any) => Reply)>, sent: { key: string; body: any }[];
+const user = userEvent.setup();
+const result = (over: Partial<ImportResult> = {}): Reply =>
+  ({ body: { added: 3, existing: 1, unavailable: 1, videoIds: [1], stopped: null, ...over } });
+
+beforeEach(() => {
+  themes = [{ id: 7, name: '研究', parentId: null, position: 0, videoCount: 1 }];
+  videos = [{ ...sampleVideo, themeIds: [7], tags: ['重要'] }, { ...sampleVideo, id: 2, customName: '二本目', status: 'watched' }];
+  sent = [];
+  replies = {};
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+    const key = `${init.method ?? 'GET'} ${url}`;
+    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    if (init.method && init.method !== 'GET') sent.push({ key, body });
+    const base: Record<string, Reply> = {
+      'GET /api/status': { body: { hasKey: true } }, 'GET /api/themes': { body: themes },
+      'GET /api/videos': { body: videos }, 'GET /api/videos?theme=7': { body: videos.filter(v => v.themeIds.includes(7)) },
+    };
+    const r = replies[key] ?? base[key] ?? { body: { ok: true } };
+    const reply = typeof r === 'function' ? r(body) : r;
+    return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
+  }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const open = async () => { render(<App />); await screen.findByRole('button', { name: /二本目/ }); };
+async function submit(url: string) {
+  await user.click(screen.getByRole('button', { name: 'URLを追加' }));
+  await user.type(screen.getByLabelText(/プレイリストのURL/), url);
+  await user.click(screen.getByRole('button', { name: '追加' }));
+}
+
+test('結果の件数を示して閉じる', async () => {
+  await open();
+  replies['POST /api/import'] = result();
+  await submit('https://youtu.be/x');
+  expect(await screen.findByText('追加3件、登録済み1件、取得不可1件')).toHaveAttribute('role', 'status');
+  expect(screen.queryByLabelText(/プレイリストのURL/)).toBeNull();
+});
+test('開いているテーマを追加先にする', async () => {
+  await open();
+  replies['POST /api/import'] = result();
+  await user.click(screen.getByRole('button', { name: /^研究/ }));
+  await submit('u');
+  expect(sent[0].body).toEqual({ url: 'u', themeId: 7 });
+});
+test('動画とプレイリストの両方なら選択肢を出す', async () => {
+  await open();
+  replies['POST /api/import'] = b => b.choose ? result() : { status: 409, body: { needsChoice: true } };
+  await submit('both');
+  expect(await screen.findByRole('button', { name: 'この動画だけ' })).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'プレイリスト全体' }));
+  expect(sent.at(-1)!.body).toEqual({ url: 'both', themeId: null, choose: 'playlist' });
+});
+test('枠切れでは、取り込めた数と再開できる日本時間を示す', async () => {
+  await open();
+  replies['POST /api/import'] = result({ added: 50, stopped: { reason: 'quota', resetAt: '2026-12-28T08:00:00.000Z' } });
+  await submit('u');
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('本日の取得上限に達しました。12月28日 17:00以降にもう一度取り込んでください');
+  expect(alert).toHaveTextContent('追加50件');
+});
+test('誤ったURLは理由を示し、入力を残す', async () => {
+  await open();
+  replies['POST /api/import'] = { status: 400, body: { error: { code: 'invalid', message: '正しいURLを' } } };
+  await submit('abc');
+  expect(await screen.findByRole('alert')).toHaveTextContent('正しいURLを');
+  expect(screen.getByLabelText(/プレイリストのURL/)).toHaveValue('abc');
+});
+test('キー未設定なら案内を出し、一覧は使える', async () => {
+  replies['GET /api/status'] = { body: { hasKey: false } };
+  await open();
+  expect(screen.getByText(/APIキーが未設定/)).toBeVisible();
+});
+test('視聴状況とタグで絞り込む', async () => {
+  await open();
+  await user.selectOptions(screen.getByLabelText('視聴状況で絞り込む'), '視聴済み');
+  expect(screen.queryByRole('button', { name: /統計学の基礎/ })).toBeNull();
+  await user.selectOptions(screen.getByLabelText('視聴状況で絞り込む'), 'すべての状況');
+  await user.selectOptions(screen.getByLabelText('タグで絞り込む'), '重要');
+  expect(screen.queryByRole('button', { name: /二本目/ })).toBeNull();
+});
+test('複数選択してタグとテーマを付ける', async () => {
+  await open();
+  for (const box of screen.getAllByRole('checkbox')) await user.click(box);
+  const bar = within(screen.getByRole('region', { name: '選択中の動画' }));
+  expect(bar.getByText('2本を選択中')).toBeVisible();
+  await user.type(bar.getByLabelText('付けるタグ'), '入門');
+  await user.click(bar.getByRole('button', { name: 'タグを付ける' }));
+  expect(sent[0]).toEqual({ key: 'POST /api/videos/bulk', body: { ids: [1, 2], addTags: ['入門'] } });
+  await user.selectOptions(bar.getByLabelText('入れるテーマ'), '研究');
+  expect(sent[1].body).toEqual({ ids: [1, 2], addThemeId: 7 });
+});
+test('動画の削除は、消えるものを示して確認する', async () => {
+  videos[1].memoCount = 3;
+  await open();
+  await user.click(screen.getByRole('button', { name: /二本目/ }));
+  await user.click(screen.getByRole('button', { name: 'この動画を削除' }));
+  expect(screen.getByText('この動画と、メモ3件、学びノートを削除します。元に戻せません。')).toBeVisible();
+  expect(sent).toEqual([]);
+  await user.click(screen.getByRole('button', { name: '削除する' }));
+  expect(sent[0].key).toBe('DELETE /api/videos/2');
+});
+test('テーマの追加、改名、削除ができる', async () => {
+  await open();
+  await user.click(screen.getByRole('button', { name: 'テーマを追加' }));
+  await user.type(screen.getByLabelText('テーマの名前'), 'デザイン{Enter}');
+  expect(sent[0]).toEqual({ key: 'POST /api/themes', body: { name: 'デザイン', parentId: null } });
+  await user.click(screen.getByRole('button', { name: /^研究/ }));
+  await user.click(screen.getByRole('button', { name: '名前を変える' }));
+  await user.clear(screen.getByLabelText('テーマの名前'));
+  await user.type(screen.getByLabelText('テーマの名前'), '調査{Enter}');
+  expect(sent[1]).toEqual({ key: 'PATCH /api/themes/7', body: { name: '調査' } });
+  await user.click(screen.getByRole('button', { name: 'テーマを削除' }));
+  expect(screen.getByText('テーマだけを削除します。中の動画は残ります。')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: '削除する' }));
+  expect(sent[2].key).toBe('DELETE /api/themes/7');
+});
+test('自分用の名前とタグを直せる', async () => {
+  await open();
+  await user.click(screen.getByRole('button', { name: /統計学の基礎/ }));
+  await user.type(screen.getByLabelText('自分用の名前'), 'ゼミ用{Enter}');
+  expect(sent[0]).toEqual({ key: 'PATCH /api/videos/1', body: { customName: 'ゼミ用' } });
+  await user.type(screen.getByLabelText('タグを追加'), '入門{Enter}');
+  expect(sent[1]).toEqual({ key: 'PUT /api/videos/1/tags', body: { tags: ['重要', '入門'] } });
+  await user.click(screen.getByRole('button', { name: 'タグ「重要」を外す' }));
+  expect(sent[2].key).toBe('PUT /api/videos/1/tags');
+});
+test('利用不可の動画は、URLで示して再確認できる', async () => {
+  videos = [{ ...sampleVideo, meta: null, unavailable: true }, videos[1]];
+  await open();
+  await user.click(screen.getByRole('button', { name: /watch\?v=v0000000001/ }));
+  await user.click(screen.getByRole('button', { name: '再確認' }));
+  expect(sent[0].key).toBe('POST /api/videos/1/refresh');
+});
+test('サーバーにつながらないときは知らせる', async () => {
+  await open();
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('failed'); }));
+  await submit('u');
+  expect(await screen.findByRole('alert')).toHaveTextContent('アプリに接続できません。起動しているか確かめてください');
+});
