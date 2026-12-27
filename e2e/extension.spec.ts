@@ -43,11 +43,13 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await panel.click('整理ページを開く');
   await expect.poll(panel.isOpen).toBe(false);
   await expect(youtube).toHaveURL(libraryUrl(chrome));
+  await expect(youtube.locator('.item')).toContainText('視聴中');
   await youtube.locator('.item .open').click();
   await expect(youtube.getByLabel('ノートの文章')).toHaveValue(/左右対称.*最後の一行。/);
   await youtube.screenshot({ path: 'test-results/ext-after-close.png' });
   await youtube.getByRole('button', { name: 'YouTubeで見る' }).click();
-  await expect(youtube).toHaveURL(/youtube\.com\/watch/);
+  // 閉じる間際の再生位置から続きを見られる
+  await expect(youtube).toHaveURL(`https://www.youtube.com/watch?v=${vid(1)}&t=75s`);
   const again = await attachPanel(chrome.cdp);
   await expect.poll(again.text).toContain('ここが要点');
   await again.click('整理ページを開く');
@@ -107,8 +109,8 @@ test('アイコンを押すと、動画ではパネルが開閉し、それ以�
   await expect.poll(panel.text).toContain('模擬の動画');
   await pressIcon(chrome, youtube);
   await expect.poll(panel.isOpen).toBe(false);
-  await pressIcon(chrome, youtube);
-  await expect.poll(panel.isOpen).toBe(true);
+  const again = await openPanel(chrome, youtube);
+  await expect.poll(again.text).toContain('模擬の動画'); // 開く途中では、アイコンの知らせを受け取れない
 
   await youtube.goto('https://www.youtube.com/watch'); // 個別の動画ではないページ
   await pressIcon(chrome, youtube);

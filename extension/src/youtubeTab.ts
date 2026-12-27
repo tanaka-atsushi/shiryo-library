@@ -1,7 +1,8 @@
 import { parseYouTubeUrl } from '../../web/src/youtube/parseUrl.ts';
 
 /** timeは、広告中や読み込み中など、位置が分からないときnull */
-export type Watching = { youtubeId: string; title: string; time: number | null };
+export type Watching = { youtubeId: string; title: string; time: number | null; playing: boolean; ended: boolean };
+type Reading = { time: number; playing: boolean; ended: boolean };
 
 function videoIdOf(url: string | undefined): string | null {
   if (!url?.startsWith('https://www.youtube.com/')) return null;
@@ -19,7 +20,7 @@ async function current() {
  * YouTubeのページの中で動く。外の関数や変数は使えない。
  * secがnullなら位置を読み、数ならそこへ移って再生する
  */
-function inPage(youtubeId: string, sec: number | null): number | null {
+function inPage(youtubeId: string, sec: number | null): Reading | null {
   if (!location.href.includes(youtubeId)) return null; // 別の動画へ移った
   // 次の動画へ移った直後は、URLだけが先に変わり、プレイヤーは前の動画の位置を返す
   const loaded = location.pathname === '/watch' && document.querySelector('ytd-watch-flexy')?.getAttribute('video-id');
@@ -31,7 +32,8 @@ function inPage(youtubeId: string, sec: number | null): number | null {
     video.currentTime = sec;
     video.play().catch(() => {});
   }
-  return video.currentTime;
+  // 見終えるとすぐ次の動画へ移ることがあるので、残り1秒からは見終えたとする
+  return { time: video.currentTime, playing: !video.paused, ended: video.ended || video.duration - video.currentTime < 1 };
 }
 const run = async (tabId: number, youtubeId: string, sec: number | null) => {
   try {
@@ -44,7 +46,7 @@ export const youtubeTab = {
     const tab = await current();
     return tab && {
       youtubeId: tab.youtubeId, title: tab.title.replace(/^\(\d+\+?\) /, '').replace(/ - YouTube$/, ''),
-      time: await run(tab.tabId, tab.youtubeId, null),
+      ...await run(tab.tabId, tab.youtubeId, null) ?? { time: null, playing: false, ended: false },
     };
   },
   async seek(youtubeId: string, sec: number): Promise<void> {

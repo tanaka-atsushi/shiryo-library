@@ -8,7 +8,7 @@ import { Panel } from './Panel.tsx';
 import type { Watching } from './youtubeTab.ts';
 
 const ID = 'M7lc1UVf-VE';
-const saved = { id: 5, youtubeId: ID, customName: '自分の名前', meta: null, sourceUrl: '' } as Video;
+const saved = { id: 5, youtubeId: ID, customName: '自分の名前', meta: null, sourceUrl: '', status: 'unwatched', positionSec: 0 } as Video;
 const done: ImportResult = { added: 1, existing: 0, unavailable: 0, videoIds: [5], stopped: null };
 let page: Watching | null, library: Video[];
 const youtube = { read: vi.fn(async () => page), seek: vi.fn(async () => {}) };
@@ -21,7 +21,7 @@ const click = async (name: string) => { fireEvent.click(screen.getByRole('button
 
 beforeEach(() => {
   vi.useFakeTimers();
-  page = { youtubeId: ID, title: '元の題名', time: 75.5 };
+  page = { youtubeId: ID, title: '元の題名', time: 75.5, playing: false, ended: false };
   library = [{ ...saved, id: 4, youtubeId: 'aaaaaaaaaaa' }, saved];
   vi.spyOn(api, 'videos').mockImplementation(async () => library);
   localStorage.clear();
@@ -33,6 +33,17 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); youtube.seek.mockClear(); });
 
+test('整理ページへ移る前に、再生位置を保存し終える', async () => {
+  page!.playing = true;
+  let saved = () => {};
+  const patch = vi.spyOn(api, 'patchVideo').mockImplementation(() => new Promise(ok => { saved = () => ok({} as Video); }));
+  await show(); await act(async () => saved());
+  await click('整理ページを開く');
+  expect(patch).toHaveBeenLastCalledWith(5, { positionSec: 75 });
+  expect(openLibraryPage).not.toHaveBeenCalled();
+  await act(async () => saved());
+  expect(openLibraryPage).toHaveBeenCalled();
+});
 test('動画を開いていなければ、使い方を示す', async () => {
   page = null; await show();
   expect(screen.getByText(/YouTubeで動画を開くと/)).toBeInTheDocument();
@@ -86,7 +97,7 @@ test('動画を開いていなくても、整理ページを開ける', async ()
 });
 test('別の動画へ移ると切り替わり、前の動画の時刻を引き継がない', async () => {
   await show();
-  page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: null }; await wait(1200);
+  page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: null, playing: false, ended: false }; await wait(1200);
   expect(screen.getByLabelText('メモの時刻')).toHaveValue('');
   page.time = 3; await wait(1200);
   fireEvent.change(screen.getByLabelText('メモ'), { target: { value: '次の要点' } });
@@ -97,7 +108,7 @@ test('遅れて届いた前の動画の結果で、今の動画を上書きし�
   let late!: (v: Video[]) => void;
   vi.mocked(api.videos).mockImplementationOnce(() => new Promise(ok => { late = ok; }));
   await show();
-  page = { youtubeId: 'bbbbbbbbbbb', title: '次', time: 1 }; await wait(600);
+  page = { youtubeId: 'bbbbbbbbbbb', title: '次', time: 1, playing: false, ended: false }; await wait(600);
   await act(async () => late([saved]));
   expect(screen.getByRole('button', { name: 'ライブラリに追加' })).toBeInTheDocument();
 });
@@ -128,7 +139,7 @@ test('貼った画像に、今の再生時刻が付く', async () => {
 test('書いてすぐ別の動画へ移っても、元の動画のノートに保存する', async () => {
   await show();
   fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '移る直前' } });
-  page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: 1 }; await wait(600);
+  page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: 1, playing: false, ended: false }; await wait(600);
   expect(vi.mocked(api.saveNote).mock.calls).toEqual([[5, 0, [{ id: 'a', kind: 'text', text: '移る直前' }]]]);
   expect(screen.getByLabelText('ノートの文章')).toHaveValue('');
 });

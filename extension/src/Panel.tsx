@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Video } from '../../shared/types.ts';
-import { api } from '../../web/src/api.ts';
+import { api, type VideoPatch } from '../../web/src/api.ts';
 import { displayName, stopMessage } from '../../web/src/format.ts';
 import { MemoPanel } from '../../web/src/memo/MemoPanel.tsx';
 import { NoteEditor, whyStay, type Leaving } from '../../web/src/note/NoteEditor.tsx';
 import { useLibraryChange } from '../../web/src/store/useLibraryChange.ts';
+import { useWatching } from './useWatching.ts';
 import type { Watching, YouTubeTab } from './youtubeTab.ts';
 
 const POLL = 500;
+type Finish = RefObject<(() => Promise<void>) | null>;
 
 /** 見ているタブの動画を追いかける */
 export function Panel({ youtube, openLibraryPage, onIcon }: {
@@ -16,6 +18,7 @@ export function Panel({ youtube, openLibraryPage, onIcon }: {
   onIcon: (pressed: () => void) => () => void;
 }) {
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
+  const finish = useRef<(() => Promise<void>) | null>(null);
   const [page, setPage] = useState<Watching | null>(null);
   useEffect(() => {
     let alive = true, busy = false;
@@ -38,12 +41,14 @@ export function Panel({ youtube, openLibraryPage, onIcon }: {
   const leave = async (go: () => void) => {
     const why = await whyStay(leaving);
     setStay(why);
-    if (!why) go();
+    if (why) return;
+    await finish.current?.(); // 閉じる間際に書き始めても、書き終わらない
+    go();
   };
   useEffect(() => onIcon(() => { leave(() => window.close()); }), []);
   return (
     <main className="panel">
-      {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} leaving={leaving} />
+      {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} leaving={leaving} finish={finish} />
         : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
       {stay && <p role="alert" className="problem stay">{stay}</p>}
       <button className="second to-library" onClick={() => leave(openLibraryPage)}>整理ページを開く</button>
@@ -51,7 +56,13 @@ export function Panel({ youtube, openLibraryPage, onIcon }: {
   );
 }
 
-function OnVideo({ page, youtube, leaving }: { page: Watching; youtube: YouTubeTab; leaving: Leaving }) {
+/** 画面には何も出さず、見た様子を記録する */
+function Record(p: { video: Video; page: Watching; onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; finish: Finish }) {
+  useWatching(p.video, p.page, p.onSaved, p.onError, p.finish);
+  return null;
+}
+
+function OnVideo({ page, youtube, leaving, finish }: { page: Watching; youtube: YouTubeTab; leaving: Leaving; finish: Finish }) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
@@ -99,6 +110,8 @@ function OnVideo({ page, youtube, leaving }: { page: Watching; youtube: YouTubeT
           <button className="primary" disabled={adding} onClick={add}>{adding ? '追加しています' : 'ライブラリに追加'}</button>
         </div>
       )}
+      {video && <Record key={`record-${video.id}`} video={video} page={page} finish={finish} onError={e => setProblem((e as Error).message)}
+        onSaved={patch => setVideo(v => v && { ...v, ...patch })} />}
       {video && (
         <MemoPanel key={video.id} videoId={video.id} getTime={getTime} goTo={goTo} onChanged={() => {}}>
           <h3>学びノート</h3>

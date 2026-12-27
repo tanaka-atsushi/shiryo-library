@@ -18,7 +18,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 test('開いている動画のID、題名、再生位置を読む', async () =>
-  expect(await youtubeTab.read()).toEqual({ youtubeId: ID, title: '埋め込みの作り方', time: 75.5 }));
+  expect(await youtubeTab.read()).toEqual({ youtubeId: ID, title: '埋め込みの作り方', time: 75.5, playing: false, ended: false }));
+test('再生中か、見終えたかを読む。次の動画へすぐ移っても逃さないよう、残り1秒からを見終えたとする', async () => {
+  const video = document.querySelector('video')!;
+  const set = (o: object) => { for (const [k, value] of Object.entries(o)) Object.defineProperty(video, k, { value, configurable: true }); };
+  set({ paused: false, duration: 600, ended: false });
+  expect(await youtubeTab.read()).toMatchObject({ playing: true, ended: false });
+  video.currentTime = 599.5; expect(await youtubeTab.read()).toMatchObject({ ended: true });
+  set({ duration: Infinity }); expect(await youtubeTab.read()).toMatchObject({ ended: false }); // 生放送
+  document.querySelector('#movie_player')!.classList.add('ad-showing');
+  expect(await youtubeTab.read()).toMatchObject({ playing: false, ended: false });
+});
 test.each([['動画でないYouTubeのページ', 'https://www.youtube.com/@name'], ['ほかのサイト', undefined],
   ['ホーム', 'https://www.youtube.com/'], ['再生リスト', 'https://www.youtube.com/playlist?list=PLabcdefghijklmnop']])(
   '%sではnull', async (_name, url) => { tab = { id: 7, url }; expect(await youtubeTab.read()).toBeNull(); });
