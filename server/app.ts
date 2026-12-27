@@ -1,7 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { transaction } from './db.ts';
+import { UserError } from './errors.ts';
+import { importUrl } from './importUrl.ts';
+import * as read from './input.ts';
+import * as themes from './repo/themes.ts';
+import * as videos from './repo/videos.ts';
+import type { YouTubeClient } from './youtube/client.ts';
 
-export type AppDeps = { db?: DatabaseSync; dataDir?: string; now?: () => Date; dev?: boolean; port?: number };
+export type AppDeps = {
+  db?: DatabaseSync; yt?: YouTubeClient | null; dataDir?: string; now?: () => Date; dev?: boolean; port?: number;
+};
 
 export function createApp(deps: AppDeps): Hono {
   const port = deps.port ?? 4317;
@@ -21,6 +31,101 @@ export function createApp(deps: AppDeps): Hono {
     }
     await next();
   });
+  app.onError((e, c) => {
+    if (e instanceof UserError) return c.json({ error: { code: e.code, message: e.message } }, e.status);
+    console.error(e);
+    return c.json({ error: { code: 'internal', message: '処理できませんでした。もう一度試してください' } }, 500);
+  });
   app.get('/api/health', c => c.json({ ok: true }));
+  if (deps.db) addRoutes(app, { db: deps.db, yt: deps.yt ?? null, now: deps.now ?? (() => new Date()) });
+  app.all('/api/*', c => c.json({ error: { code: 'notFound', message: '見つかりません' } }, 404));
   return app;
+}
+
+function addRoutes(app: Hono, deps: { db: DatabaseSync; yt: YouTubeClient | null; now: () => Date }) {
+  const { db, now } = deps;
+  const video = (id: number) => {
+    const found = videos.getVideo(db, id, now());
+    if (!found) throw new UserError('動画が見つかりません', 'notFound', 404);
+    return found;
+  };
+  app.use('/api/*', bodyLimit({
+    maxSize: 1024 * 1024,
+    onError: c => c.json({ error: { code: 'tooLarge', message: '内容が大きすぎます' } }, 413),
+  }));
+
+  app.get('/api/status', c => c.json({ hasKey: deps.yt !== null }));
+  app.post('/api/import', async c => {
+    const b = await read.readBody(c);
+    const choose = b.choose === 'video' || b.choose === 'playlist' ? b.choose : undefined;
+    const result = await importUrl(deps, {
+      url: read.text(b.url, 'URL', 2000), themeId: read.orNull(b.themeId ?? null, v => read.id(v, 'テーマ')), choose,
+    });
+    return 'needsChoice' in result ? c.json(result, 409) : c.json(result);
+  });
+
+  app.get('/api/videos', c => {
+    const theme = c.req.query('theme');
+    return c.json(videos.listVideos(db, now(), {
+      themeId: theme === 'none' ? 'none' : read.opt(theme, v => read.id(v, 'テーマ')),
+      status: read.opt(c.req.query('status'), read.status), tag: c.req.query('tag'),
+    }));
+  });
+  app.post('/api/videos/bulk', async c => {
+    const b = await read.readBody(c);
+    const ids = read.ids(b.ids);
+    const add = read.opt(b.addThemeId, v => read.id(v, 'テーマ'));
+    const remove = read.opt(b.removeThemeId, v => read.id(v, 'テーマ'));
+    const tags = read.opt(b.addTags, v => read.texts(v, 'タグ'));
+    ids.forEach(video);
+    transaction(db, () => {
+      if (add) themes.addToTheme(db, add, ids);
+      if (remove) themes.removeFromTheme(db, remove, ids);
+      if (tags) videos.addTags(db, ids, tags);
+    });
+    return c.json({ ok: true });
+  });
+  app.patch('/api/videos/:id', async c => {
+    const id = read.id(c.req.param('id'));
+    const b = await read.readBody(c);
+    const patch = {
+      customName: read.opt(b.customName, v => read.orNull(v, x => read.text(x, '名前'))),
+      status: read.opt(b.status, read.status), positionSec: read.opt(b.positionSec, read.seconds),
+    };
+    video(id);
+    videos.updateVideo(db, id, patch);
+    return c.json(video(id));
+  });
+  app.delete('/api/videos/:id', c => {
+    videos.deleteVideo(db, read.id(c.req.param('id')));
+    return c.json({ ok: true });
+  });
+  app.put('/api/videos/:id/tags', async c => {
+    const id = read.id(c.req.param('id'));
+    const tags = read.texts((await read.readBody(c)).tags, 'タグ');
+    video(id);
+    videos.setTags(db, id, tags);
+    return c.json(video(id));
+  });
+
+  app.get('/api/themes', c => c.json(themes.listThemes(db)));
+  app.post('/api/themes', async c => {
+    const b = await read.readBody(c);
+    return c.json(themes.createTheme(db, read.text(b.name, 'テーマの名前', 100), read.orNull(b.parentId ?? null, v => read.id(v, '親テーマ'))));
+  });
+  app.patch('/api/themes/:id', async c => {
+    const b = await read.readBody(c);
+    return c.json(themes.updateTheme(db, read.id(c.req.param('id')), {
+      name: read.opt(b.name, v => read.text(v, 'テーマの名前', 100)),
+      parentId: read.opt(b.parentId, v => read.orNull(v, x => read.id(x, '親テーマ'))),
+    }));
+  });
+  app.delete('/api/themes/:id', c => {
+    themes.deleteTheme(db, read.id(c.req.param('id')));
+    return c.json({ ok: true });
+  });
+  app.put('/api/themes/:id/order', async c => {
+    themes.reorderTheme(db, read.id(c.req.param('id')), read.ids((await read.readBody(c)).ids));
+    return c.json({ ok: true });
+  });
 }
