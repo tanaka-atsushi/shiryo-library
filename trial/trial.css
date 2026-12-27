@@ -15,6 +15,9 @@
 .rich ul, .rich ol { padding-left: 24px; margin: 4px 0; }
 .rich ul { list-style: disc; }
 .rich a { cursor: text; }
+.rich { --step: 30px; tab-size: 30px; }
+.rich [data-indent] { margin-left: calc(var(--indent) * var(--step)); }
+.rich li [data-indent], .rich li { --step: 24px; }
 .rich p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--soft); float: left; height: 0; pointer-events: none; }
 .rich .selection { background: #b9d2f7; }
 .rich figure { margin: 10px 0 14px; max-width: 560px; white-space: normal; }
@@ -37,6 +40,7 @@
 .linkbar .problem { flex: 1 1 100%; }
 @container (max-width: 400px) {
   .tools-row .wide { display: none; }
+  .rich { --step: 20px; tab-size: 20px; }
   .rich .cap { flex-wrap: wrap; }
   .rich .cap input { flex: 1 1 100%; }
 }

@@ -6,6 +6,7 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { api } from '../extension/src/api.ts';
 import { picture } from '../extension/src/note/picture.ts';
+import { Indent, indent } from './Indent.ts';
 import { Picture, type PictureAttrs } from './Picture.tsx';
 
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -37,6 +38,8 @@ const icon = (d: string) => (
 const ICONS = {
   bullet: icon('M8 5h9M8 10h9M8 15h9M3.5 5h.01M3.5 10h.01M3.5 15h.01'),
   number: icon('M9 5h8M9 10h8M9 15h8M3 3.5l1.3-.7v4.4M2.8 12.6c.4-1 2.4-1 2.4.3 0 1-2.3 1.7-2.4 3.1h2.6'),
+  less: icon('M3 4h14M10 8h7M10 12h7M3 16h14M6.5 7.5L3.5 10l3 2.5'),
+  more: icon('M3 4h14M10 8h7M10 12h7M3 16h14M3.5 7.5l3 2.5-3 2.5'),
   link: icon('M8.5 11.5a3.2 3.2 0 0 0 4.6 0l2.8-2.8a3.2 3.2 0 0 0-4.6-4.6l-1 1M11.5 8.5a3.2 3.2 0 0 0-4.6 0l-2.8 2.8a3.2 3.2 0 0 0 4.6 4.6l1-1'),
   image: icon('M3 4h14v12H3zM3 13.5l4-4 3.5 3.5 2.5-2.5 4 4M13 7.5h.01'),
   undo: icon('M7 4L3.5 7.5 7 11M4 7.5h7.5a4 4 0 0 1 0 8H8'),
@@ -111,6 +114,8 @@ function Tools({ editor, linking, setLinking, openLink, pick }: {
         <Tool label="見出し" on={s.heading} run={() => go().toggleHeading({ level: 3 }).run()}><span className="word">見出し</span></Tool>
         <Tool label="箇条書き" on={s.bullet} run={() => go().toggleBulletList().run()}>{ICONS.bullet}</Tool>
         <Tool label="番号付きの一覧" on={s.number} wide run={() => go().toggleOrderedList().run()}>{ICONS.number}</Tool>
+        <Tool label="字下げを戻す" keys="Shift+Tab" wide run={() => { editor.view.focus(); indent(editor, -1); }}>{ICONS.less}</Tool>
+        <Tool label="字下げ" keys="Tab" wide run={() => { editor.view.focus(); indent(editor, 1); }}>{ICONS.more}</Tool>
         <Tool label="リンク" keys="Ctrl+K" on={!!s.href} run={() => setLinking(true)}>{ICONS.link}</Tool>
         <Tool label="画像を入れる" run={pick}>{ICONS.image}</Tool>
         <span className="space" />
@@ -155,6 +160,7 @@ export function RichEditor(p: { first: JSONContent; getTime: () => number | null
       }),
       Placeholder.configure({ placeholder: 'この動画で学んだことを、自分の言葉で書く' }),
       KeepSelection,
+      Indent,
       Picture.configure({ goTo: sec => latest.current.goTo(sec) }),
       Extension.create({ name: 'linkKey', addKeyboardShortcuts: () => ({ 'Mod-k': () => { setLinking(true); return true; } }) }),
     ],
