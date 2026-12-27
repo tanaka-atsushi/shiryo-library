@@ -208,3 +208,12 @@ URLの判別、重複処理、期限の処理、検索は自動テストで確�
 - [API変更履歴（「後で見る」の扱い）](https://developers.google.com/youtube/v3/revision_history)
 - [埋め込みプレイヤー](https://developers.google.com/youtube/iframe_api_reference)
 - [埋め込みの必須要件（Referer）](https://developers.google.com/youtube/terms/required-minimum-functionality)
+
+## 連携アドオン（試作、2026-12-27）
+
+埋め込みプレイヤーの制約を避けるため、YouTube本体のページの横で使うChromeのアドオンを試す。今のアプリは残し、データはアプリ側だけに保存する。
+
+- 試作の範囲は、見ている動画のアプリへの追加と、時刻メモ。学びノートは使い心地を見てから決める。
+- 横のパネルは見ているタブを追いかける。YouTubeのほかのページは読む権限を持たない。
+- アプリは、IDを固定したこのアドオンからの通信だけを新しく受ける。
+- YouTubeのページの要素（`#movie_player`、`#shorts-player`、`ytd-watch-flexy`）から再生位置を読む。YouTubeの作りが変わると直す必要がある。

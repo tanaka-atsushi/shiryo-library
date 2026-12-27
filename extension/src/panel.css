@@ -1,0 +1,10 @@
+body { background: var(--sheet); }
+.panel { overflow: auto; padding: 14px 14px 24px; }
+.panel h2 { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; margin-bottom: 12px; }
+.panel .problem { margin-bottom: 12px; }
+.panel .unsaved { display: grid; gap: 10px; justify-items: start; }
+/* 幅が狭いので、入力欄とボタンを縦に並べる */
+.panel .compose .row { flex-wrap: wrap; }
+.panel .compose textarea { flex: 1 1 100%; min-height: 62px; }
+.panel .memos li { grid-template-columns: auto minmax(0, 1fr); }
+.panel .memos li > :last-child { grid-column: 2; }

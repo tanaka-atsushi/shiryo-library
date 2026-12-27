@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "concurrently -k -n server,web \"node --watch --env-file-if-exists=.env server/index.ts --dev\" \"vite\"",
     "build": "vite build",
+    "build:extension": "vite build --config extension/vite.config.ts",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

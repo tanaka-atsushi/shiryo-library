@@ -1,3 +1,4 @@
+import { EXTENSION_ID } from '../shared/extension.ts';
 import { createApp } from './app.ts';
 
 const get = (h: Record<string, string>, deps = {}) =>
@@ -22,4 +23,9 @@ test('localhostで開いた画面は、操作部分が出る127.0.0.1へ移す',
   expect((await open('//evil.example/x', 'localhost:4317')).headers.get('location')).toMatch(/^http:\/\/127\.0\.0\.1:4317\//);
   expect((await open('/', '127.0.0.1:4317')).status).not.toBe(302);
   expect((await open('/api/health', 'localhost:4317')).status).toBe(200);
+});
+test('連携アドオンだけを通し、ほかのアドオンは拒む', async () => {
+  const from = (id: string) => get({ host: '127.0.0.1:4317', origin: `chrome-extension://${id}` });
+  expect((await from(EXTENSION_ID)).status).toBe(200);
+  expect((await from('a'.repeat(32))).status).toBe(403);
 });

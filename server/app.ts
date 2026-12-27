@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { EXTENSION_ID } from '../shared/extension.ts';
 import { transaction } from './db.ts';
 import { UserError } from './errors.ts';
 import { importUrl } from './importUrl.ts';
@@ -29,7 +30,7 @@ export function createApp(deps: AppDeps): Hono {
   const port = deps.port ?? 4317;
   const hosts = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
   if (deps.dev) for (const h of ['localhost:5173', '127.0.0.1:5173']) hosts.add(h);
-  const origins = new Set([...hosts].map(h => `http://${h}`));
+  const origins = new Set([...[...hosts].map(h => `http://${h}`), `chrome-extension://${EXTENSION_ID}`]);
 
   const app = new Hono();
   app.use(async (c, next) => {

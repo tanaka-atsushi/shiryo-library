@@ -4,7 +4,7 @@ import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 // テストのファイルごとにアプリとデータを分け、同時に動かす
-const PORTS = { organize: 4398, playback: 4399, note: 4396, ink: 4394 };
+const PORTS = { organize: 4398, playback: 4399, note: 4396, ink: 4394, extension: 4393 };
 // 普段のデータには触れず、毎回空の場所を使う
 const DATA = process.env.E2E_DATA_DIR ??= mkdtempSync(path.join(tmpdir(), 'ytlib-e2e-'));
 

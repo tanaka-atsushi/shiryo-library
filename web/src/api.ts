@@ -8,10 +8,14 @@ export class ApiError extends Error {
   }
 }
 
+let origin = '';
+/** 連携アドオンのように、アプリと別の場所で動く画面から使う */
+export const connectTo = (appOrigin: string) => { origin = appOrigin; };
+
 async function call<T>(method: string, path: string, body?: unknown, accept: number[] = [], keepalive = false): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${origin}/api${path}`, {
       method, keepalive, ...(body instanceof Blob ? { body }
         : body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
