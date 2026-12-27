@@ -109,3 +109,20 @@ test('自動の並べ替え中はドラッグで順番が変わらず、テー�
   await page.getByLabel('並べ替え', { exact: true }).selectOption({ label: '自分の順番' });
   await expect.poll(() => titles(page)).toEqual(mine);
 });
+
+test('幅の狭い画面でも、絞り込みと並べ替えの欄が切れない', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.item').first()).toBeVisible();
+  for (const width of [1100, 900]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const sort of ['自分の順番', '追加日の新しい順']) {
+      await page.getByLabel('並べ替え', { exact: true }).selectOption({ label: sort });
+      const over = await page.locator('.list').evaluate(list => {
+        const right = list.getBoundingClientRect().right;
+        return [...list.querySelectorAll('.tools select, .tools .hint')].filter(e => e.getBoundingClientRect().right > right).length;
+      });
+      expect(over, `${width}px ${sort}`).toBe(0);
+    }
+  }
+  await page.screenshot({ path: 'test-results/narrow.png' });
+});
