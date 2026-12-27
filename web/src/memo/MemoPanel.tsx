@@ -78,7 +78,6 @@ export function MemoPanel({ videoId, getTime, goTo, onChanged }: Props) {
 
   return (
     <section className="memo" aria-label="時刻メモ">
-      <h3>時刻メモ{memos && memos.length > 0 && ` ${memos.length}件`}</h3>
       <form className="compose" onSubmit={e => { e.preventDefault(); add(); }}>
         <div className="row">
           <input className="time" aria-label="メモの時刻" placeholder="3:12" disabled={noTime}

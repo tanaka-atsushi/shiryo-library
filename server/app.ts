@@ -4,8 +4,10 @@ import { bodyLimit } from 'hono/body-limit';
 import { transaction } from './db.ts';
 import { UserError } from './errors.ts';
 import { importUrl } from './importUrl.ts';
+import { MAX_IMAGE, readImage, saveImage } from './images.ts';
 import * as read from './input.ts';
 import * as memos from './repo/memos.ts';
+import * as notes from './repo/notes.ts';
 import * as themes from './repo/themes.ts';
 import * as videos from './repo/videos.ts';
 import { YouTubeError, type YouTubeClient } from './youtube/client.ts';
@@ -53,22 +55,24 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ error: { code: 'internal', message: '処理できませんでした。もう一度試してください' } }, 500);
   });
   app.get('/api/health', c => c.json({ ok: true }));
-  if (deps.db) addRoutes(app, { db: deps.db, yt: deps.yt ?? null, now: deps.now ?? (() => new Date()) });
+  if (deps.db) addRoutes(app, { db: deps.db, yt: deps.yt ?? null, now: deps.now ?? (() => new Date()), dataDir: deps.dataDir });
   app.all('/api/*', c => c.json({ error: { code: 'notFound', message: '見つかりません' } }, 404));
   return app;
 }
 
-function addRoutes(app: Hono, deps: { db: DatabaseSync; yt: YouTubeClient | null; now: () => Date }) {
+function addRoutes(app: Hono, deps: { db: DatabaseSync; yt: YouTubeClient | null; now: () => Date; dataDir?: string }) {
   const { db, now } = deps;
   const video = (id: number) => {
     const found = videos.getVideo(db, id, now());
     if (!found) throw new UserError('動画が見つかりません', 'notFound', 404);
     return found;
   };
-  app.use('/api/*', bodyLimit({
-    maxSize: 1024 * 1024,
-    onError: c => c.json({ error: { code: 'tooLarge', message: '内容が大きすぎます' } }, 413),
-  }));
+  const limit = (maxSize: number) => bodyLimit({
+    maxSize, onError: c => c.json({ error: { code: 'tooLarge', message: '内容が大きすぎます' } }, 413),
+  });
+  // 画像と、書き込みの線が増えるノートだけは、大きい内容も受け取る
+  const small = limit(1024 * 1024), large = limit(MAX_IMAGE);
+  app.use('/api/*', (c, next) => (/^\/api\/(images|videos\/\d+\/note)$/.test(c.req.path) ? large : small)(c, next));
 
   app.get('/api/status', c => c.json({ hasKey: deps.yt !== null }));
   app.post('/api/import', async c => {
@@ -150,6 +154,22 @@ function addRoutes(app: Hono, deps: { db: DatabaseSync; yt: YouTubeClient | null
     memos.deleteMemo(db, read.id(c.req.param('id')));
     return c.json({ ok: true });
   });
+
+  app.get('/api/videos/:id/note', c => c.json(notes.getNote(db, video(read.id(c.req.param('id'))).id)));
+  app.put('/api/videos/:id/note', async c => {
+    const { id } = video(read.id(c.req.param('id')));
+    const b = await read.readBody(c);
+    return c.json(notes.saveNote(db, id, read.rev(b.baseRev), read.blocks(b.blocks), now()));
+  });
+  const { dataDir } = deps;
+  if (dataDir) {
+    app.post('/api/images', async c => c.json(saveImage(dataDir, new Uint8Array(await c.req.arrayBuffer()))));
+    app.get('/api/images/:file', c => {
+      const { bytes, type } = readImage(dataDir, c.req.param('file'));
+      // 名前は使い回さないので、一度読んだら変わらない
+      return c.body(bytes, 200, { 'content-type': type, 'cache-control': 'private, max-age=31536000, immutable' });
+    });
+  }
 
   app.get('/api/themes', c => c.json(themes.listThemes(db)));
   app.post('/api/themes', async c => {

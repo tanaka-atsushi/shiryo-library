@@ -12,7 +12,7 @@ import { BulkBar } from './library/BulkBar.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
 import { SORTS, loadSort, saveSort, sortVideos, type SortKey } from './library/sort.ts';
 import { ThemeNav, type View } from './library/ThemeNav.tsx';
-import { VideoDetail } from './player/VideoDetail.tsx';
+import { VideoDetail, type Tab } from './player/VideoDetail.tsx';
 import { VideoList } from './library/VideoList.tsx';
 
 type Open = null | { kind: 'url' } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
@@ -50,6 +50,9 @@ export function App() {
   const [dialog, setDialog] = useState<Open>(null);
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
+  const [tab, setTab] = useState<Tab>('note');
+  const [wide, setWide] = useState(false);
+  const leaving = useRef<(() => Promise<boolean>) | null>(null);
   const request = useRef(0);
 
   const load = useCallback(async () => {
@@ -83,7 +86,13 @@ export function App() {
   // 表示から外れた動画を、気づかないまま操作しない
   const picked = [...checked].filter(id => shown.some(v => v.id === id));
 
-  const changeView = (v: View) => { setView(v); setThemed([]); setLoaded(false); setStatus(''); setTag(''); setChecked(new Set()); };
+  const changeView = (v: View) => { setView(v); setThemed([]); setLoaded(false); setStatus(''); setTag(''); setChecked(new Set()); setWide(false); };
+  /** 学びノートを保存し終えてから移る */
+  const select = async (id: number) => {
+    if (id !== selected && leaving.current && !await leaving.current()) {
+      setToast({ text: '学びノートを保存できていないため、動画を切り替えませんでした。ノートの案内を確かめてください', bad: true });
+    } else setSelected(id);
+  };
   const toggle = (id: number) => setChecked(old => { const s = new Set(old); if (!s.delete(id)) s.add(id); return s; });
   const intoTheme = (id: number, ids: number[]) =>
     run(() => api.bulk(ids, { addThemeId: id }), `${ids.length}本を「${themes.find(t => t.id === id)?.name}」に入れました`);
@@ -129,10 +138,10 @@ export function App() {
       {!hasKey && (
         <p className="banner">APIキーが未設定のため、新しい動画を取り込めません。READMEの「APIキーの準備」を見て設定してください。登録済みの動画の整理はできます。</p>
       )}
-      <div className="app" data-dragging={dragging !== null}>
+      <div className={wide && current ? 'app wide' : 'app'} data-dragging={dragging !== null}>
         <ThemeNav themes={themes} view={view} allCount={all.length} noneCount={all.filter(v => !v.themeIds.length).length}
           onView={changeView} onAddUrl={() => setDialog({ kind: 'url' })} onAddTheme={() => setDialog({ kind: 'newTheme', parentId: null })} />
-        <section className="list" aria-label="動画一覧">
+        <section className="list" hidden={wide && !!current} aria-label="動画一覧">
           <div className="tools">
             <h2>{view === 'all' ? 'すべての動画' : view === 'none' ? '未整理' : theme?.name}</h2>
             {theme && (
@@ -169,7 +178,7 @@ export function App() {
           )}
           <SortableContext items={shown.map(v => v.id)} strategy={sortable ? verticalListSortingStrategy : () => null}>
             <VideoList key={view} videos={shown} sortable={sortable} selected={selected} checked={checked}
-              onSelect={setSelected} onCheck={toggle}
+              onSelect={select} onCheck={toggle}
               empty={!loaded ? '' : filtered ? '条件に合う動画はありません。視聴状況かタグを変えてください。'
                 : view === 'none' ? '未整理の動画はありません。'
                   : view === 'all' ? 'まだ動画がありません。「URLを追加」から登録してください。'
@@ -177,7 +186,7 @@ export function App() {
           </SortableContext>
         </section>
         {current ? (
-          <VideoDetail key={current.id} video={current} themes={themes} allTags={allTags}
+          <VideoDetail key={current.id} tab={tab} onTab={setTab} wide={wide} onWide={setWide} leaving={leaving} video={current} themes={themes} allTags={allTags}
             onSaved={patch => {
               const apply = (old: Video[]) => old.map(v => v.id === current.id ? { ...v, ...patch } : v);
               setAll(apply); setThemed(apply);

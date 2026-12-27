@@ -5,14 +5,17 @@ import { api } from '../api.ts';
 import { sampleVideo } from '../sample.ts';
 import { installYT } from './fakeYT.ts';
 import { problemOf } from './Player.tsx';
-import { VideoDetail } from './VideoDetail.tsx';
+import { picture } from '../note/picture.ts';
+import { VideoDetail, type Tab } from './VideoDetail.tsx';
 
 let yt: ReturnType<typeof installYT>, videos: Video[], patch: any;
-const onError = vi.fn(), onRefresh = vi.fn(), onPatch = vi.fn();
+let tab: Tab = 'note';
+const onWide = vi.fn(), onError = vi.fn(), onRefresh = vi.fn(), onPatch = vi.fn();
 const view = (id: number) => {
   const video = videos.find(v => v.id === id)!;
   return <VideoDetail key={id} video={video} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onLeaveTheme={() => {}}
-    onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}}
+    onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}} tab={tab} onTab={t => { tab = t; ui.rerender(view(shown)); }}
+    wide={false} onWide={onWide} leaving={{ current: null }}
     onSaved={p => { videos = videos.map(v => v.id === id ? { ...v, ...p } : v); ui.rerender(view(shown)); }} />;
 };
 let ui: ReturnType<typeof render>, shown = 1;
@@ -25,7 +28,9 @@ const patchedIds = () => patch.mock.calls.map((c: any[]) => c[0]);
 
 beforeEach(() => {
   vi.useFakeTimers();
+  tab = 'note';
   yt = installYT();
+  vi.spyOn(api, 'note').mockResolvedValue({ videoId: 1, rev: 0, blocks: [{ id: 'a', kind: 'text', text: '' }], updatedAt: '' });
   patch = vi.spyOn(api, 'patchVideo').mockResolvedValue(sampleVideo);
   vi.spyOn(api, 'memos').mockResolvedValue([]);
   onError.mockClear(); onRefresh.mockClear(); onPatch.mockClear();
@@ -102,6 +107,35 @@ test('プレイヤーが10秒で使えなければ知らせ、もう一度読み
   expect(yt.Player).toHaveBeenCalledTimes(1);
 });
 
+describe('ノートとメモの切り替え', () => {
+  const pick = (name: RegExp) => act(async () => { fireEvent.click(screen.getByRole('tab', { name })); });
+  test('最初は学びノートを出し、時刻メモへ移って戻っても書きかけが残る', async () => {
+    await show({ memoCount: 2 });
+    fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '学び' } });
+    expect(screen.getByLabelText('メモ')).not.toBeVisible();
+    await pick(/^時刻メモ 2件$/);
+    expect(screen.getByLabelText('ノートの文章')).not.toBeVisible();
+    fireEvent.change(screen.getByLabelText('メモ'), { target: { value: '書きかけ' } });
+    await pick(/学びノート/);
+    expect(screen.getByLabelText('ノートの文章')).toHaveValue('学び');
+    await pick(/時刻メモ/);
+    expect(screen.getByLabelText('メモ')).toHaveValue('書きかけ');
+  });
+  test('時刻メモの表示中に画像を貼ると、今の時刻を付けてノートへ入れ、ノートを出す', async () => {
+    vi.spyOn(picture, 'ratio').mockResolvedValue(0.5);
+    vi.spyOn(api, 'uploadImage').mockResolvedValue({ file: 'new.png' });
+    await show(); await yt.ready(); await yt.play(); yt.last().time = 65.9; await yt.pause();
+    await pick(/時刻メモ/);
+    const e = Object.assign(new Event('paste', { bubbles: true, cancelable: true }),
+      { clipboardData: { files: [new File(['x'], 'a.png', { type: 'image/png' })], getData: () => '' } });
+    await act(async () => { document.body.dispatchEvent(e); });
+    expect(screen.getByRole('button', { name: '01:05' })).toBeVisible();
+  });
+  test('「広げて書く」を押せる', async () => {
+    await show(); fireEvent.click(screen.getByRole('button', { name: '広げて書く' }));
+    expect(onWide).toHaveBeenCalledWith(true);
+  });
+});
 describe('自分用の名前', () => {
   const heading = () => screen.getByRole('heading', { level: 2 });
   const edit = (button: string, text: string) => {

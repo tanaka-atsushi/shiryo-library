@@ -79,3 +79,29 @@ test('メモの追加、修正、削除が通しで動き、誤った入力を�
   expect((await call('DELETE', `/memos/${memo.id}`)).status).toBe(200);
   expect((await call('GET', `/videos/${id}/memos`)).body).toEqual([]);
 });
+test('学びノートを保存し、古い版からの保存は409で断る', async () => {
+  const id = await addVideo(1);
+  const file = `${crypto.randomUUID()}.png`;
+  const blocks = [{ id: 'a', kind: 'text', text: '学び' }, { id: 'b', kind: 'image', file, ratio: 0.5, timeSec: 388, caption: '図', ink: [] }];
+  expect((await call('GET', `/videos/${id}/note`)).body.rev).toBe(0);
+  expect((await call('PUT', `/videos/${id}/note`, { baseRev: 0, blocks })).body).toMatchObject({ rev: 1, blocks });
+  const r = await call('PUT', `/videos/${id}/note`, { baseRev: 0, blocks: [] });
+  expect([r.status, r.body.error.code]).toEqual([409, 'conflict']);
+  expect((await call('GET', `/videos/${id}/note`)).body.blocks).toEqual(blocks);
+  expect((await call('PUT', '/videos/99/note', { baseRev: 0, blocks })).status).toBe(404);
+});
+test('1MBを超えるノートも保存できる', async () => {
+  const id = await addVideo(1);
+  const blocks = Array.from({ length: 15 }, (_, i) => ({ id: String(i), kind: 'text', text: 'x'.repeat(100_000) }));
+  expect((await call('PUT', `/videos/${id}/note`, { baseRev: 0, blocks })).status).toBe(200);
+});
+test('形の正しくないノートは断る', async () => {
+  const id = await addVideo(1);
+  const image = { id: 'b', kind: 'image', file: `${crypto.randomUUID()}.png`, ratio: 0.5, timeSec: null, caption: '', ink: [] };
+  for (const blocks of [
+    'x', [null], [{ id: 'a', kind: 'video' }], [{ id: 'a', kind: 'text' }], [{ id: '', kind: 'text', text: '' }],
+    [{ id: 'a', kind: 'text', text: '' }, { id: 'a', kind: 'text', text: '' }],
+    [{ ...image, file: '../../.env' }], [{ ...image, ratio: 0 }], [{ ...image, timeSec: -1 }], [{ ...image, caption: 1 }], [{ ...image, ink: 'x' }],
+  ]) expect([blocks, (await call('PUT', `/videos/${id}/note`, { baseRev: 0, blocks })).status]).toEqual([blocks, 400]);
+  expect((await call('PUT', `/videos/${id}/note`, { blocks: [] })).status).toBe(400);
+});

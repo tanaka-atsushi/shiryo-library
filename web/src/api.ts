@@ -1,4 +1,4 @@
-import type { ImportResult, Memo, Theme, Video } from '../../shared/types.ts';
+import type { ImportResult, Memo, Note, NoteBlock, Theme, Video } from '../../shared/types.ts';
 
 export class ApiError extends Error {
   readonly code: string;
@@ -12,7 +12,8 @@ async function call<T>(method: string, path: string, body?: unknown, accept: num
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
-      method, keepalive, ...(body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      method, keepalive, ...(body instanceof Blob ? { body }
+        : body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
     throw new ApiError('offline', 'アプリに接続できません。起動しているか確かめてください');
@@ -22,6 +23,7 @@ async function call<T>(method: string, path: string, body?: unknown, accept: num
   throw new ApiError(data?.error?.code ?? 'internal', data?.error?.message ?? 'アプリに接続できません。起動しているか確かめてください');
 }
 
+const KEEPALIVE_MAX = 60_000; // 閉じた後も続く通信は、ブラウザが64KBまでに制限している
 export type Choose = 'video' | 'playlist';
 export type VideoPatch = Partial<Pick<Video, 'customName' | 'status' | 'positionSec'>>;
 export const api = {
@@ -42,6 +44,11 @@ export const api = {
   addMemo: (videoId: number, memo: Pick<Memo, 'timeSec' | 'body'>) => call<Memo>('POST', `/videos/${videoId}/memos`, memo),
   patchMemo: (id: number, patch: Partial<Pick<Memo, 'timeSec' | 'body'>>) => call<Memo>('PATCH', `/memos/${id}`, patch),
   deleteMemo: (id: number) => call('DELETE', `/memos/${id}`),
+  note: (videoId: number) => call<Note>('GET', `/videos/${videoId}/note`),
+  /** 小さければ、画面を閉じても最後まで届く */
+  saveNote: (videoId: number, baseRev: number, blocks: NoteBlock[]) => call<Note>('PUT', `/videos/${videoId}/note`, { baseRev, blocks }, [],
+    new Blob([JSON.stringify(blocks)]).size < KEEPALIVE_MAX),
+  uploadImage: (image: Blob) => call<{ file: string }>('POST', '/images', image),
   createTheme: (name: string, parentId: number | null) => call<Theme>('POST', '/themes', { name, parentId }),
   renameTheme: (id: number, name: string) => call<Theme>('PATCH', `/themes/${id}`, { name }),
   deleteTheme: (id: number) => call('DELETE', `/themes/${id}`),

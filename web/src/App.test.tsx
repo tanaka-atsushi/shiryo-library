@@ -22,7 +22,9 @@ beforeEach(() => {
     if (init.method && init.method !== 'GET') sent.push({ key, body });
     const base: Record<string, Reply> = {
       'GET /api/status': { body: { hasKey: true } }, 'GET /api/themes': { body: themes },
-      'GET /api/videos': { body: videos }, 'GET /api/videos/1/memos': { body: [] }, 'GET /api/videos/2/memos': { body: [] }, 'GET /api/videos?theme=7': { body: videos.filter(v => v.themeIds.includes(7)) },
+      'GET /api/videos': { body: videos }, 'GET /api/videos/1/note': { body: { videoId: 1, rev: 0, blocks: [{ id: 'a', kind: 'text', text: '' }], updatedAt: '' } },
+      'GET /api/videos/2/note': { body: { videoId: 2, rev: 0, blocks: [{ id: 'b', kind: 'text', text: '' }], updatedAt: '' } },
+      'GET /api/videos/1/memos': { body: [] }, 'GET /api/videos/2/memos': { body: [] }, 'GET /api/videos?theme=7': { body: videos.filter(v => v.themeIds.includes(7)) },
     };
     const r = replies[key] ?? base[key] ?? { body: { ok: true } };
     const reply = typeof r === 'function' ? r(body) : r;
@@ -182,4 +184,34 @@ test('サーバーにつながらないときは知らせる', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('failed'); }));
   await submit('u');
   expect(await screen.findByRole('alert')).toHaveTextContent('アプリに接続できません。起動しているか確かめてください');
+});
+
+describe('学びノート', () => {
+  const title = () => screen.getByRole('heading', { level: 2, name: /二本目|統計学の基礎/ });
+  test('書いてすぐ別の動画へ移っても、保存してから移る', async () => {
+    await open();
+    await user.click(screen.getByRole('button', { name: /二本目/ }));
+    await user.type(await screen.findByLabelText('ノートの文章'), '学び');
+    await user.click(screen.getByRole('button', { name: /統計学の基礎/ }));
+    await vi.waitFor(() => expect(title()).toHaveTextContent('統計学の基礎'));
+    expect(sent.find(s => s.key === 'PUT /api/videos/2/note')!.body).toMatchObject({ baseRev: 0, blocks: [{ text: '学び' }] });
+  });
+  test('保存できなければ移らずに知らせ、入力を残す', async () => {
+    await open();
+    await user.click(screen.getByRole('button', { name: /二本目/ }));
+    await user.type(await screen.findByLabelText('ノートの文章'), '学び');
+    replies['PUT /api/videos/2/note'] = { status: 500, body: { error: { code: 'internal', message: 'x' } } };
+    await user.click(screen.getByRole('button', { name: /統計学の基礎/ }));
+    expect(await screen.findByText(/学びノートを保存できていないため/)).toBeVisible();
+    expect(title()).toHaveTextContent('二本目');
+    expect(screen.getByLabelText('ノートの文章')).toHaveValue('学び');
+  });
+  test('広げて書く間は一覧を隠し、戻すと出す', async () => {
+    await open();
+    await user.click(screen.getByRole('button', { name: /二本目/ }));
+    await user.click(screen.getByRole('button', { name: '広げて書く' }));
+    expect(screen.queryByRole('region', { name: '動画一覧' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: '一覧に戻る' }));
+    expect(screen.getByRole('region', { name: '動画一覧' })).toBeVisible();
+  });
 });

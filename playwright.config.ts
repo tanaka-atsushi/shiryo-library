@@ -4,13 +4,13 @@ import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 // テストのファイルごとにアプリとデータを分け、同時に動かす
-const PORTS = { organize: 4398, playback: 4399 };
+const PORTS = { organize: 4398, playback: 4399, note: 4396 };
 // 普段のデータには触れず、毎回空の場所を使う
 const DATA = process.env.E2E_DATA_DIR ??= mkdtempSync(path.join(tmpdir(), 'ytlib-e2e-'));
 
 export default defineConfig({
   testDir: 'e2e',
-  workers: 2,
+  workers: 3,
   timeout: 30_000,
   use: { channel: 'chrome', viewport: { width: 1440, height: 900 }, locale: 'ja-JP' },
   projects: Object.entries(PORTS).map(([name, port]) => ({

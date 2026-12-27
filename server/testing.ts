@@ -30,3 +30,12 @@ export function fakeClient(o: {
     },
   };
 }
+
+const magic = (head: number[], size = 64) => { const b = new Uint8Array(Math.max(size, head.length)); b.set(head); return b; };
+/** 先頭だけが本物の、中身のない画像 */
+export const images = {
+  png: (size?: number) => magic([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], size),
+  jpg: () => magic([0xff, 0xd8, 0xff, 0xe0]),
+  gif: () => magic([...Buffer.from('GIF89a')]),
+  webp: () => magic([...Buffer.from('RIFF\0\0\0\0WEBP')]),
+};

@@ -29,6 +29,7 @@ a { color: var(--blue); }
 .quiet { color: var(--soft); font-size: 12px; padding: 3px 6px; border-radius: 4px; }
 .quiet:hover { background: var(--wash); color: var(--ink); }
 .danger-text { color: var(--red); margin-top: 26px; }
+[hidden] { display: none !important; }
 input:not([type=checkbox]), select, textarea {
   background: var(--wash); border: 1px solid transparent; border-radius: 6px; padding: 7px 10px; min-width: 0;
 }
@@ -105,8 +106,29 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .tag { background: var(--wash); border-radius: 4px; padding: 4px 4px 4px 9px; }
 .tag button { padding: 0 6px; color: var(--soft); }
 .tag-input { width: 120px; }
+.tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 2px solid var(--line); margin-bottom: 14px; }
+.tabs [role=tab] { padding: 8px 14px; color: var(--soft); margin-bottom: -2px; border-bottom: 3px solid transparent; }
+.tabs [role=tab][aria-selected=true] { color: var(--ink); font-weight: 700; border-color: var(--blue); }
+.block { position: relative; padding-right: 46px; }
+.block > .quiet { position: absolute; right: 0; top: 4px; opacity: 0; }
+.block:hover > .quiet, .block:focus-within > .quiet { opacity: 1; }
+.block textarea {
+  display: block; width: 100%; resize: none; overflow: hidden; background: none; font-size: 15px; line-height: 1.85;
+  padding: 4px 8px; field-sizing: content; min-height: 36px;
+}
+.block textarea:focus { background: var(--wash); border-color: transparent; }
+.block figure { margin: 10px 8px 14px; max-width: 560px; }
+.pic { position: relative; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.pic img { display: block; width: 100%; height: 100%; }
+.cap { display: flex; gap: 6px; align-items: center; margin-top: 5px; }
+.cap input { flex: 1; }
+.pastebox {
+  border: 2px dashed #a9b8c3; border-radius: 6px; padding: 12px 14px; margin: 14px 0 8px; color: var(--soft);
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.pastebox p { flex: 1 1 230px; }
+.removed { color: var(--soft); padding: 4px 8px; }
 .memo { margin-bottom: 26px; }
-.memo h3 { margin: 0 0 8px; font-size: 15px; }
 .memo textarea { flex: 1; resize: none; field-sizing: content; min-height: 38px; max-height: 240px; }
 .memo .time { width: 84px; }
 .compose { display: grid; gap: 8px; margin-bottom: 10px; }
@@ -133,8 +155,15 @@ dialog p { margin-bottom: 16px; }
 .problem { color: var(--red); }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 6px; z-index: 9; }
 
+.app.wide { grid-template-columns: 216px 1fr; }
+.app.wide .detail { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(400px, 1.1fr); gap: 28px; overflow: hidden; }
+.app.wide .detail > div { overflow: auto; min-width: 0; padding: 3px; }
+
 @media (max-width: 1040px) {
   .app { grid-template-columns: 190px 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
   .nav { grid-row: 1 / 3; }
   .detail { grid-column: 2; border-top: 1px solid var(--line); }
+  .app.wide { grid-template-columns: 180px 1fr; grid-template-rows: minmax(0, 1fr); }
+  .app.wide .nav { grid-row: 1; }
+  .app.wide .detail { display: block; overflow: auto; }
 }

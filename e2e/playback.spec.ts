@@ -4,6 +4,7 @@ import { expect, test } from './fixtures.ts';
 const player = (page: Page) => page.getByTestId('fake-player');
 const time = async (page: Page) => Number((await player(page).textContent())!.replace(/\D/g, ''));
 const choose = (page: Page, n: number) => page.getByRole('button', { name: new RegExp(`動画その${n} `) }).click();
+const memos = (page: Page) => page.getByRole('tab', { name: /時刻メモ/ }).click();
 
 test.beforeEach(async ({ page, request }) => {
   await request.post('/api/import', { data: { url: 'https://www.youtube.com/playlist?list=PLabcdefghijklmnop', themeId: null } });
@@ -36,6 +37,7 @@ test('埋め込み禁止の動画では、プレイヤーを出さずYouTubeで�
 });
 test('時刻付きメモを残し、押すとその場面から再生し、読み直しても残る', async ({ page }) => {
   await choose(page, 30);
+  await memos(page);
   await page.locator('.player').click();
   await expect.poll(() => time(page)).toBeGreaterThan(5);
   await page.locator('.player').click();
@@ -52,10 +54,12 @@ test('時刻付きメモを残し、押すとその場面から再生し、読�
   await page.screenshot({ path: 'test-results/memo.png' });
   await page.reload();
   await choose(page, 30);
+  await memos(page);
   await expect(page.locator('.memos')).toContainText('定義');
 });
 test('埋め込み禁止の動画では、メモの時刻からYouTubeをその位置で開く', async ({ page, context }) => {
   await choose(page, 14);
+  await memos(page);
   await page.getByLabel('メモの時刻').fill('1:30');
   await page.getByLabel('メモ', { exact: true }).fill('ここ');
   await page.getByLabel('メモ', { exact: true }).press('Enter');

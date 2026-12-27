@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
-import type { VideoStatus } from '../shared/types.ts';
+import type { NoteBlock, Stroke, VideoStatus } from '../shared/types.ts';
 import { UserError } from './errors.ts';
+import { IMAGE_NAME } from './images.ts';
 
 type Body = Record<string, unknown>;
 const bad = (what: string): never => { throw new UserError(`${what}の指定が正しくありません`); };
@@ -28,3 +29,20 @@ export const memoBody = (v: unknown): string => text(v, 'メモ', 5000).trim() |
 /** 省略されていればundefinedのまま返す */
 export const opt = <T>(v: unknown, read: (v: unknown) => T): T | undefined => v === undefined ? undefined : read(v);
 export const orNull = <T>(v: unknown, read: (v: unknown) => T): T | null => v === null ? null : read(v);
+
+export const rev = (v: unknown): number => Number.isSafeInteger(v) && (v as number) >= 0 ? v as number : bad('ノートの版');
+const ink = (v: unknown): Stroke[] => Array.isArray(v) && !v.length ? [] : bad('書き込み');
+function block(v: unknown): NoteBlock {
+  const b = (typeof v === 'object' && v ? v : {}) as Body;
+  const id = text(b.id, 'ノート', 100) || bad('ノート');
+  if (b.kind === 'text') return { id, kind: 'text', text: text(b.text, 'ノートの文章', 100_000) };
+  if (b.kind !== 'image') return bad('ノート');
+  const { file, ratio } = b;
+  if (typeof file !== 'string' || !IMAGE_NAME.test(file)) return bad('画像');
+  if (typeof ratio !== 'number' || !(ratio > 0 && ratio < 1e5)) return bad('画像の大きさ');
+  return { id, kind: 'image', file, ratio, timeSec: timeSec(b.timeSec ?? null), caption: text(b.caption, '画像の説明', 5000), ink: ink(b.ink) };
+}
+export function blocks(v: unknown): NoteBlock[] {
+  const list = Array.isArray(v) ? v.map(block) : bad('ノート');
+  return new Set(list.map(b => b.id)).size === list.length ? list : bad('ノート');
+}
