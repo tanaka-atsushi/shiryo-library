@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Video } from '../../shared/types.ts';
-import { ApiError, api } from '../../web/src/api.ts';
+import { api } from '../../web/src/api.ts';
 import { displayName, stopMessage } from '../../web/src/format.ts';
 import { MemoPanel } from '../../web/src/memo/MemoPanel.tsx';
+import { useLibraryChange } from '../../web/src/store/useLibraryChange.ts';
 import type { Watching, YouTubeTab } from './youtubeTab.ts';
 
-const POLL = 500, RETRY = 3000;
-const messageOf = (e: unknown) => e instanceof ApiError && e.code === 'forbidden'
-  ? 'アプリが古いまま動いています。アプリを一度終了し、起動し直してください' : (e as Error).message;
+const POLL = 500;
 
 /** 見ているタブの動画を追いかける */
-export function Panel({ youtube }: { youtube: YouTubeTab }) {
+export function Panel({ youtube, openLibraryPage }: { youtube: YouTubeTab; openLibraryPage: () => void }) {
   const [page, setPage] = useState<Watching | null>(null);
   useEffect(() => {
     let alive = true, busy = false;
@@ -31,14 +30,15 @@ export function Panel({ youtube }: { youtube: YouTubeTab }) {
   return (
     <main className="panel">
       {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} />
-        : <p className="hint">YouTubeで動画を開くと、ここでアプリへの追加と時刻メモができます。</p>}
+        : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加と時刻メモができます。</p>}
+      <button className="second to-library" onClick={openLibraryPage}>整理ページを開く</button>
     </main>
   );
 }
 
 function OnVideo({ page, youtube }: { page: Watching; youtube: YouTubeTab }) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
-  const [offline, setOffline] = useState(false);
+  const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState('');
   const alive = useRef(true), time = useRef(page.time);
@@ -47,17 +47,13 @@ function OnVideo({ page, youtube }: { page: Watching; youtube: YouTubeTab }) {
   async function look() {
     try {
       const found = (await api.videos()).find(v => v.youtubeId === page.youtubeId) ?? null;
-      if (alive.current) { setVideo(found); setOffline(false); }
-    } catch {
-      if (alive.current) setOffline(true);
+      if (alive.current) { setVideo(found); setUnread(''); }
+    } catch (e) {
+      if (alive.current) setUnread((e as Error).message);
     }
   }
   useEffect(() => { alive.current = true; look(); return () => { alive.current = false; }; }, []);
-  useEffect(() => {
-    if (!offline) return;
-    const timer = setInterval(look, RETRY);
-    return () => clearInterval(timer);
-  }, [offline]);
+  useLibraryChange(look);
 
   async function add() {
     setAdding(true); setProblem('');
@@ -69,7 +65,7 @@ function OnVideo({ page, youtube }: { page: Watching; youtube: YouTubeTab }) {
       }
       await look();
     } catch (e) {
-      setProblem(messageOf(e));
+      setProblem((e as Error).message);
     } finally {
       setAdding(false);
     }
@@ -78,12 +74,12 @@ function OnVideo({ page, youtube }: { page: Watching; youtube: YouTubeTab }) {
   return (
     <>
       <h2>{video ? displayName(video) : page.title}</h2>
-      {offline && <p role="alert" className="problem">アプリに接続できません。起動すると、自動でつながります。</p>}
+      {unread && <p role="alert" className="problem">{unread} <button className="second" onClick={look}>もう一度読み込む</button></p>}
       {problem && <p role="alert" className="problem">{problem}</p>}
-      {!offline && video === null && (
+      {!unread && video === null && (
         <div className="unsaved">
-          <p className="hint">まだアプリにない動画です。追加すると、時刻メモを書けます。</p>
-          <button className="primary" disabled={adding} onClick={add}>{adding ? '追加しています' : 'アプリに追加'}</button>
+          <p className="hint">まだライブラリにない動画です。追加すると、時刻メモを書けます。</p>
+          <button className="primary" disabled={adding} onClick={add}>{adding ? '追加しています' : 'ライブラリに追加'}</button>
         </div>
       )}
       {video && (

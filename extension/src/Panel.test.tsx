@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ImportResult, Video } from '../../shared/types.ts';
 import { ApiError, api } from '../../web/src/api.ts';
+import { announceToAll } from '../../web/src/store/changes.ts';
 import { Panel } from './Panel.tsx';
 import type { Watching } from './youtubeTab.ts';
 
@@ -10,8 +11,9 @@ const saved = { id: 5, youtubeId: ID, customName: '自分の名前', meta: null,
 const done: ImportResult = { added: 1, existing: 0, unavailable: 0, videoIds: [5], stopped: null };
 let page: Watching | null, library: Video[];
 const youtube = { read: vi.fn(async () => page), seek: vi.fn(async () => {}) };
+const openLibraryPage = vi.fn();
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-const show = async () => { render(<Panel youtube={youtube} />); await wait(600); };
+const show = async () => { render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} />); await wait(600); };
 const click = async (name: string) => { fireEvent.click(screen.getByRole('button', { name })); await wait(600); };
 
 beforeEach(() => {
@@ -42,24 +44,39 @@ test('未登録の動画は、ボタンで追加するとメモを書ける', as
   library = []; await show();
   expect(screen.getByRole('heading', { name: '元の題名' })).toBeInTheDocument();
   expect(screen.queryByLabelText('メモ')).toBeNull();
-  await click('アプリに追加');
+  await click('ライブラリに追加');
   expect(api.importUrl).toHaveBeenCalledWith(`https://www.youtube.com/watch?v=${ID}`, null, 'video');
   expect(screen.getByLabelText('メモ')).toBeInTheDocument();
 });
 test('追加できなかった理由を示す', async () => {
   library = []; await show();
   vi.mocked(api.importUrl).mockResolvedValue({ ...done, added: 0, videoIds: [], stopped: { reason: 'key' } });
-  await click('アプリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('APIキー');
+  await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('APIキー');
   vi.mocked(api.importUrl).mockResolvedValue({ ...done, added: 0, videoIds: [], unavailable: 1 });
-  await click('アプリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('動画の情報を読み取れませんでした');
-  vi.mocked(api.importUrl).mockRejectedValue(new ApiError('forbidden', 'x'));
-  await click('アプリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('起動し直してください');
+  await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('動画の情報を読み取れませんでした');
+  vi.mocked(api.importUrl).mockRejectedValue(new ApiError('full', '空きがありません'));
+  await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('空きがありません');
 });
-test('アプリが起動していなければ知らせ、起動したら自動でつながる', async () => {
-  vi.mocked(api.videos).mockRejectedValue(new ApiError('offline', 'x')); await show();
-  expect(screen.getByRole('alert')).toHaveTextContent('アプリに接続できません');
-  vi.mocked(api.videos).mockResolvedValue([saved]); await wait(3500);
+test('保存した内容を読めなければ知らせ、もう一度読める', async () => {
+  vi.mocked(api.videos).mockRejectedValue(new ApiError('internal', '処理できませんでした')); await show();
+  expect(screen.getByRole('alert')).toHaveTextContent('処理できませんでした');
+  expect(screen.queryByRole('button', { name: 'ライブラリに追加' })).toBeNull();
+  vi.mocked(api.videos).mockResolvedValue([saved]);
+  await click('もう一度読み込む');
   expect(screen.queryByRole('alert')).toBeNull(); expect(screen.getByLabelText('メモ')).toBeInTheDocument();
+});
+test('整理ページでの追加と削除に合わせて変わる', async () => {
+  vi.useRealTimers(); library = [];
+  render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} />);
+  await screen.findByRole('button', { name: 'ライブラリに追加' });
+  library = [saved]; announceToAll();
+  expect(await screen.findByLabelText('メモ')).toBeInTheDocument();
+  library = []; announceToAll();
+  expect(await screen.findByRole('button', { name: 'ライブラリに追加' })).toBeInTheDocument();
+});
+test('動画を開いていなくても、整理ページを開ける', async () => {
+  page = null; await show(); await click('整理ページを開く');
+  expect(openLibraryPage).toHaveBeenCalled();
 });
 test('別の動画へ移ると切り替わり、前の動画の時刻を引き継がない', async () => {
   await show();
@@ -76,7 +93,7 @@ test('遅れて届いた前の動画の結果で、今の動画を上書きし�
   await show();
   page = { youtubeId: 'bbbbbbbbbbb', title: '次', time: 1 }; await wait(600);
   await act(async () => late([saved]));
-  expect(screen.getByRole('button', { name: 'アプリに追加' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'ライブラリに追加' })).toBeInTheDocument();
 });
 test('広告の間は、直前の時刻を使う', async () => {
   await show(); page = { ...page!, time: null }; await wait(1200);

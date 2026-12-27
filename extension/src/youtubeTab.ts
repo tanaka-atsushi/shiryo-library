@@ -1,4 +1,4 @@
-import { parseYouTubeUrl } from '../../server/youtube/parseUrl.ts';
+import { parseYouTubeUrl } from '../../web/src/youtube/parseUrl.ts';
 
 /** timeは、広告中や読み込み中など、位置が分からないときnull */
 export type Watching = { youtubeId: string; title: string; time: number | null };
@@ -53,3 +53,28 @@ export const youtubeTab = {
   },
 };
 export type YouTubeTab = typeof youtubeTab;
+
+/** 動画をYouTubeで開き、横のパネルも出す。resumeなら、開いているタブの今の位置を動かさない */
+export async function openVideo(youtubeId: string, sec: number, resume = false): Promise<void> {
+  const [tabs, here] = await Promise.all([chrome.tabs.query({ url: 'https://www.youtube.com/*' }), chrome.windows.getCurrent()]);
+  const same = tabs.filter(t => t.id !== undefined && videoIdOf(t.url) === youtubeId);
+  const tab = same.find(t => t.windowId === here.id) ?? same[0];
+  // パネルは、利用者が押した直後でないと開けない。開けなくても動画は見られるので、先へ進む
+  await chrome.sidePanel.open({ windowId: tab?.windowId ?? here.id! }).catch(() => {});
+  const at = Math.floor(sec);
+  const url = `https://www.youtube.com/watch?v=${youtubeId}${at ? `&t=${at}s` : ''}`;
+  if (!tab) { await chrome.tabs.create({ url }); return; }
+  await chrome.tabs.update(tab.id!, { active: true });
+  await chrome.windows.update(tab.windowId, { focused: true });
+  // 広告中や、休止中のタブでは動かせない
+  if (!resume && await run(tab.id!, youtubeId, at) === null) await chrome.tabs.update(tab.id!, { url });
+}
+
+/** 整理ページを開く。すでに開いていれば、そこへ移る */
+export async function openLibraryPage(): Promise<void> {
+  const url = chrome.runtime.getURL('library.html');
+  const [tab] = await chrome.tabs.query({ url: `${url}*` });
+  if (tab?.id === undefined) { await chrome.tabs.create({ url }); return; }
+  await chrome.tabs.update(tab.id, { active: true });
+  await chrome.windows.update(tab.windowId, { focused: true });
+}

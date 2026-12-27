@@ -48,6 +48,7 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .nav li button.over { background: var(--mark); }
 .nav .n { color: var(--soft); font-weight: 400; }
 .nav .gap { margin-top: 18px; }
+.nav .settings { display: block; margin-top: 18px; }
 .nav .add { margin-top: 8px; padding: 5px 10px; font-size: 14px; }
 
 .list { background: var(--sheet); display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
@@ -177,6 +178,14 @@ dialog h2 { font-size: 18px; margin-bottom: 12px; overflow-wrap: anywhere; }
 dialog p { margin-bottom: 16px; }
 .problem { color: var(--red); }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 6px; z-index: 9; }
+
+.intro { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 16px; align-items: start; }
+.intro .thumb { height: auto; aspect-ratio: 16/9; }
+.intro .primary { margin-top: 10px; }
+.banner .second { background: #fff; margin-left: 8px; }
+dialog details { margin-bottom: 16px; }
+dialog summary { cursor: pointer; color: var(--blue); }
+dialog ol { margin: 8px 0; padding-left: 22px; }
 
 .app.wide { grid-template-columns: 216px 1fr; }
 .app.wide .detail { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(400px, 1.1fr); gap: 28px; overflow: hidden; }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { youtubeTab } from './youtubeTab.ts';
+import { openVideo, youtubeTab } from './youtubeTab.ts';
 
 const ID = 'M7lc1UVf-VE';
 let tab: { id: number; url?: string; title?: string } | undefined;
@@ -57,4 +57,47 @@ test('メモの場面へ移って再生する', async () => {
 test('別の動画に変わっていたら、位置を動かさない', async () => {
   await youtubeTab.seek('aaaaaaaaaaa', 12);
   expect(document.querySelector('video')!.currentTime).toBe(75.5);
+});
+
+describe('整理ページから動画を開く', () => {
+  let tabs: { id: number; url: string; windowId: number }[], log: unknown[];
+  beforeEach(() => {
+    tabs = []; log = [];
+    const note = (name: string) => async (...a: unknown[]) => { log.push([name, ...a]); return {}; };
+    Object.assign(chrome, {
+      tabs: { query: async () => tabs, create: note('create'), update: note('update') },
+      windows: { getCurrent: async () => ({ id: 1 }), update: note('window') }, sidePanel: { open: note('panel') },
+    });
+    document.querySelector('video')!.play = vi.fn().mockResolvedValue(undefined);
+  });
+  const time = () => document.querySelector('video')!.currentTime;
+
+  test('開いているタブがなければ、パネルを出し、その位置で新しく開く', async () => {
+    tabs = [{ id: 3, url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa', windowId: 1 }];
+    await openVideo(ID, 75.9);
+    expect(log).toEqual([['panel', { windowId: 1 }], ['create', { url: `https://www.youtube.com/watch?v=${ID}&t=75s` }]]);
+  });
+  test('開いているタブがあれば、新しく開かずその場面へ移る', async () => {
+    tabs = [{ id: 7, url: watch, windowId: 2 }];
+    await openVideo(ID, 12);
+    expect(log).toEqual([['panel', { windowId: 2 }], ['update', 7, { active: true }], ['window', 2, { focused: true }]]);
+    expect(time()).toBe(12);
+  });
+  test('続きから見るときは、開いているタブの今の位置を動かさない', async () => {
+    tabs = [{ id: 7, url: watch, windowId: 1 }];
+    await openVideo(ID, 0, true);
+    expect(log).toContainEqual(['update', 7, { active: true }]);
+    expect(time()).toBe(75.5);
+  });
+  test('開いているタブで動かせなければ、その位置で読み込み直す', async () => {
+    tabs = [{ id: 7, url: watch, windowId: 1 }];
+    (chrome.scripting as any).executeScript = async () => { throw new Error(); };
+    await openVideo(ID, 12);
+    expect(log.at(-1)).toEqual(['update', 7, { url: `https://www.youtube.com/watch?v=${ID}&t=12s` }]);
+  });
+  test('パネルを出せなくても、動画は開く', async () => {
+    chrome.sidePanel.open = async () => { throw new Error(); };
+    await openVideo(ID, 0);
+    expect(log).toEqual([['create', { url: `https://www.youtube.com/watch?v=${ID}` }]]);
+  });
 });

@@ -3,6 +3,7 @@ import type { Memo } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { formatTime } from '../format.ts';
 import { ConfirmDialog } from '../library/dialogs.tsx';
+import { useLibraryChange } from '../store/useLibraryChange.ts';
 import { parseTime } from './parseTime.ts';
 
 type Props = {
@@ -43,6 +44,7 @@ export function MemoPanel({ videoId, getTime, goTo, onChanged }: Props) {
 
   const load = () => api.memos(videoId).then(list => { setMemos(list); setProblem(''); }, e => setProblem(e.message));
   useEffect(() => { load(); }, []);
+  useLibraryChange(() => { api.memos(videoId).then(setMemos, () => {}); }); // 読めなければ、今の表示を残す
   useEffect(() => {
     const timer = setInterval(() => { const t = time.current(); setNow(t === null ? null : Math.floor(t)); }, 500);
     return () => clearInterval(timer);

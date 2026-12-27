@@ -1,0 +1,72 @@
+import { writeFileSync } from 'node:fs';
+import { chromium, expect, type BrowserContext, type CDPSession } from '@playwright/test';
+
+export type Chrome = { context: BrowserContext; cdp: CDPSession; id: string };
+export const vid = (n: number) => String(n).padStart(11, 'v');
+// 本物のYouTubeの代わり
+const watch = `<title>模擬の動画 - YouTube</title><div id="movie_player"><video></video></div>
+<script>const v = document.querySelector('video'); v.currentTime = 75;</script>`;
+
+/** アドオンを入れたChromeを、使い捨てのプロフィールで起動する。profileを渡すと、同じプロフィールで起動し直せる */
+export async function launch(profile = ''): Promise<Chrome> {
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: 'chrome', viewport: null, locale: 'ja-JP',
+    ignoreDefaultArgs: ['--disable-extensions'], args: ['--enable-unsafe-extension-debugging', '--window-size=1440,900',
+      // 下のrouteは、アドオンが開いたタブの最初の読み込みには効かない。外部へは、名前を引く段階でつながらなくする
+      '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
+  });
+  await context.route(u => /^https?:$/.test(u.protocol) && u.hostname !== '127.0.0.1', r =>
+    r.request().url().startsWith('https://www.youtube.com/watch') ? r.fulfill({ contentType: 'text/html; charset=utf-8', body: watch }) : r.abort());
+  const cdp = await context.browser()!.newBrowserCDPSession();
+  const { id } = await cdp.send('Extensions.loadUnpacked' as any, { path: process.env.E2E_EXTENSION }) as any;
+  return { context, cdp, id };
+}
+export const libraryUrl = (c: Chrome) => `chrome-extension://${c.id}/library.html`;
+
+/** 設定の画面からキーを入れる。値はテスト用で、本物ではない */
+export const FAKE_KEY = 'test-key-for-the-fake-api-0001';
+export async function enterKey(c: Chrome) {
+  const page = await c.context.newPage();
+  await page.goto(libraryUrl(c));
+  await page.getByRole('button', { name: 'APIキーを設定する' }).click();
+  await page.getByLabel('APIキー').fill(FAKE_KEY);
+  await page.getByRole('button', { name: '保存' }).click();
+  await expect(page.getByText('設定済み')).toBeVisible();
+  return page;
+}
+
+/** ツールバーのボタンを押して横のパネルを開き、その中を操作する。パネルはPlaywrightのページに入らないので、直接つなぐ */
+export async function openPanel({ context, cdp, id }: Chrome) {
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+  await expect.poll(() => worker.evaluate(async () => (await (globalThis as any).chrome.sidePanel.getPanelBehavior()).openPanelOnActionClick)).toBe(true);
+  const targets = async (type: string) => (await cdp.send('Target.getTargets', { filter: [{ type }] })).targetInfos;
+  await cdp.send('Extensions.triggerAction' as any, { id, targetId: (await targets('tab'))[0].targetId } as any);
+  return attachPanel(cdp);
+}
+
+/** 開いている横のパネルにつなぐ */
+export async function attachPanel(cdp: CDPSession) {
+  const targets = async (type: string) => (await cdp.send('Target.getTargets', { filter: [{ type }] })).targetInfos;
+  const find = async () => (await targets('page')).find(t => t.url.endsWith('/panel.html'))?.targetId;
+  await expect.poll(find).toBeTruthy();
+  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId: (await find())!, flatten: false });
+  let last = 0;
+  const waiting = new Map<number, (r: any) => void>();
+  cdp.on('Target.receivedMessageFromTarget', e => {
+    const m = JSON.parse(e.message);
+    waiting.get(m.id)?.(m.result);
+  });
+  const send = (method: string, params: object = {}) => new Promise<any>(ok => {
+    waiting.set(++last, ok);
+    cdp.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id: last, method, params }) });
+  });
+  const run = async (expression: string) =>
+    (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true })).result.value;
+  return {
+    text: () => run('document.body.innerText') as Promise<string>,
+    time: () => run(`document.querySelector('.compose .time')?.value`) as Promise<string>,
+    click: (name: string) => run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(name)}).click()`),
+    write: async (text: string) => { await run(`document.querySelector('.compose textarea').focus()`); await send('Input.insertText', { text }); },
+    shoot: async (file: string) => writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).data, 'base64')),
+  };
+}

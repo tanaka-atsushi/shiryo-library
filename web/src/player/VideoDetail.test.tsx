@@ -6,7 +6,8 @@ import { sampleVideo } from '../sample.ts';
 import { installYT } from './fakeYT.ts';
 import { problemOf } from './Player.tsx';
 import { picture } from '../note/picture.ts';
-import { VideoDetail, type Tab } from './VideoDetail.tsx';
+import type { Tab } from '../library/detail.tsx';
+import { VideoDetail } from './VideoDetail.tsx';
 
 let yt: ReturnType<typeof installYT>, videos: Video[], patch: any;
 let tab: Tab = 'note';

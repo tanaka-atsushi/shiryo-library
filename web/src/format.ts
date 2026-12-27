@@ -16,7 +16,7 @@ export const importSummary = (r: ImportResult) =>
 
 const REASONS: Record<StopReason, string> = {
   quota: '本日の取得上限に達しました。',
-  key: 'APIキーが未設定か、正しくありません。READMEの「APIキーの準備」を見て設定してください',
+  key: 'APIキーが未設定か、正しくありません。キーの設定を確かめてください',
   network: 'YouTubeに接続できませんでした。ネット接続を確かめて、もう一度取り込んでください',
   temporary: 'YouTubeが一時的に応答できません。少し待ってから、もう一度取り込んでください',
   notFound: 'プレイリストが見つかりません。非公開の場合は、限定公開に変えてから取り込んでください',

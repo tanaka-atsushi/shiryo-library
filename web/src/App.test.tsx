@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ImportResult, Theme, Video } from '../../shared/types.ts';
+import { api } from './api.ts';
 import { App } from './App.tsx';
+import { VideoDetail } from './player/VideoDetail.tsx';
 import { sampleVideo } from './sample.ts';
+import { announceToAll } from './store/changes.ts';
 
 type Reply = { status?: number; body: unknown };
 let videos: Video[], themes: Theme[], replies: Record<string, Reply | ((body: any) => Reply)>, sent: { key: string; body: any }[];
@@ -33,7 +36,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const open = async () => { render(<App />); await screen.findByRole('button', { name: /二本目/ }); };
+const open = async () => { render(<App Detail={VideoDetail} />); await screen.findByRole('button', { name: /二本目/ }); };
 async function submit(url: string) {
   await user.click(screen.getByRole('button', { name: 'URLを追加' }));
   await user.type(screen.getByLabelText(/プレイリストのURL/), url);
@@ -81,6 +84,30 @@ test('キー未設定なら案内を出し、一覧は使える', async () => {
   replies['GET /api/status'] = { body: { hasKey: false } };
   await open();
   expect(screen.getByText(/APIキーが未設定/)).toBeVisible();
+});
+test('設定画面があれば、キー未設定の案内から開け、閉じると確かめ直す', async () => {
+  replies['GET /api/status'] = { body: { hasKey: false } };
+  render(<App Detail={VideoDetail} Settings={p => <button onClick={p.onClose}>設定を閉じる</button>} />);
+  await user.click(await screen.findByRole('button', { name: 'APIキーを設定する' }));
+  replies['GET /api/status'] = { body: { hasKey: true } };
+  await user.click(screen.getByRole('button', { name: '設定を閉じる' }));
+  await waitFor(() => expect(screen.queryByText(/APIキーが未設定/)).toBeNull());
+  await user.click(screen.getByRole('button', { name: '設定' }));
+  expect(screen.getByRole('button', { name: '設定を閉じる' })).toBeVisible();
+});
+test('テーマを開くと、動画をすべて読み直すのを待たずに、テーマの順番で並べる', async () => {
+  videos = videos.map(v => ({ ...v, themeIds: [7] })); await open();
+  replies['GET /api/videos?theme=7'] = { body: [...videos].reverse() };
+  vi.spyOn(api, 'videos').mockReturnValue(new Promise(() => {}));
+  await user.click(screen.getByRole('button', { name: /^研究/ }));
+  await waitFor(() => expect(screen.getAllByRole('checkbox').map(x => x.getAttribute('aria-label'))).toEqual(['選択 二本目', '選択 統計学の基礎']));
+  vi.mocked(api.videos).mockRestore();
+});
+test('別の画面での変更が、読み直しなしで出る', async () => {
+  await open();
+  videos = [...videos, { ...sampleVideo, id: 3, customName: 'パネルで足した動画' }];
+  announceToAll();
+  expect(await screen.findByText('パネルで足した動画')).toBeInTheDocument();
 });
 test('視聴状況とタグで絞り込む', async () => {
   await open();

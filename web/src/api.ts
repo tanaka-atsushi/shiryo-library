@@ -3,14 +3,10 @@ import type { ImportResult, Memo, Note, NoteBlock, Theme, Video } from '../../sh
 
 export { ApiError };
 
-let origin = '';
-/** 連携アドオンのように、アプリと別の場所で動く画面から使う */
-export const connectTo = (appOrigin: string) => { origin = appOrigin; };
-
 async function call<T>(method: string, path: string, body?: unknown, accept: number[] = [], keepalive = false): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${origin}/api${path}`, {
+    res = await fetch(`/api${path}`, {
       method, keepalive, ...(body instanceof Blob ? { body }
         : body !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
@@ -28,6 +24,8 @@ export type VideoPatch = Partial<Pick<Video, 'customName' | 'status' | 'position
 export const api = {
   status: () => call<{ hasKey: boolean }>('GET', '/status'),
   videos: (theme?: number) => call<Video[]>('GET', theme === undefined ? '/videos' : `/videos?theme=${theme}`),
+  /** テーマの中の動画の番号を、テーマの順番で返す */
+  order: async (theme: number) => (await call<Video[]>('GET', `/videos?theme=${theme}`)).map(v => v.id),
   themes: () => call<Theme[]>('GET', '/themes'),
   importUrl: (url: string, themeId: number | null, choose?: Choose) =>
     call<ImportResult | { needsChoice: true }>('POST', '/import', { url, themeId, choose }, [409]),
@@ -48,7 +46,7 @@ export const api = {
   saveNote: (videoId: number, baseRev: number, blocks: NoteBlock[]) => call<Note>('PUT', `/videos/${videoId}/note`, { baseRev, blocks }, [],
     new Blob([JSON.stringify(blocks)]).size < KEEPALIVE_MAX),
   /** すぐ使えるURLか、読み込む途中の画像 */
-  image: (file: string): string | Promise<Blob> => `${origin}/api/images/${file}`,
+  image: (file: string): string | Promise<Blob> => `/api/images/${file}`,
   uploadImage: (image: Blob) => call<{ file: string }>('POST', '/images', image),
   createTheme: (name: string, parentId: number | null) => call<Theme>('POST', '/themes', { name, parentId }),
   renameTheme: (id: number, name: string) => call<Theme>('PATCH', `/themes/${id}`, { name }),

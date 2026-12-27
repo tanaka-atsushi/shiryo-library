@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import type { Memo } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { announceToAll } from '../store/changes.ts';
 import { MemoPanel } from './MemoPanel.tsx';
 import { parseTime } from './parseTime.ts';
 
@@ -131,4 +132,16 @@ test('読み込めなければ知らせ、もう一度読める', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('だめ');
   await user.click(screen.getByRole('button', { name: 'もう一度読み込む' }));
   expect(await screen.findByText('定義')).toBeVisible();
+});
+test('別の画面で足したメモが出て、書きかけは残る', async () => {
+  await show();
+  await user.type(input(), '途中');
+  list.mockResolvedValue([memo(1, null, '全体'), memo(4, 30, 'パネルから')]);
+  announceToAll();
+  expect(await screen.findByText('パネルから')).toBeVisible();
+  expect(input()).toHaveValue('途中');
+  list.mockRejectedValue(new Error('x'));
+  announceToAll();
+  await new Promise(ok => setTimeout(ok, 300));
+  expect(screen.queryByRole('alert')).toBeNull();
 });

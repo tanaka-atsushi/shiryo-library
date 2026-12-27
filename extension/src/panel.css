@@ -8,3 +8,4 @@ body { background: var(--sheet); }
 .panel .compose textarea { flex: 1 1 100%; min-height: 62px; }
 .panel .memos li { grid-template-columns: auto minmax(0, 1fr); }
 .panel .memos li > :last-child { grid-column: 2; }
+.panel .to-library { margin-top: 22px; }

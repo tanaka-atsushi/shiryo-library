@@ -21,7 +21,7 @@ export const inTree = (themes: Theme[]) =>
 
 export function ThemeNav(p: {
   themes: Theme[]; view: View; allCount: number; noneCount: number;
-  onView: (v: View) => void; onAddUrl: () => void; onAddTheme: () => void;
+  onView: (v: View) => void; onAddUrl: () => void; onAddTheme: () => void; onSettings?: () => void;
 }) {
   return (
     <nav className="nav" aria-label="テーマ">
@@ -38,6 +38,7 @@ export function ThemeNav(p: {
         ))}
       </ul>
       <button className="quiet add" onClick={p.onAddTheme}>テーマを追加</button>
+      {p.onSettings && <button className="quiet add settings" onClick={p.onSettings}>設定</button>}
     </nav>
   );
 }

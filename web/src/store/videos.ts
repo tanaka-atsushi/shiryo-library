@@ -27,6 +27,10 @@ const byPosition = (a: ThemeVideoRow, b: ThemeVideoRow) => a.position - b.positi
 export const ofTheme = (themeId: number) => IDBKeyRange.bound([themeId], [themeId, []]);
 export const themeRows = async (tx: Tx, themeId: number) => (await tx.objectStore('themeVideos').getAll(ofTheme(themeId))).sort(byPosition);
 
+/** テーマの中の順番だけを読む。すべての動画を読むより、ずっと速い */
+export const themeOrder = async (db: LibraryDb, themeId: number): Promise<number[]> =>
+  (await db.getAll('themeVideos', ofTheme(themeId))).sort(byPosition).map(l => l.videoId);
+
 export async function listVideos(db: LibraryDb, now: Date, filter: VideoFilter = {}): Promise<Video[]> {
   const tx = db.transaction(['videos', 'meta', 'themeVideos', 'memos']);
   const [rows, metas, links, memos] = await Promise.all([

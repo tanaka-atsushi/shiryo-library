@@ -46,6 +46,7 @@ export function createLocalApi({ db, yt, now }: LocalDeps): Api {
   return {
     status: () => guard(async () => ({ hasKey: await yt() !== null })),
     videos: theme => guard(() => videos.listVideos(db, now(), { themeId: theme })),
+    order: theme => guard(() => videos.themeOrder(db, theme)),
     themes: () => guard(() => themes.listThemes(db)),
     importUrl: (url, themeId, choose) => guard(async () =>
       importUrl({ db, yt: await yt(), now }, { url: read.text(url, 'URL', 2000), themeId, choose })),
