@@ -10,6 +10,7 @@ import { api } from './api.ts';
 import { STATUS, displayName, importSummary } from './format.ts';
 import { BulkBar } from './library/BulkBar.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
+import { SORTS, sortVideos, type SortKey } from './library/sort.ts';
 import { ThemeNav, type View } from './library/ThemeNav.tsx';
 import { VideoDetail } from './library/VideoDetail.tsx';
 import { VideoList } from './library/VideoList.tsx';
@@ -43,6 +44,7 @@ export function App() {
   const [view, setView] = useState<View>('all');
   const [status, setStatus] = useState<VideoStatus | ''>('');
   const [tag, setTag] = useState('');
+  const [sort, setSort] = useState<SortKey>('manual');
   const [selected, setSelected] = useState<number | null>(null);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [dialog, setDialog] = useState<Open>(null);
@@ -73,7 +75,8 @@ export function App() {
   const allTags = useMemo(() => [...new Set(all.flatMap(v => v.tags))].sort((a, b) => a.localeCompare(b, 'ja')), [all]);
   const activeTag = allTags.includes(tag) ? tag : '';
   const base = view === 'all' ? all : view === 'none' ? all.filter(v => !v.themeIds.length) : themed;
-  const shown = base.filter(v => (!status || v.status === status) && (!activeTag || v.tags.includes(activeTag)));
+  const shown = sortVideos(base.filter(v => (!status || v.status === status) && (!activeTag || v.tags.includes(activeTag))), sort);
+  const sortable = sort === 'manual';
   const filtered = !!status || !!activeTag;
   const theme = themes.find(t => t.id === view);
   const current = all.find(v => v.id === selected);
@@ -92,7 +95,7 @@ export function App() {
     const id = active.id as number;
     const themeId = over.data.current?.themeId as number | undefined;
     if (themeId !== undefined) { intoTheme(themeId, picked.includes(id) ? picked : [id]); return; }
-    if (over.id === id) return;
+    if (!sortable || over.id === id) return;
     const ids = shown.map(v => v.id);
     const next = arrayMove(ids, ids.indexOf(id), ids.indexOf(over.id as number));
     const apply = (old: Video[]) => {
@@ -150,8 +153,13 @@ export function App() {
                 <option value="">すべてのタグ</option>
                 {allTags.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
+              <select aria-label="並べ替え" value={sort} onChange={e => setSort(e.target.value as SortKey)}>
+                {Object.entries(SORTS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
             </div>
-            {shown.length > 1 && <p className="hint">動画をドラッグすると並べ替えられます。左のテーマへ運ぶと分類できます。</p>}
+            {shown.length > 1 && <p className="hint">{sortable
+              ? '動画をドラッグすると並べ替えられます。左のテーマへ運ぶと分類できます。'
+              : '左のテーマへ運ぶと分類できます。並べ替えを「自分の順番」にすると、ドラッグで順番を変えられます。'}</p>}
           </div>
           {picked.length > 0 && (
             <BulkBar count={picked.length} themes={themes} inTheme={!!theme} onTheme={id => intoTheme(id, picked)}
@@ -159,8 +167,8 @@ export function App() {
               onRemove={() => run(() => api.bulk(picked, { removeThemeId: theme!.id }), `${picked.length}本をテーマから外しました`)}
               onClear={() => setChecked(new Set())} />
           )}
-          <SortableContext items={shown.map(v => v.id)} strategy={verticalListSortingStrategy}>
-            <VideoList key={view} videos={shown} selected={selected} checked={checked}
+          <SortableContext items={shown.map(v => v.id)} strategy={sortable ? verticalListSortingStrategy : () => null}>
+            <VideoList key={view} videos={shown} sortable={sortable} selected={selected} checked={checked}
               onSelect={setSelected} onCheck={toggle}
               empty={!loaded ? '' : filtered ? '条件に合う動画はありません。視聴状況かタグを変えてください。'
                 : view === 'none' ? '未整理の動画はありません。'

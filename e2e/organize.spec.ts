@@ -95,3 +95,17 @@ test('すべての動画、未整理、絞り込み中でも並べ替えられ�
   await page.getByLabel('タグで絞り込む').selectOption('重要');
   await expect.poll(() => titles(page)).toEqual(after);
 });
+
+test('自動の並べ替え中はドラッグで順番が変わらず、テーマには入れられる', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.item').nth(1)).toBeVisible();
+  const mine = await titles(page);
+  await page.getByLabel('並べ替え', { exact: true }).selectOption({ label: '題名順' });
+  await expect.poll(async () => (await titles(page)).slice(0, 4)).toEqual(['動画その1', '動画その2', '動画その3', '動画その4']);
+  await drag(page, page.locator('.item').nth(1).locator('strong'), page.locator('.item').nth(0).locator('strong'));
+  expect((await titles(page)).slice(0, 2)).toEqual(['動画その1', '動画その2']);
+  await drag(page, page.locator('.item').nth(3).locator('strong'), nav(page, '研究'));
+  await expect(nav(page, '研究')).toContainText('4');
+  await page.getByLabel('並べ替え', { exact: true }).selectOption({ label: '自分の順番' });
+  await expect.poll(() => titles(page)).toEqual(mine);
+});

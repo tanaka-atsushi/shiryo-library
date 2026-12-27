@@ -88,6 +88,18 @@ test('視聴状況とタグで絞り込む', async () => {
   await user.selectOptions(screen.getByLabelText('タグで絞り込む'), '重要');
   expect(screen.queryByRole('button', { name: /二本目/ })).toBeNull();
 });
+test('自動の並べ替えを選べ、自分の順番に戻せる', async () => {
+  videos[0].createdAt = '2026-12-01T00:00:00Z'; videos[1].createdAt = '2026-12-02T00:00:00Z';
+  await open();
+  const names = () => screen.getAllByRole('checkbox').map(b => b.getAttribute('aria-label'));
+  const before = names();
+  await user.selectOptions(screen.getByLabelText('並べ替え'), '追加日の新しい順');
+  expect(names()).toEqual([...before].reverse());
+  expect(screen.getByText(/「自分の順番」にすると/)).toBeVisible();
+  await user.selectOptions(screen.getByLabelText('並べ替え'), '自分の順番');
+  expect(names()).toEqual(before);
+  expect(sent).toEqual([]);
+});
 test('複数選択してタグとテーマを付ける', async () => {
   await open();
   for (const box of screen.getAllByRole('checkbox')) await user.click(box);
