@@ -1,6 +1,7 @@
 import { App } from '../../web/src/App.tsx';
 import type { DetailProps } from '../../web/src/library/detail.tsx';
 import { VideoInfo } from '../../web/src/library/VideoInfo.tsx';
+import { draftImages } from '../../web/src/note/draft.ts';
 import { announceToAll } from '../../web/src/store/changes.ts';
 import type { LibraryDb } from '../../web/src/store/db.ts';
 import { cleanOrphans } from '../../web/src/store/images.ts';
@@ -19,7 +20,7 @@ const db = await start(db => {
 });
 // 片付けと取り直しは、画面を出した後に裏で行う
 if (db) {
-  await cleanOrphans(db, now()).catch(e => console.error('使っていない画像を片付けられませんでした', e));
+  await cleanOrphans(db, now(), draftImages()).catch(e => console.error('使っていない画像を片付けられませんでした', e));
   await refresh(db);
 }
 

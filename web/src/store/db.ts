@@ -9,7 +9,8 @@ export type VideoRow = Pick<Video,
 export type MetaRow = VideoMeta & { videoId: number };
 export type ThemeRow = Omit<Theme, 'videoCount'>;
 export type ThemeVideoRow = { themeId: number; videoId: number; position: number };
-export type ImageRow = { file: string; blob: Blob; savedAt: string; backedUp: boolean };
+/** unusedSinceは、ノートから外した日時。使っている間はない */
+export type ImageRow = { file: string; blob: Blob; savedAt: string; backedUp: boolean; unusedSince?: string };
 
 interface Schema extends DBSchema {
   videos: { key: number; value: VideoRow; indexes: { youtubeId: string; position: number } };

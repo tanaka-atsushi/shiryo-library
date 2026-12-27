@@ -36,7 +36,23 @@ test('使われていない画像は24時間後に消し、使っている画像
   const used = (await saveImage(db, blob(images.png()), NOW)).file;
   await saveImage(db, blob(images.jpg()), NOW);
   await saveNote(db, 1, 0, [{ id: 'a', kind: 'image', file: used, ratio: 1, timeSec: null, caption: '', ink: [] }], NOW);
-  expect(await cleanOrphans(db, hoursLater(23))).toBe(0);
-  expect(await cleanOrphans(db, hoursLater(25))).toBe(1);
+  expect(await cleanOrphans(db, hoursLater(23), new Set())).toBe(0);
+  expect(await cleanOrphans(db, hoursLater(25), new Set())).toBe(1);
   expect(await db.getAllKeys('images')).toEqual([used]);
+});
+test('長く使っていた画像も、外してから24時間は、元に戻せるように残す', async () => {
+  const { file } = await saveImage(db, blob(images.png()), NOW);
+  const block = { id: 'a', kind: 'image' as const, file, ratio: 1, timeSec: null, caption: '', ink: [] };
+  await saveNote(db, 1, 0, [block], NOW);
+  await saveNote(db, 1, 1, [], hoursLater(1000));
+  expect(await cleanOrphans(db, hoursLater(1023), new Set())).toBe(0);
+  await saveNote(db, 1, 2, [block], hoursLater(1023)); // 元に戻す
+  await saveNote(db, 1, 3, [], hoursLater(2000));
+  expect(await cleanOrphans(db, hoursLater(2023), new Set())).toBe(0); // 前に外した日時は引き継がない
+  expect(await cleanOrphans(db, hoursLater(2025), new Set())).toBe(1);
+});
+test('まだ保存できていない下書きの画像は、日がたっても消さない', async () => {
+  const { file } = await saveImage(db, blob(images.png()), NOW);
+  expect(await cleanOrphans(db, hoursLater(100), new Set([file]))).toBe(0);
+  expect(await cleanOrphans(db, hoursLater(100), new Set())).toBe(1);
 });

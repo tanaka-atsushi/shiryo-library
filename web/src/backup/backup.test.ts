@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { NOW, daysAgo, fakeDownloads, freshDb, images, vid } from '../testing.ts';
 import type { LibraryDb } from '../store/db.ts';
 import { saveImage } from '../store/images.ts';
+import { saveNote } from '../store/notes.ts';
 import { createTheme } from '../store/themes.ts';
 import { deleteVideo, insertVideo, putMeta, updateVideo } from '../store/videos.ts';
 import { metaAt } from '../testing.ts';
@@ -17,7 +18,7 @@ const asFiles = () => down.files.map(f => new File([f.blob], f.name.split('/').a
 const dataFiles = () => down.names().filter(n => n.startsWith('data-'));
 const dataText = () => down.files.findLast(f => f.name.includes('/data-'))!.blob.text();
 const change = () => updateVideo(db, 2, { customName: crypto.randomUUID() });
-const check = async (files = asFiles()) => checkBackup(files, backupsIn(files)[0]!);
+const check = async (files = asFiles()) => checkBackup(files, (await backupsIn(files))[0]!.file);
 const withData = (edit: (d: any) => unknown) => async () => {
   const d = JSON.parse(await dataText());
   const text = edit(d);
@@ -170,10 +171,28 @@ describe('控えから戻す', () => {
     expect(checked.missingImages).toEqual([file]);
     expect(await restore(db, checked, NOW)).toMatchObject({ notes: 1, images: 0 });
   });
-  test('新しい控えから順に並べる', () => {
-    const f = (name: string, lastModified = 0) => new File([], name, { lastModified });
-    expect(backupsIn([f('data-2026-12-26-aaaa.json'), f('memo.json'), f('data-2026-12-27-aaaa.json', 1), f('data-2026-12-27-bbbb.json', 2)]).map(x => x.name))
-      .toEqual(['data-2026-12-27-bbbb.json', 'data-2026-12-27-aaaa.json', 'data-2026-12-26-aaaa.json']);
+  test('中に書かれた日時の新しい順に並べる。写したときに変わる、ファイルの日時は使わない', async () => {
+    const f = (name: string, at?: string, lastModified = 0) => new File([at ? JSON.stringify({ formatVersion: 1, exportedAt: at }) : '{'], name, { lastModified });
+    const [a, b, c] = ['2026-12-26T03:00:00.000Z', '2026-12-27T03:00:00.000Z', '2026-12-27T04:00:00.000Z'];
+    const found = await backupsIn([f('data-2026-12-26-aaaa.json', a, 9), f('memo.json'), f('data-2026-12-27-cccc.json', undefined, 9), f('data-2026-12-27-aaaa.json', b, 2), f('data-2026-12-27-bbbb.json', c, 1)]);
+    expect(found.map(x => [x.file.name.slice(5, 20), x.at])).toEqual([
+      ['2026-12-27-bbbb', c], ['2026-12-27-aaaa', b], ['2026-12-27-cccc', null], ['2026-12-26-aaaa', a]]);
+  });
+  test('タグが100個を超えている動画があっても、戻せる', async () => {
+    await fill(db);
+    const tags = Array.from({ length: 101 }, (_, i) => `t${1000 + i}`);
+    await db.put('videos', { ...(await db.get('videos', 1))!, tags });
+    await backUp(db, NOW);
+    expect((await check()).backup.videos.find(v => v.id === 1)!.tags).toEqual(tags);
+  });
+  test('版の番号が同じでも、戻す前のノートの続きでは上書きできない', async () => {
+    await fill(db); await backUp(db, NOW);
+    const checked = await check();
+    const open = { ...(await db.get('notes', 1))!, updatedAt: daysAgo(1).toISOString(), blocks: [{ id: 'z', kind: 'text' as const, text: '戻す前の内容' }] };
+    await db.put('notes', open);
+    await restore(db, checked, NOW);
+    expect((await db.get('notes', 1))!.blocks).toEqual(checked.backup.notes[0]!.blocks);
+    await expect(saveNote(db, 1, open.rev, open.blocks, NOW)).rejects.toMatchObject({ code: 'conflict' });
   });
   test.each<[string, (d: any) => unknown, string]>([
     ['壊れたJSON', () => '{"formatVersion":1,', '壊れています'],

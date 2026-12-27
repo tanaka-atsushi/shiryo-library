@@ -32,6 +32,10 @@ type Props = {
   keepDraft?: boolean;
 };
 
+/** 画面に出ている、保存済みの版。書きかけがあればnull、まだ読めていなければNONE */
+type Held = () => number | null;
+const NONE = -1;
+
 const newText = (): NoteBlock => ({ id: crypto.randomUUID(), kind: 'text', text: '' });
 /** 書く場所を必ず1つは残す */
 const withText = (blocks: NoteBlock[]) => blocks.some(b => b.kind === 'text') ? blocks : [...blocks, newText()];
@@ -47,17 +51,28 @@ export function NoteEditor(props: Props) {
   const [round, setRound] = useState(0);
   const load = () => api.note(props.videoId).then(n => { setNote(n); setRound(r => r + 1); setProblem(''); }, e => setProblem(e.message));
   useEffect(() => { load(); }, []);
-  const idle = useRef(() => true); // 書きかけがないかどうか
-  useLibraryChange(async () => {
+  const held = useRef<Held>(() => NONE);
+  const later = useRef<ReturnType<typeof setTimeout>>(undefined), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; clearTimeout(later.current); }; }, []);
+  /** 別の画面で変わった内容に入れ替える */
+  async function follow(): Promise<void> {
+    clearTimeout(later.current);
+    const before = held.current();
+    if (before === null || !alive.current) return;
+    // 書き込みや設定の窓を開いている間は入れ替えず、閉じるのを待つ
+    if (inDialog()) { later.current = setTimeout(follow, 500); return; }
     const latest = await api.note(props.videoId).catch(() => null); // 読めなければ、今の表示を残す
-    if (!latest || latest.rev === note?.rev || !idle.current() || inDialog()) return;
-    setNote(latest); setRound(r => r + 1);
-  });
+    if (!latest) return;
+    if (held.current() !== before || inDialog()) return follow(); // 読んでいる間に書き始めた
+    if (latest.rev === before) return;
+    setNote(latest); setRound(r => r + 1); setProblem('');
+  }
+  useLibraryChange(follow);
   const reload = () => { if (props.keepDraft) dropDraft(props.videoId); load(); };
   const failed = problem && (
     <p role="alert" className="problem">{problem} <button className="second" onClick={load}>もう一度読み込む</button></p>
   );
-  return <>{failed}{note && <Editor key={round} note={note} idle={idle} onReload={reload} {...props} />}</>;
+  return <>{failed}{note && <Editor key={round} note={note} held={held} onReload={reload} {...props} />}</>;
 }
 
 /** 残っていた下書き。閉じる間際の保存が間に合っていれば使わない */
@@ -68,7 +83,7 @@ function leftDraft({ videoId, blocks }: Note) {
   return null;
 }
 
-function Editor({ note, idle, onReload, ...p }: Props & { note: Note; idle: RefObject<() => boolean>; onReload: () => void }) {
+function Editor({ note, held, onReload, ...p }: Props & { note: Note; held: RefObject<Held>; onReload: () => void }) {
   const [first] = useState(() => withText(note.blocks));
   const [draft] = useState(() => p.keepDraft ? leftDraft(note) : null);
   const [blocks, setBlocks] = useState(() => draft ? withText(draft.blocks) : first);
@@ -85,7 +100,7 @@ function Editor({ note, idle, onReload, ...p }: Props & { note: Note; idle: RefO
   now.current = blocks;
   const keep = () => { if (p.keepDraft) saveDraft(p.videoId, { rev: s.rev + s.pending, blocks: now.current }); };
   useLayoutEffect(() => { if (blocks !== s.saved) keep(); }, [blocks]);
-  idle.current = () => now.current === s.saved;
+  held.current = () => now.current === s.saved ? s.rev : null;
   const root = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 

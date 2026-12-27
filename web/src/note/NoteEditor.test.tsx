@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { NoteBlock } from '../../../shared/types.ts';
 import { ApiError, api } from '../api.ts';
 import { announceToAll } from '../store/changes.ts';
+import { draftImages } from './draft.ts';
 import { NoteEditor } from './NoteEditor.tsx';
 import { picture } from './picture.ts';
 
@@ -184,6 +185,33 @@ test('書きかけの間は、別の画面の内容で置き換えない', async
   given([text('a', '相手')], 4); announceToAll(); await heard();
   expect(boxes()[0]).toHaveValue('書きかけ');
 });
+test('自分で保存した後に、別の画面の知らせが届いても、作り直さない', async () => {
+  given([text('a', '前'), pic('b')]); await show(true); await click('画像を削除'); await advance(800);
+  given(last(), rev); announceToAll(); await heard();
+  expect(screen.getByRole('button', { name: '元に戻す' })).toBeVisible();
+});
+test('控えから戻して、開いたときと同じ版の番号になっても、戻した内容を出す', async () => {
+  await show(); type('戻す前'); await advance(800);
+  given([text('z', '')], 0); announceToAll(); await heard();
+  expect(boxes()[0]).toHaveValue('');
+});
+test('窓を開いている間に変わった内容は、窓を閉じてから出す', async () => {
+  given([text('a', '前')]); await show(true);
+  const dialog = document.body.appendChild(document.createElement('dialog')); dialog.setAttribute('open', '');
+  given([text('a', '戻した内容')], 4); announceToAll(); await heard(); await advance(3000);
+  expect(boxes()[0]).toHaveValue('前');
+  dialog.remove(); await advance(1000);
+  expect(boxes()[0]).toHaveValue('戻した内容');
+});
+test('別の画面の内容を読んでいる間に書き始めても、書いたものを消さない', async () => {
+  given([text('a', '前')]); await show(true);
+  let answer!: (n: unknown) => void;
+  get.mockReturnValueOnce(new Promise(ok => { answer = ok; }));
+  announceToAll(); await heard();
+  type('書き始めた');
+  await act(async () => answer({ videoId: 1, rev: 4, blocks: [text('a', '相手')], updatedAt: '' }));
+  expect(boxes()[0]).toHaveValue('書き始めた');
+});
 describe('下書き', () => {
   const draft = () => localStorage.getItem('note-draft-1');
   const showDraft = () => act(async () => { ui = render(<NoteEditor videoId={1} hasNote keepDraft leaving={leaving} getTime={() => 0} goTo={goTo} onChanged={onChanged} onShow={onShow} onInk={onInk} />); });
@@ -220,6 +248,11 @@ describe('下書き', () => {
   test('保存に失敗している間は残す', async () => {
     await showDraft(); put.mockRejectedValue(new Error()); type('A'); await advance(800);
     expect(draft()).toContain('A');
+  });
+  test('下書きで使っている画像が分かる。壊れた下書きは飛ばす', async () => {
+    await showDraft(); put.mockRejectedValue(new Error()); await pasteAt(0);
+    localStorage.setItem('note-draft-2', '{'); localStorage.setItem('note-draft-3', '{"rev":1,"blocks":[null]}'); localStorage.setItem('memo-draft-1', 'x');
+    expect(draftImages()).toEqual(new Set(['new.png']));
   });
   test('壊れた下書きは使わない', async () => {
     localStorage.setItem('note-draft-1', '{'); await showDraft();

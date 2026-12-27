@@ -17,6 +17,12 @@ export function readDraft(videoId: number): Draft | null {
   } catch { return null; }
 }
 
+/** 下書きだけにあり、まだノートに保存されていないかもしれない画像 */
+export function draftImages(): Set<string> {
+  const ids = Object.keys(localStorage).flatMap(key => /^note-draft-(\d+)$/.exec(key)?.[1] ?? []);
+  return new Set(ids.flatMap(id => readDraft(Number(id))?.blocks ?? []).flatMap(b => b?.kind === 'image' ? [b.file] : []));
+}
+
 /** 控えから戻すと番号の指す動画が変わるので、ノートとメモの下書きをすべて捨てる */
 export function dropAllDrafts() {
   for (const key of Object.keys(localStorage)) if (/^(note|memo)-draft-/.test(key)) localStorage.removeItem(key);

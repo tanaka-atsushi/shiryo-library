@@ -66,6 +66,17 @@ test('タグは前後の空白と重複を除き、置き換えられる', async
   await setTags(db, 1, []);
   expect((await getVideo(db, 1, NOW))!.tags).toEqual([]);
 });
+test('タグは1本に100個まで。すでに超えている動画では、減らすことだけできる', async () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
+  await setTags(db, 1, many(100));
+  await expect(addTags(db, [2, 1], ['もう1つ'])).rejects.toThrow('100個まで');
+  expect((await getVideo(db, 2, NOW))!.tags).toEqual([]); // 途中まで付けたものも取り消す
+  await expect(setTags(db, 2, many(101))).rejects.toThrow('100個まで');
+  await addTags(db, [1], ['t0']);
+  await db.put('videos', { ...(await db.get('videos', 1))!, tags: many(103) });
+  await setTags(db, 1, many(102));
+  expect((await getVideo(db, 1, NOW))!.tags).toHaveLength(102);
+});
 test('削除すると、ひも付く行も消える', async () => {
   await putMeta(db, 1, metaAt(NOW)); await setTags(db, 1, ['a']);
   const t = (await createTheme(db, '研究', null)).id; await addToTheme(db, t, [1]);

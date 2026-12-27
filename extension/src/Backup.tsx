@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FOLDER } from '../../web/src/backup/files.ts';
 import { isEmpty, readAll } from '../../web/src/backup/format.ts';
-import { backupsIn, checkBackup, countsOf, restore, type Checked } from '../../web/src/backup/restore.ts';
+import { backupsIn, checkBackup, countsOf, restore, type Checked, type Listed } from '../../web/src/backup/restore.ts';
 import { backUp, backupState, onBackup, type BackupState } from '../../web/src/backup/write.ts';
 import { Modal } from '../../web/src/library/dialogs.tsx';
 import { dropAllDrafts } from '../../web/src/note/draft.ts';
@@ -10,6 +10,13 @@ import type { LibraryDb } from '../../web/src/store/db.ts';
 type Props = { db: LibraryDb; now: () => Date };
 const LATE = 3 * 86_400_000;
 const when = (iso: string) => new Date(iso).toLocaleString('ja-JP', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+/** 選ぶ控えの名前。同じ分に取ったものが並ぶときだけ、ファイル名の印を添える */
+function labels(list: Listed[]): string[] {
+  const names = list.map(b => b.at
+    ? new Date(b.at).toLocaleString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    : `${b.day}（日時を読み取れません）`);
+  return names.map((n, i) => names.indexOf(n) === names.lastIndexOf(n) ? n : `${n}（${list[i]!.mark}）`);
+}
 
 function useBackupState(db: LibraryDb): BackupState | undefined {
   const [state, setState] = useState<BackupState>();
@@ -45,7 +52,8 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
   const [done, setDone] = useState('');
   const [problem, setProblem] = useState('');
   const [files, setFiles] = useState<File[]>([]);
-  const [picked, setPicked] = useState<File>();
+  const [backups, setBackups] = useState<Listed[]>([]);
+  const [picked, setPicked] = useState(0);
   const [checked, setChecked] = useState<Checked>();
   const [asking, setAsking] = useState(false);
   const run = async (label: string, work: () => Promise<string>) => {
@@ -54,11 +62,13 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
   };
   const save = () => run('控えを取っています', async () =>
     await backUp(db, now(), { all: true }) === 'empty' ? '控える動画がまだありません' : '控えを取りました');
-  const look = (all: File[], file: File | undefined) => {
-    setPicked(file); setChecked(undefined);
+  const look = (all: File[], known: Listed[] | null, index: number) => {
+    setPicked(index); setChecked(undefined);
     return run('控えを確かめています', async () => {
-      if (!file) throw new Error(`控えが見つかりません。「${FOLDER}」のフォルダを選んでください`);
-      setChecked(await checkBackup(all, file));
+      const list = known ?? await backupsIn(all);
+      setFiles(all); setBackups(list);
+      if (!list[index]) throw new Error(`控えが見つかりません。「${FOLDER}」のフォルダを選んでください`);
+      setChecked(await checkBackup(all, list[index].file));
       return '';
     });
   };
@@ -66,7 +76,7 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
     await restore(db, checked!, now());
     dropAllDrafts();
     onRestored();
-    setChecked(undefined); setFiles([]);
+    setChecked(undefined); setFiles([]); setBackups([]);
     return '控えから戻しました。題名などは、APIキーが設定済みなら自動で取り直します';
   });
   const start = async () => {
@@ -74,7 +84,7 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
     await run('今の内容の控えを取っています', async () => { await backUp(db, now(), { all: true, fresh: true }); setAsking(true); return ''; });
   };
 
-  const backups = backupsIn(files);
+  const names = labels(backups);
   const n = checked && countsOf(checked);
   return (
     <section className="backup">
@@ -83,13 +93,14 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
       <button type="button" className="second" disabled={!!busy} onClick={save}>今すぐ控えを取る</button>
       <h3>控えから戻す</h3>
       <label>控えのフォルダ（{FOLDER}）を選ぶ
-        <input type="file" multiple disabled={!!busy} ref={el => { el?.setAttribute('webkitdirectory', ''); }}
-          onChange={e => { const all = [...e.target.files ?? []]; setFiles(all); look(all, backupsIn(all)[0]); }} />
+        {/* 前の選択が残っていると、同じフォルダを選んでも、Chromeが知らせてくれない */}
+        <input type="file" multiple disabled={!!busy} onClick={e => { e.currentTarget.value = ''; }} ref={el => { el?.setAttribute('webkitdirectory', ''); }}
+          onChange={e => { look([...e.target.files ?? []], null, 0); }} />
       </label>
-      {backups.length > 1 && picked && (
+      {backups.length > 1 && (
         <label>どの控えに戻しますか
-          <select disabled={!!busy} value={backups.indexOf(picked)} onChange={e => look(files, backups[Number(e.target.value)])}>
-            {backups.map((f, i) => <option key={i} value={i}>{f.name.slice(5, 15)}（{f.name.slice(16, 20)}）</option>)}
+          <select disabled={!!busy} value={picked} onChange={e => look(files, backups, Number(e.target.value))}>
+            {names.map((name, i) => <option key={i} value={i}>{name}</option>)}
           </select>
         </label>
       )}

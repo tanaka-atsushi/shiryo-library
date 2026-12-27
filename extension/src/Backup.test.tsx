@@ -81,6 +81,30 @@ test('画像が欠けていれば枚数を示す', async () => {
   await choose(asFiles().filter(f => f.name !== file));
   expect(await screen.findByText(/画像が1枚、見つからないか壊れています/)).toBeVisible();
 });
+test('どの控えかを、取った日時で選べる。日時が読めないものは、ファイル名の日付で示す', async () => {
+  await fill(db); await backUp(db, daysAgo(400)); await backUp(db, NOW, { fresh: true, all: true });
+  await settings(); await choose([...asFiles(), new File(['{'], 'data-2026-12-20-zzzz.json')]);
+  const list = await screen.findByLabelText(/どの控えに戻しますか/);
+  const shown = (d: Date) => d.toLocaleString('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  expect([...list.querySelectorAll('option')].map(o => o.textContent)).toEqual([shown(NOW), '2026-12-20（日時を読み取れません）', shown(daysAgo(400))]);
+  await user.selectOptions(list, shown(daysAgo(400)));
+  expect(await screen.findByText(/の控え: 動画3本/)).toHaveTextContent(`${daysAgo(400).getMonth() + 1}月`);
+});
+test('同じ分に取った控えは、印でも見分けられる', async () => {
+  await fill(db); await backUp(db, NOW); await backUp(db, NOW, { fresh: true, all: true });
+  await settings(); await choose(asFiles());
+  const names = [...(await screen.findByLabelText(/どの控えに戻しますか/)).querySelectorAll('option')].map(o => o.textContent!);
+  expect(new Set(names).size).toBe(2);
+  for (const n of names) expect(n).toMatch(/（[a-z0-9]{4}）$/);
+});
+test('同じフォルダを続けて選んでも、もう一度確かめる', async () => {
+  await fill(db); await backUp(db, NOW); const files = asFiles();
+  await settings(); await choose(files);
+  await press('この控えから戻す'); await screen.findByRole('dialog'); await press('置き換える'); await screen.findByText(/戻しました/);
+  expect(screen.queryByRole('button', { name: 'この控えから戻す' })).toBeNull();
+  await choose(files);
+  expect(await screen.findByRole('button', { name: 'この控えから戻す' })).toBeVisible();
+});
 test('控えのないフォルダと、壊れた控えでは、戻すボタンを出さない', async () => {
   await settings();
   await choose([new File(['x'], 'a.txt')]);

@@ -11,7 +11,7 @@ export const ids = (v: unknown): number[] =>
 export const text = (v: unknown, what: string, max = 500): string =>
   typeof v === 'string' && v.length <= max ? v : bad(what);
 export const texts = (v: unknown, what: string): string[] =>
-  Array.isArray(v) && v.length <= 100 ? v.map(x => text(x, what, 100)) : bad(what);
+  Array.isArray(v) ? v.map(x => text(x, what, 100)) : bad(what);
 export const status = (v: unknown): VideoStatus =>
   v === 'unwatched' || v === 'watching' || v === 'watched' ? v : bad('視聴状況');
 export const seconds = (v: unknown, what = '再生位置'): number =>

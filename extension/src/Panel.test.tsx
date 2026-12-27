@@ -91,6 +91,17 @@ test('整理ページでの追加と削除に合わせて変わる', async () =>
   library = []; announceToAll();
   expect(await screen.findByRole('button', { name: 'ライブラリに追加' })).toBeInTheDocument();
 });
+test('再生中の動画が整理ページで削除されたら、エラーではなく、追加のボタンを出す', async () => {
+  page!.playing = true;
+  vi.spyOn(api, 'patchVideo').mockImplementation(async () => {
+    if (!library.length) throw new ApiError('notFound', '動画が見つかりません');
+    return saved;
+  });
+  await show();
+  library = []; page = { ...page!, time: 90 }; await wait(6000);
+  expect(screen.getByRole('button', { name: 'ライブラリに追加' })).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
 test('動画を開いていなくても、整理ページを開ける', async () => {
   page = null; await show(); await click('整理ページを開く');
   expect(openLibraryPage).toHaveBeenCalled();

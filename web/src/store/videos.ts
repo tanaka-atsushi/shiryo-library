@@ -130,9 +130,15 @@ export const deleteVideo = (db: LibraryDb | Tx, id: number) => write(db, async t
   ]);
 });
 
-const cleanTags = (tags: string[]) => [...new Set(tags.map(t => t.trim()).filter(Boolean))].sort();
+const MAX_TAGS = 100;
+/** すでに多すぎる動画でも、減らすことはできるようにする */
+function cleanTags(tags: string[], old: string[]): string[] {
+  const next = [...new Set(tags.map(t => t.trim()).filter(Boolean))].sort();
+  if (next.length > MAX_TAGS && next.length > old.length) throw new ApiError('invalid', `1本の動画に付けられるタグは、${MAX_TAGS}個までです`);
+  return next;
+}
 export const setTags = (db: LibraryDb | Tx, id: number, tags: string[]) =>
-  write(db, tx => change(tx, id, () => ({ tags: cleanTags(tags) })));
+  write(db, tx => change(tx, id, v => ({ tags: cleanTags(tags, v.tags) })));
 export const addTags = (db: LibraryDb | Tx, ids: number[], tags: string[]) => write(db, async tx => {
-  for (const id of ids) await change(tx, id, v => ({ tags: cleanTags([...v.tags, ...tags]) }));
+  for (const id of ids) await change(tx, id, v => ({ tags: cleanTags([...v.tags, ...tags], v.tags) }));
 });

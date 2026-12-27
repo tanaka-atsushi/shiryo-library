@@ -71,5 +71,26 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   await expect.poll(() => page.locator('.pic img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
   await page.getByRole('tab', { name: /時刻メモ/ }).click();
   await expect(page.getByRole('button', { name: '02:05' })).toBeVisible();
+
+  // ノートを開いたまま、もう一度戻す。画面のノートも戻り、続きを書いても食い違わない
+  await page.getByRole('tab', { name: /学びノート/ }).click();
+  const note = page.getByLabel('ノートの文章').first();
+  await note.fill('戻すと消える文');
+  await expect(page.getByText('保存しました')).toBeVisible();
+  await page.getByRole('button', { name: '設定', exact: true }).click();
+  await page.getByRole('button', { name: '今すぐ控えを取る' }).click();
+  await expect(page.getByText('控えを取りました')).toBeVisible();
+  await page.getByLabel(/控えのフォルダ/).setInputFiles(folder);
+  const list = page.getByLabel('どの控えに戻しますか');
+  await expect(list.locator('option').first()).toHaveText(/^\d{4}年\d+月\d+日 \d+:\d\d/);
+  await page.screenshot({ path: 'test-results/ext-restore-list.png' });
+  await list.selectOption({ index: await list.locator('option').count() - 1 }); // いちばん古い控え
+  await page.getByRole('button', { name: 'この控えから戻す' }).click();
+  await page.getByRole('button', { name: '置き換える' }).click();
+  await expect(page.getByText(/控えから戻しました/)).toBeVisible();
+  await page.getByRole('button', { name: '閉じる' }).click();
+  await expect(note).toHaveValue('左右対称の分布');
+  await note.fill('戻した後の続き');
+  await expect(page.getByText('保存しました')).toBeVisible();
   await chrome.context.close();
 });

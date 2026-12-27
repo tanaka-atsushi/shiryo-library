@@ -34,13 +34,13 @@ export async function readImage(db: LibraryDb, file: string): Promise<Blob> {
   return row.blob;
 }
 
-/** どのノートからも使われなくなった画像を消す。貼った直後や、削除を取り消す間の画像は残す */
-export const cleanOrphans = (db: LibraryDb, now: Date): Promise<number> => write(db, async tx => {
+/** どのノートからも使われなくなった画像を消す。貼った直後や、削除を取り消す間の画像と、keepの画像は残す */
+export const cleanOrphans = (db: LibraryDb, now: Date, keep: Set<string>): Promise<number> => write(db, async tx => {
   const images = tx.objectStore('images');
   const used = await usedImages(tx);
   const old: string[] = [];
   for (let c = await images.openCursor(); c; c = await c.continue()) {
-    if (!used.has(c.key) && now.getTime() - Date.parse(c.value.savedAt) > KEEP_MS) old.push(c.key);
+    if (!used.has(c.key) && !keep.has(c.key) && now.getTime() - Date.parse(c.value.unusedSince ?? c.value.savedAt) > KEEP_MS) old.push(c.key);
   }
   await Promise.all(old.map(file => images.delete(file)));
   return old.length;

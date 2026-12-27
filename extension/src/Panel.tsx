@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Video } from '../../shared/types.ts';
-import { api, type VideoPatch } from '../../web/src/api.ts';
+import { ApiError, api, type VideoPatch } from '../../web/src/api.ts';
 import { displayName, stopMessage } from '../../web/src/format.ts';
 import { MemoPanel } from '../../web/src/memo/MemoPanel.tsx';
 import { NoteEditor, whyStay, type Leaving } from '../../web/src/note/NoteEditor.tsx';
@@ -97,6 +97,8 @@ function OnVideo({ page, youtube, leaving, finish }: { page: Watching; youtube: 
     }
   }
 
+  /** 見ている間に整理ページで削除された動画は、失敗ではないので、未登録の表示に変える */
+  const failed = (e: unknown) => { if (e instanceof ApiError && e.code === 'notFound') look(); else setProblem((e as Error).message); };
   const getTime = () => time.current;
   const goTo = (sec: number) => { youtube.seek(page.youtubeId, sec); };
   return (
@@ -110,7 +112,7 @@ function OnVideo({ page, youtube, leaving, finish }: { page: Watching; youtube: 
           <button className="primary" disabled={adding} onClick={add}>{adding ? '追加しています' : 'ライブラリに追加'}</button>
         </div>
       )}
-      {video && <Record key={`record-${video.id}`} video={video} page={page} finish={finish} onError={e => setProblem((e as Error).message)}
+      {video && <Record key={`record-${video.id}`} video={video} page={page} finish={finish} onError={failed}
         onSaved={patch => setVideo(v => v && { ...v, ...patch })} />}
       {video && (
         <MemoPanel key={video.id} videoId={video.id} getTime={getTime} goTo={goTo} onChanged={() => {}}>
