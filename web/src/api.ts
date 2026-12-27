@@ -1,7 +1,8 @@
 import { ApiError } from './errors.ts';
-import type { ImportResult, Memo, Note, NoteBlock, Theme, Video } from '../../shared/types.ts';
+import type { Found, ImportResult, Memo, Note, NoteBlock, Theme, Video } from '../../shared/types.ts';
 
 export { ApiError };
+export type { Found };
 
 async function call<T>(method: string, path: string, body?: unknown, accept: number[] = [], keepalive = false): Promise<T> {
   let res: Response;
@@ -21,7 +22,7 @@ async function call<T>(method: string, path: string, body?: unknown, accept: num
 const KEEPALIVE_MAX = 60_000; // 閉じた後も続く通信は、ブラウザが64KBまでに制限している
 export type Choose = 'video' | 'playlist';
 export type VideoPatch = Partial<Pick<Video, 'customName' | 'status' | 'positionSec'>>;
-export const api = {
+const http = {
   status: () => call<{ hasKey: boolean }>('GET', '/status'),
   videos: (theme?: number) => call<Video[]>('GET', theme === undefined ? '/videos' : `/videos?theme=${theme}`),
   /** テーマの中の動画の番号を、テーマの順番で返す */
@@ -53,4 +54,6 @@ export const api = {
   deleteTheme: (id: number) => call('DELETE', `/themes/${id}`),
   orderTheme: (id: number, ids: number[]) => call('PUT', `/themes/${id}/order`, { ids }),
 };
-export type Api = typeof api;
+/** searchは、Chromeの中の保存を使うときだけある */
+export type Api = typeof http & { search?: (q: string, videos: Video[]) => Promise<Found[]> };
+export const api: Api = http;

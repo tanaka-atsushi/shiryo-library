@@ -5,6 +5,7 @@ import { readImage, saveImage } from './store/images.ts';
 import * as read from './store/input.ts';
 import * as memos from './store/memos.ts';
 import * as notes from './store/notes.ts';
+import { searchVideos } from './store/search.ts';
 import * as themes from './store/themes.ts';
 import * as videos from './store/videos.ts';
 import { YouTubeError, type YouTubeClient } from './youtube/client.ts';
@@ -88,6 +89,7 @@ export function createLocalApi({ db, yt, now }: LocalDeps): Api {
     deleteMemo: id => guard(() => memos.deleteMemo(db, id)),
     note: id => guard(async () => { await video(db, id); return notes.getNote(db, id); }),
     saveNote: (id, baseRev, blocks) => guard(async () => notes.saveNote(db, id, read.rev(baseRev), read.blocks(blocks), now())),
+    search: (q, list) => guard(async () => searchVideos(db, list, read.text(q, '検索の語'), now())),
     image: file => guard(() => readImage(db, file)),
     uploadImage: image => guard(() => saveImage(db, image, now())),
     createTheme: (name, parentId) => guard(async () => themes.createTheme(db, read.text(name, 'テーマの名前', 100), parentId)),

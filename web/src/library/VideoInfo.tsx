@@ -1,9 +1,7 @@
 import { whyStay } from '../note/NoteEditor.tsx';
 import { GONE, Heading, Properties, Writing, type DetailProps } from './detail.tsx';
+import type { OpenVideo } from './openVideo.ts';
 import { Thumb } from './VideoList.tsx';
-
-/** 今のタブのまま、動画へ移る */
-export type OpenVideo = (youtubeId: string, sec: number) => void;
 
 /** 整理ページの詳細。動画はYouTubeのページで見る */
 export function VideoInfo({ openVideo, ...p }: DetailProps & { openVideo: OpenVideo }) {

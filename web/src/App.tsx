@@ -4,7 +4,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import type { ImportResult, Theme, Video, VideoStatus } from '../../shared/types.ts';
+import type { Found, Hit, ImportResult, Theme, Video, VideoStatus } from '../../shared/types.ts';
 import { reorderWithin } from '../../shared/order.ts';
 import { api } from './api.ts';
 import { STATUS, displayName, importSummary } from './format.ts';
@@ -12,9 +12,12 @@ import { BulkBar } from './library/BulkBar.tsx';
 import type { DetailProps } from './library/detail.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
 import { loadPlace, savePlace, startPlace } from './library/place.ts';
+import type { OpenVideo } from './library/openVideo.ts';
+import { SearchBar } from './library/SearchBar.tsx';
 import { SORTS, loadSort, saveSort, sortVideos, type SortKey } from './library/sort.ts';
 import { ThemeNav, type View } from './library/ThemeNav.tsx';
 import { VideoList } from './library/VideoList.tsx';
+import { whyStay } from './note/NoteEditor.tsx';
 import { useLibraryChange } from './store/useLibraryChange.ts';
 
 type Open = null | { kind: 'url' | 'settings' } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
@@ -38,10 +41,12 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
 };
 
 /** Settingsを渡すと、APIキーなどの設定を画面から開ける。keepPlaceなら、同じタブで離れて戻ったときに、見ていた場所から始める */
-export function App({ Detail, Settings, keepPlace = false, footer }: {
+export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: {
   Detail: ComponentType<DetailProps>; Settings?: ComponentType<{ onClose: () => void }>; keepPlace?: boolean;
   /** テーマの欄の一番下に出す */
   footer?: ReactNode;
+  /** 検索で見つけた場面を開く。なければ、詳細を開くだけにする */
+  openVideo?: OpenVideo;
 }) {
   const [from] = useState(keepPlace ? loadPlace : startPlace);
   const [hasKey, setHasKey] = useState(true);
@@ -59,6 +64,8 @@ export function App({ Detail, Settings, keepPlace = false, footer }: {
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [tab, setTab] = useState(from.tab);
+  const [q, setQ] = useState(from.q);
+  const [found, setFound] = useState<Found[] | null>(null);
   const [wide, setWide] = useState(false);
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
   const request = useRef(0);
@@ -80,7 +87,7 @@ export function App({ Detail, Settings, keepPlace = false, footer }: {
     await load().catch(fail);
   };
   useEffect(() => { load().catch(fail); }, [load]);
-  useEffect(() => { if (keepPlace) savePlace({ view, status, tag, selected, tab }); }, [view, status, tag, selected, tab]);
+  useEffect(() => { if (keepPlace) savePlace({ view, status, tag, selected, tab, q }); }, [view, status, tag, selected, tab, q]);
   useLibraryChange(() => { load().catch(fail); });
   const checkKey = () => { api.status().then(s => setHasKey(s.hasKey)).catch(fail); };
   useEffect(checkKey, []);
@@ -97,7 +104,8 @@ export function App({ Detail, Settings, keepPlace = false, footer }: {
     return order.flatMap(id => byId.get(id) ?? []);
   }, [all, order]);
   const base = view === 'all' ? all : view === 'none' ? all.filter(v => !v.themeIds.length) : themed;
-  const shown = sortVideos(base.filter(v => (!status || v.status === status) && (!activeTag || v.tags.includes(activeTag))), sort);
+  const hits = useMemo(() => found && new Map(found.map(f => [f.videoId, f.hit])), [found]);
+  const shown = sortVideos(base.filter(v => (!hits || hits.has(v.id)) && (!status || v.status === status) && (!activeTag || v.tags.includes(activeTag))), sort);
   const sortable = sort === 'manual';
   const filtered = !!status || !!activeTag;
   const theme = themes.find(t => t.id === view);
@@ -115,7 +123,18 @@ export function App({ Detail, Settings, keepPlace = false, footer }: {
   const select = async (id: number) => {
     if (id !== selected && leaving.current && !await leaving.current()) {
       setToast({ text: '学びノートを保存できていないため、動画を切り替えませんでした。ノートの案内を確かめてください', bad: true });
-    } else setSelected(id);
+      return false;
+    }
+    setSelected(id);
+    return true;
+  };
+  /** 検索で見つけた場所を開く。時刻があればその場面を、なければ詳細のメモかノートを出す */
+  const openHit = async (id: number, hit: Hit) => {
+    if (!await select(id)) return;
+    setTab(hit.kind);
+    if (hit.timeSec === null || !openVideo) return;
+    const why = await whyStay(leaving);
+    if (why) fail(new Error(why)); else openVideo(all.find(v => v.id === id)!.youtubeId, hit.timeSec);
   };
   const toggle = (id: number) => setChecked(old => { const s = new Set(old); if (!s.delete(id)) s.add(id); return s; });
   const intoTheme = (id: number, ids: number[]) =>
@@ -170,6 +189,7 @@ export function App({ Detail, Settings, keepPlace = false, footer }: {
         <section className="list" hidden={wide && !!current} aria-label="動画一覧">
           <div className="tools">
             <h2>{view === 'all' ? 'すべての動画' : view === 'none' ? '未整理' : theme?.name}</h2>
+            {api.search && <SearchBar q={q} videos={all} onQ={setQ} onFound={setFound} onError={fail} />}
             {theme && (
               <div className="row links">
                 <button className="quiet" onClick={() => setDialog({ kind: 'rename', theme })}>名前を変える</button>
@@ -204,8 +224,8 @@ export function App({ Detail, Settings, keepPlace = false, footer }: {
           )}
           <SortableContext items={shown.map(v => v.id)} strategy={sortable ? verticalListSortingStrategy : () => null}>
             <VideoList key={view} videos={shown} sortable={sortable} selected={selected} checked={checked}
-              onSelect={select} onCheck={toggle}
-              empty={!loaded ? '' : filtered ? '条件に合う動画はありません。視聴状況かタグを変えてください。'
+              onSelect={select} onCheck={toggle} hits={hits ?? undefined} onHit={openHit}
+              empty={!loaded ? '' : found ? `「${q.trim()}」を含む動画はありません。${view === 'all' && !filtered ? '語を短くするか、変えてください。' : '「すべての動画」を開いて絞り込みを外すと、全体から探せます。'}` : filtered ? '条件に合う動画はありません。視聴状況かタグを変えてください。'
                 : view === 'none' ? '未整理の動画はありません。'
                   : view === 'all' ? 'まだ動画がありません。「URLを追加」から登録してください。'
                     : 'まだ動画がありません。「URLを追加」から登録するか、ほかの一覧の動画をこのテーマへドラッグしてください。'} />

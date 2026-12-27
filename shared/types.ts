@@ -23,6 +23,6 @@ export type ImportResult = {
   added: number; existing: number; unavailable: number; videoIds: number[];
   stopped: null | { reason: StopReason; resetAt?: string };
 };
-export type SearchHit = {
-  video: Video; hit: null | { kind: 'memo' | 'note'; text: string; timeSec: number | null };
-};
+/** 検索で見つけた場所 */
+export type Hit = { kind: 'memo' | 'note'; text: string; timeSec: number | null };
+export type Found = { videoId: number; hit: Hit | null };

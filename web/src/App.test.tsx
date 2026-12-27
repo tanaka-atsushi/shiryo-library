@@ -276,3 +276,35 @@ describe('同じタブで離れて戻ったとき', () => {
   });
   test('頼まれなければ覚えない', async () => { await open(); expect(sessionStorage.getItem('place')).toBeNull(); });
 });
+
+describe('検索', () => {
+  const openVideo = vi.fn();
+  beforeEach(() => {
+    openVideo.mockReset(); sessionStorage.clear();
+    api.search = async q => q === '実例' ? [{ videoId: 2, hit: { kind: 'memo', text: '実例の話', timeSec: 125 } }] : q === '要点' ? [{ videoId: 2, hit: { kind: 'memo', text: '要点', timeSec: null } }] : [];
+  });
+  afterEach(() => { delete api.search; });
+  const find = async (q: string) => { await user.clear(screen.getByRole('searchbox')); await user.type(screen.getByRole('searchbox'), q); };
+  const show = async () => { render(<App Detail={VideoDetail} openVideo={openVideo} keepPlace />); await screen.findByRole('button', { name: /二本目/ }); };
+
+  test('一致した動画だけを出し、該当箇所を押すとその場面を開く', async () => {
+    await show(); await find('実例');
+    await waitFor(() => expect(screen.queryByRole('button', { name: /統計学の基礎/ })).toBeNull());
+    await user.click(await screen.findByRole('button', { name: /02:05.*実例の話/ }));
+    await waitFor(() => expect(openVideo).toHaveBeenCalledWith(videos[1]!.youtubeId, 125));
+    cleanup(); await show(); // 戻ると、検索した一覧に帰る
+    expect(screen.getByRole('searchbox')).toHaveValue('実例');
+    expect(await screen.findByRole('button', { name: /実例の話/ })).toBeVisible();
+  });
+  test('時刻のないメモなら、詳細のメモを開く', async () => {
+    await show(); await find('要点');
+    await user.click(await screen.findByRole('button', { name: /^メモ.*要点/ }));
+    expect(await screen.findByRole('tab', { name: /時刻メモ/ })).toHaveAttribute('aria-selected', 'true');
+    expect(openVideo).not.toHaveBeenCalled();
+  });
+  test('見つからなければ、そう出す', async () => {
+    await show(); await find('ない語');
+    expect(await screen.findByText(/「ない語」を含む動画はありません/)).toBeVisible();
+  });
+});
+test('検索のないアプリでは、検索欄を出さない', async () => { await open(); expect(screen.queryByRole('searchbox')).toBeNull(); });

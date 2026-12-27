@@ -203,3 +203,11 @@ dialog ol { margin: 8px 0; padding-left: 22px; }
 .backup { border-top: 1px solid var(--line); margin: 18px 0; padding-top: 4px; }
 .backup h3 { font-size: 15px; margin: 14px 0 6px; }
 .backup > .second { margin-bottom: 4px; }
+.tools input[type=search] { width: 100%; }
+.item:has(.hit) { flex-wrap: wrap; }
+.item:has(.hit) .open { flex: 1 1 0; }
+.hit {
+  flex: 1 1 100%; margin: -4px 14px 12px 42px; padding: 6px 10px; text-align: left; font-size: 13px; line-height: 1.5;
+  background: color-mix(in srgb, var(--mark) 28%, white); border-radius: 5px; overflow-wrap: anywhere;
+}
+.hit:hover { filter: brightness(.96); }

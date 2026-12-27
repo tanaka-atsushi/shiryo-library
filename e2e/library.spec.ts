@@ -76,7 +76,21 @@ test.describe('整理ページ', () => {
     await expect.poll(panel.text).toContain('実例');
     expect(await panel.noteText()).toBe('最後の一行');
 
+    // メモにだけある語で探し、見つけた場面を同じタブで開く。戻ると、検索した一覧に帰る
     await page.goBack();
+    await page.getByRole('searchbox', { name: '検索' }).fill('ない語');
+    await expect(page.locator('.item')).toHaveCount(0);
+    await page.getByRole('searchbox', { name: '検索' }).fill('実例');
+    const hit = page.getByRole('button', { name: /メモ 02:05.*実例/ });
+    await expect(hit).toBeVisible();
+    await page.screenshot({ path: 'test-results/ext-search.png' });
+    await hit.click();
+    await expect(page).toHaveURL(`https://www.youtube.com/watch?v=${vid(1)}&t=125s`);
+    expect(chrome.context.pages().length).toBe(tabs);
+    await page.goBack();
+    await expect(hit).toBeVisible();
+    await page.getByRole('searchbox', { name: '検索' }).fill('');
+    await page.getByRole('tab', { name: '学びノート' }).click();
     await expect(page.getByLabel('ノートの文章')).toHaveValue('最後の一行');
     await page.getByRole('tab', { name: /時刻メモ/ }).click();
     await page.getByRole('button', { name: '02:05' }).click();
