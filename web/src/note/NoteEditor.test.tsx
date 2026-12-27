@@ -6,14 +6,14 @@ import { NoteEditor } from './NoteEditor.tsx';
 import { picture } from './picture.ts';
 
 const player = { time: 388.9 as number | null };
-const goTo = vi.fn(), onChanged = vi.fn(), onShow = vi.fn();
+const goTo = vi.fn(), onChanged = vi.fn(), onShow = vi.fn(), onInk = vi.fn();
 const leaving = { current: null as null | (() => Promise<boolean>) };
 let ui: ReturnType<typeof render>, put: any, get: any, upload: any, rev = 0;
 const text = (id: string, t: string): NoteBlock => ({ id, kind: 'text', text: t });
 const pic = (id: string, over = {}): NoteBlock => ({ id, kind: 'image', file: 'x.png', ratio: 0.5, timeSec: 90, caption: '図', ink: [], ...over });
 const given = (blocks: NoteBlock[], r = 3) => { rev = r; get.mockResolvedValue({ videoId: 1, rev: r, blocks, updatedAt: '' }); };
 const show = async (hasNote = false) => {
-  await act(async () => { ui = render(<NoteEditor videoId={1} hasNote={hasNote} leaving={leaving} getTime={() => player.time} goTo={goTo} onChanged={onChanged} onShow={onShow} />); });
+  await act(async () => { ui = render(<NoteEditor videoId={1} hasNote={hasNote} leaving={leaving} getTime={() => player.time} goTo={goTo} onChanged={onChanged} onShow={onShow} onInk={onInk} />); });
 };
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const boxes = () => screen.getAllByLabelText('ノートの文章');
@@ -108,6 +108,18 @@ test('画像の削除は、直後に元に戻せる', async () => {
   expect(last().map(b => b.id)).toEqual(['a', 'b', 'c']);
   expect(screen.queryByRole('button', { name: '元に戻す' })).toBeNull();
 });
+test('画像に書き込むと、再生を止め、線を保存する', async () => {
+  given([text('a', '1'), pic('b')]); await show(true);
+  await click('書き込む'); expect(onInk).toHaveBeenCalled();
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 50 } as DOMRect);
+  const canvas = document.querySelector('.canvas')!;
+  fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10, pointerId: 1, button: 0 });
+  fireEvent.pointerUp(canvas, { pointerId: 1 });
+  await click('完了'); await advance(800);
+  expect(last()[1]).toMatchObject({ ink: [{ tool: 'pen', points: [[100, 100]] }] });
+  expect(document.querySelectorAll('.pic .ink path')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: '書き込みを直す' })).toBeVisible();
+});
 test('全部消しても、書く場所は残る', async () => {
   given([text('a', '1'), pic('b')]); await show(true);
   await click('文章を削除'); await click('画像を削除');
@@ -154,6 +166,6 @@ test('離れる前に、書きかけと送信中の画像を保存し終える',
 });
 test('一覧の「ノートあり」が変わるときだけ、一覧を読み直す', async () => {
   await show(); type('A'); await advance(800); expect(onChanged).toHaveBeenCalledTimes(1);
-  ui.rerender(<NoteEditor videoId={1} hasNote leaving={leaving} getTime={() => 0} goTo={goTo} onChanged={onChanged} onShow={onShow} />);
+  ui.rerender(<NoteEditor videoId={1} hasNote leaving={leaving} getTime={() => 0} goTo={goTo} onChanged={onChanged} onShow={onShow} onInk={onInk} />);
   type('AB'); await advance(800); expect(onChanged).toHaveBeenCalledTimes(1);
 });

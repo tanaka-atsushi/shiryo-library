@@ -105,3 +105,16 @@ test('形の正しくないノートは断る', async () => {
   ]) expect([blocks, (await call('PUT', `/videos/${id}/note`, { baseRev: 0, blocks })).status]).toEqual([blocks, 400]);
   expect((await call('PUT', `/videos/${id}/note`, { blocks: [] })).status).toBe(400);
 });
+test('書き込みの線を保存し、正しくない線は断る', async () => {
+  const id = await addVideo(1);
+  const pen = { tool: 'pen', color: '#e0263c', width: 6, points: [[0, 0], [1000, 500]] };
+  const put = (ink: unknown, baseRev = 0) => call('PUT', `/videos/${id}/note`,
+    { baseRev, blocks: [{ id: 'b', kind: 'image', file: `${crypto.randomUUID()}.png`, ratio: 0.5, timeSec: null, caption: '', ink }] });
+  for (const bad of [
+    'x', [null], [{ ...pen, tool: 'spray' }], [{ ...pen, color: 'red' }], [{ ...pen, color: '"/><script>' }], [{ ...pen, width: 7 }], [{ ...pen, width: 18 }],
+    [{ ...pen, points: [] }], [{ ...pen, points: [[0]] }], [{ ...pen, points: [[0, 0, 0]] }], [{ ...pen, points: [['0', 0]] }],
+    [{ ...pen, points: [[-1, 0]] }], [{ ...pen, points: [[1001, 0]] }], [{ ...pen, points: [[0, 502]] }],
+  ]) expect([bad, (await put(bad)).status]).toEqual([bad, 400]);
+  const ink = [pen, { tool: 'marker', color: '#ffd800', width: 30, points: [[10.5, 20.5]] }];
+  expect((await put(ink)).body.blocks[0].ink).toEqual(ink);
+});

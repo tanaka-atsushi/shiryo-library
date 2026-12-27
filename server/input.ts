@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { COLORS, WIDTHS } from '../shared/ink.ts';
 import type { NoteBlock, Stroke, VideoStatus } from '../shared/types.ts';
 import { UserError } from './errors.ts';
 import { IMAGE_NAME } from './images.ts';
@@ -31,7 +32,15 @@ export const opt = <T>(v: unknown, read: (v: unknown) => T): T | undefined => v 
 export const orNull = <T>(v: unknown, read: (v: unknown) => T): T | null => v === null ? null : read(v);
 
 export const rev = (v: unknown): number => Number.isSafeInteger(v) && (v as number) >= 0 ? v as number : bad('ノートの版');
-const ink = (v: unknown): Stroke[] => Array.isArray(v) && !v.length ? [] : bad('書き込み');
+function stroke(v: unknown, ratio: number): Stroke {
+  const { tool, color, width, points } = (typeof v === 'object' && v ? v : {}) as Body;
+  const within = (n: unknown, max: number) => typeof n === 'number' && n >= 0 && n <= max;
+  if ((tool !== 'pen' && tool !== 'marker') || !Object.values(COLORS).includes(color as string) || !WIDTHS[tool].includes(width as number)
+    || !Array.isArray(points) || !points.length
+    // 縦の端は、位置を丸めた分だけ余裕を見る
+    || !points.every(p => Array.isArray(p) && p.length === 2 && within(p[0], 1000) && within(p[1], 1000 * ratio + 0.1))) return bad('書き込み');
+  return { tool, color: color as string, width: width as number, points };
+}
 function block(v: unknown): NoteBlock {
   const b = (typeof v === 'object' && v ? v : {}) as Body;
   const id = text(b.id, 'ノート', 100) || bad('ノート');
@@ -40,7 +49,7 @@ function block(v: unknown): NoteBlock {
   const { file, ratio } = b;
   if (typeof file !== 'string' || !IMAGE_NAME.test(file)) return bad('画像');
   if (typeof ratio !== 'number' || !(ratio > 0 && ratio < 1e5)) return bad('画像の大きさ');
-  return { id, kind: 'image', file, ratio, timeSec: timeSec(b.timeSec ?? null), caption: text(b.caption, '画像の説明', 5000), ink: ink(b.ink) };
+  return { id, kind: 'image', file, ratio, timeSec: timeSec(b.timeSec ?? null), caption: text(b.caption, '画像の説明', 5000), ink: Array.isArray(b.ink) ? b.ink.map(s => stroke(s, ratio)) : bad('書き込み') };
 }
 export function blocks(v: unknown): NoteBlock[] {
   const list = Array.isArray(v) ? v.map(block) : bad('ノート');

@@ -92,7 +92,8 @@ export function VideoDetail({ video: v, ...p }: {
         </div>
         {/* 書きかけを残すため、隠すだけにする */}
         <div hidden={p.tab !== 'note'}>
-          <NoteEditor videoId={v.id} hasNote={v.hasNote} leaving={p.leaving} getTime={getTime} goTo={goTo} onChanged={p.onMemos} onShow={() => p.onTab('note')} />
+          <NoteEditor videoId={v.id} hasNote={v.hasNote} leaving={p.leaving} getTime={getTime} goTo={goTo} onChanged={p.onMemos}
+            onShow={() => p.onTab('note')} onInk={() => player.current?.pause()} />
         </div>
         <div hidden={p.tab !== 'memo'}><MemoPanel videoId={v.id} goTo={goTo} onChanged={p.onMemos} getTime={getTime} /></div>
         <button className="quiet danger-text" onClick={p.onDelete}>この動画を削除</button>

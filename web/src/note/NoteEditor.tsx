@@ -19,6 +19,8 @@ type Props = {
   getTime: () => number | null;
   /** 画像が入るので、ノートを表示してほしい */
   onShow: () => void;
+  /** 画像への書き込みを始めるので、再生を止めてほしい */
+  onInk: () => void;
 };
 
 const newText = (): NoteBlock => ({ id: crypto.randomUUID(), kind: 'text', text: '' });
@@ -157,7 +159,7 @@ function Editor({ note, onReload, ...p }: Props & { note: Note; onReload: () => 
           {b.kind === 'text' ? (
             <textarea aria-label="ノートの文章" rows={1} maxLength={100_000} value={b.text} onChange={e => change(b.id, { text: e.target.value })}
               placeholder={i ? '続きを書く' : 'この動画で学んだことを、自分の言葉で書く'} />
-          ) : <ImageBlock block={b} goTo={p.goTo} onChange={patch => change(b.id, patch)} />}
+          ) : <ImageBlock block={b} goTo={p.goTo} onInk={p.onInk} onChange={patch => change(b.id, patch)} />}
           {blocks.length > 1 && (
             <button className="quiet" aria-label={b.kind === 'image' ? '画像を削除' : '文章を削除'} onClick={() => remove(i)}>削除</button>
           )}

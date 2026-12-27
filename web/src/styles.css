@@ -120,6 +120,22 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .block figure { margin: 10px 8px 14px; max-width: 560px; }
 .pic { position: relative; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .pic img { display: block; width: 100%; height: 100%; }
+.ink { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ink path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ink .marker { opacity: .5; }
+.ink-dialog { width: min(1120px, 96vw); max-width: none; max-height: 98vh; padding: 16px 20px 20px; }
+.inkbar { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 12px; }
+.inkbar > div { display: flex; gap: 4px; align-items: center; }
+.inkbar > .primary { margin-left: auto; }
+.inkbar [aria-pressed] { background: var(--wash); border: 2px solid transparent; border-radius: 6px; padding: 5px 12px; }
+.inkbar [aria-pressed=true] { border-color: var(--ink); background: #fff; font-weight: 700; }
+.inkbar .swatch { width: 34px; height: 34px; padding: 3px; background: #fff; }
+.swatch span { display: block; height: 100%; border-radius: 3px; box-shadow: inset 0 0 0 1px #1b2c3f40; }
+.canvas {
+  position: relative; margin: 0 auto; overflow: hidden; border-radius: 4px; outline: 1px solid var(--line);
+  touch-action: none; user-select: none; cursor: crosshair;
+}
+.canvas img { display: block; width: 100%; height: 100%; }
 .cap { display: flex; gap: 6px; align-items: center; margin-top: 5px; }
 .cap input { flex: 1; }
 .pastebox {
