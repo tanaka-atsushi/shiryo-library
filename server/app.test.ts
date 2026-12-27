@@ -15,3 +15,11 @@ test('Viteの画面は開発時だけ通す', async () => {
 });
 test('Refererを消さない', async () =>
   expect((await get({ host: 'localhost:4317' })).headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin'));
+test('localhostで開いた画面は、操作部分が出る127.0.0.1へ移す', async () => {
+  const open = (path: string, host: string) => createApp({ port: 4317 }).request(`http://${host}${path}`, { headers: { host } });
+  const moved = await open('/?a=1', 'localhost:4317');
+  expect([moved.status, moved.headers.get('location')]).toEqual([302, 'http://127.0.0.1:4317/?a=1']);
+  expect((await open('//evil.example/x', 'localhost:4317')).headers.get('location')).toMatch(/^http:\/\/127\.0\.0\.1:4317\//);
+  expect((await open('/', '127.0.0.1:4317')).status).not.toBe(302);
+  expect((await open('/api/health', 'localhost:4317')).status).toBe(200);
+});

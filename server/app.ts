@@ -39,6 +39,11 @@ export function createApp(deps: AppDeps): Hono {
     if (!hosts.has(c.req.header('host') ?? '') || (origin && !origins.has(origin))) {
       return c.json({ error: { code: 'forbidden', message: 'この場所からは使えません' } }, 403);
     }
+    // localhostのページに埋め込むと、プレイヤーの操作部分が出ないChromeがあった。127.0.0.1なら出る
+    const url = new URL(c.req.url);
+    if (c.req.method === 'GET' && c.req.header('host') === `localhost:${port}` && !url.pathname.startsWith('/api/')) {
+      return c.redirect(`http://127.0.0.1:${port}${url.pathname}${url.search}`, 302);
+    }
     await next();
   });
   app.onError((e, c) => {

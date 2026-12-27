@@ -4,7 +4,7 @@
 
 **Goal:** YouTube動画をURLから集め、テーマで整理し、アプリ内で見ながらメモと画像入りノートを残し、後から探せるPC用アプリを作る。
 
-**Architecture:** PC内のHonoサーバーがYouTube APIとSQLiteを扱い、Reactの画面を `http://localhost:4317` から配信する。自分のデータとYouTubeのデータは別の表に置く。再生は画面側でYouTube公式の埋め込みプレイヤーを使う。
+**Architecture:** PC内のHonoサーバーがYouTube APIとSQLiteを扱い、Reactの画面を `http://127.0.0.1:4317` から配信する。自分のデータとYouTubeのデータは別の表に置く。再生は画面側でYouTube公式の埋め込みプレイヤーを使う。
 
 **Tech Stack:** Node.js 24 / TypeScript 7 / Hono 5 + @hono/node-server 2 / `node:sqlite` / React 19 / Vite 8 / @dnd-kit / fflate / Vitest 5 / Playwright
 

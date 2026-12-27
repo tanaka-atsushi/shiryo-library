@@ -14,12 +14,12 @@ export default defineConfig({
   timeout: 30_000,
   use: { channel: 'chrome', viewport: { width: 1440, height: 900 }, locale: 'ja-JP' },
   projects: Object.entries(PORTS).map(([name, port]) => ({
-    name, testMatch: `${name}.spec.ts`, use: { baseURL: `http://localhost:${port}` },
+    name, testMatch: `${name}.spec.ts`, use: { baseURL: `http://127.0.0.1:${port}` },
   })),
   webServer: [
     { command: 'node e2e/fakeYoutube.ts', url: 'http://127.0.0.1:4397/ready' },
     ...Object.entries(PORTS).map(([name, port]) => ({
-      command: 'node server/index.ts', url: `http://localhost:${port}/api/health`,
+      command: 'node server/index.ts', url: `http://127.0.0.1:${port}/api/health`,
       env: { PORT: String(port), DATA_DIR: path.join(DATA, name), YOUTUBE_API_KEY: 'test-key', YOUTUBE_API_BASE: 'http://127.0.0.1:4397' },
     })),
   ],

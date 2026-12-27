@@ -21,7 +21,7 @@ const app = createApp({ db, yt, dataDir, now, dev: process.argv.includes('--dev'
 app.use('*', serveStatic({ root: './dist' }));
 
 const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port }, () => {
-  console.log(`http://localhost:${port} で起動しました。終了するには Ctrl+C を押してください。`);
+  console.log(`http://127.0.0.1:${port} で起動しました。終了するには Ctrl+C を押してください。`);
   everyDay(() => refreshDue({ db, yt, now }));
 });
 server.on('error', (e: NodeJS.ErrnoException) => {
