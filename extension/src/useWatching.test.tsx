@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import type { Video } from '../../shared/types.ts';
-import { api, type VideoPatch } from '../../web/src/api.ts';
+import type { Video } from './shared/types.ts';
+import { api, type VideoPatch } from './api.ts';
 import { useWatching } from './useWatching.ts';
 
 type Page = { time: number | null; playing: boolean; ended: boolean };

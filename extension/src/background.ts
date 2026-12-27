@@ -1,6 +1,6 @@
-import { openLibrary } from '../../web/src/store/db.ts';
-import { currentClient } from '../../web/src/youtube/key.ts';
-import { refreshDue } from '../../web/src/youtube/refresh.ts';
+import { openLibrary } from './store/db.ts';
+import { currentClient } from './youtube/key.ts';
+import { refreshDue } from './youtube/refresh.ts';
 import { keepDaily } from './daily.ts';
 import { pressIcon } from './youtubeTab.ts';
 

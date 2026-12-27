@@ -3,10 +3,10 @@ import 'fake-indexeddb/auto';
 import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { dump, fill } from '../../web/src/backup/sampleLibrary.ts';
-import { backUp } from '../../web/src/backup/write.ts';
-import type { LibraryDb } from '../../web/src/store/db.ts';
-import { NOW, daysAgo, fakeDownloads, freshDb } from '../../web/src/testing.ts';
+import { dump, fill } from './backup/sampleLibrary.ts';
+import { backUp } from './backup/write.ts';
+import type { LibraryDb } from './store/db.ts';
+import { NOW, daysAgo, fakeDownloads, freshDb } from './testing.ts';
 import { BackupAlert, BackupSettings, BackupTime } from './Backup.tsx';
 
 let db: LibraryDb, down: ReturnType<typeof fakeDownloads>;

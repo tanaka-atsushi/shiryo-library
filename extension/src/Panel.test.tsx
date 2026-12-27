@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ImportResult, Video } from '../../shared/types.ts';
-import { ApiError, api } from '../../web/src/api.ts';
-import { picture } from '../../web/src/note/picture.ts';
-import { announceToAll } from '../../web/src/store/changes.ts';
+import type { ImportResult, Video } from './shared/types.ts';
+import { ApiError, api } from './api.ts';
+import { picture } from './note/picture.ts';
+import { announceToAll } from './store/changes.ts';
 import { Panel } from './Panel.tsx';
 import type { Watching } from './youtubeTab.ts';
 

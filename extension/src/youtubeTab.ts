@@ -1,4 +1,4 @@
-import { parseYouTubeUrl } from '../../web/src/youtube/parseUrl.ts';
+import { parseYouTubeUrl } from './youtube/parseUrl.ts';
 
 /** timeは、広告中や読み込み中など、位置が分からないときnull */
 export type Watching = { youtubeId: string; title: string; time: number | null; playing: boolean; ended: boolean };

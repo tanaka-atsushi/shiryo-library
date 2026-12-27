@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { switchToLocal } from '../../web/src/localApi.ts';
-import { keepBackedUp } from '../../web/src/backup/keep.ts';
-import { openLibrary, type LibraryDb } from '../../web/src/store/db.ts';
-import '../../web/src/styles.css';
+import { switchToLocal } from './localApi.ts';
+import { keepBackedUp } from './backup/keep.ts';
+import { openLibrary, type LibraryDb } from './store/db.ts';
+import './styles.css';
 import { BackupAlert } from './Backup.tsx';
-import { currentClient } from '../../web/src/youtube/key.ts';
+import { currentClient } from './youtube/key.ts';
 
 /** 画面で使う、保存した内容とYouTubeへの入口 */
 export const youtube = () => currentClient(__YOUTUBE_API__);

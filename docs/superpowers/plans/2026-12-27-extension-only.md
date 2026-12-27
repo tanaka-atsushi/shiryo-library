@@ -286,6 +286,8 @@ test('視聴済みの動画を見直しても、視聴中には戻さない', ()
 - [ ] **Step 4:** 全テスト、型の検査、組み立てが成功することを確認し、コミットする。
 - [ ] **Step 5:** 新しい目で全体を1回見直してもらい（superpowers:requesting-code-review）、重要な指摘を直す。
 
+> 2026-12-28、`web/src` は `extension/src` へ、`shared` は `extension/src/shared` へ移した。上に書いた場所は、移す前のもの。
+
 ## この計画に含めないもの
 
 チャンネル機能、Markdownの書き出し、PC間の同期、ストアでの公開。

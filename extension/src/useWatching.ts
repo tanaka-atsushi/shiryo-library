@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import type { Video } from '../../shared/types.ts';
-import { api, type VideoPatch } from '../../web/src/api.ts';
+import type { Video } from './shared/types.ts';
+import { api, type VideoPatch } from './api.ts';
 import type { Watching } from './youtubeTab.ts';
 
 const EVERY = 5000;

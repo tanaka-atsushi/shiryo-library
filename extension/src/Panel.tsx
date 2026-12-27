@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { Video } from '../../shared/types.ts';
-import { ApiError, api, type VideoPatch } from '../../web/src/api.ts';
-import { displayName, stopMessage } from '../../web/src/format.ts';
-import { MemoPanel } from '../../web/src/memo/MemoPanel.tsx';
-import { NoteEditor, whyStay, type Leaving } from '../../web/src/note/NoteEditor.tsx';
-import { useLibraryChange } from '../../web/src/store/useLibraryChange.ts';
+import type { Video } from './shared/types.ts';
+import { ApiError, api, type VideoPatch } from './api.ts';
+import { displayName, stopMessage } from './format.ts';
+import { MemoPanel } from './memo/MemoPanel.tsx';
+import { NoteEditor, whyStay, type Leaving } from './note/NoteEditor.tsx';
+import { useLibraryChange } from './store/useLibraryChange.ts';
 import { useWatching } from './useWatching.ts';
 import type { Watching, YouTubeTab } from './youtubeTab.ts';
 

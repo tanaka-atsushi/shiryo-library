@@ -1,9 +1,9 @@
-import { App } from '../../web/src/App.tsx';
-import { draftImages } from '../../web/src/note/draft.ts';
-import { announceToAll } from '../../web/src/store/changes.ts';
-import type { LibraryDb } from '../../web/src/store/db.ts';
-import { cleanOrphans } from '../../web/src/store/images.ts';
-import { refreshDue } from '../../web/src/youtube/refresh.ts';
+import { App } from './App.tsx';
+import { draftImages } from './note/draft.ts';
+import { announceToAll } from './store/changes.ts';
+import type { LibraryDb } from './store/db.ts';
+import { cleanOrphans } from './store/images.ts';
+import { refreshDue } from './youtube/refresh.ts';
 import { BackupSettings, BackupTime } from './Backup.tsx';
 import { Settings } from './Settings.tsx';
 import { now, start, youtube } from './start.tsx';

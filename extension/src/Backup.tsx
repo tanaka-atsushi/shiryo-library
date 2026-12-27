@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { FOLDER } from '../../web/src/backup/files.ts';
-import { isEmpty, readAll } from '../../web/src/backup/format.ts';
-import { backupsIn, checkBackup, countsOf, restore, type Checked, type Listed } from '../../web/src/backup/restore.ts';
-import { backUp, backupState, onBackup, type BackupState } from '../../web/src/backup/write.ts';
-import { Modal } from '../../web/src/library/dialogs.tsx';
-import { dropAllDrafts } from '../../web/src/note/draft.ts';
-import type { LibraryDb } from '../../web/src/store/db.ts';
+import { FOLDER } from './backup/files.ts';
+import { isEmpty, readAll } from './backup/format.ts';
+import { backupsIn, checkBackup, countsOf, restore, type Checked, type Listed } from './backup/restore.ts';
+import { backUp, backupState, onBackup, type BackupState } from './backup/write.ts';
+import { Modal } from './library/dialogs.tsx';
+import { dropAllDrafts } from './note/draft.ts';
+import type { LibraryDb } from './store/db.ts';
 
 type Props = { db: LibraryDb; now: () => Date };
 const LATE = 3 * 86_400_000;

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal } from '../../web/src/library/dialogs.tsx';
-import { hasKey, removeKey, saveKey } from '../../web/src/youtube/key.ts';
+import { Modal } from './library/dialogs.tsx';
+import { hasKey, removeKey, saveKey } from './youtube/key.ts';
 
 export function Settings({ onClose, onKey, children }: { onClose: () => void; onKey: () => void; children?: ReactNode }) {
   return (

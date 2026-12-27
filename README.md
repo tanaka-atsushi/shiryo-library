@@ -77,9 +77,8 @@ Node.js 24以上と、Google Chromeが必要です。
 
 ## 開発
 
-- `extension`: アドオンの入口（横のパネル、整理ページ、裏で動く部分）と設定
-- `web`: 画面の部品、保存、YouTubeからの読み取り、控え
-- `shared`: 両方で使う型と小さな計算
+- `extension`: アドオンの元になるコード。画面、保存、YouTubeからの読み取り、控えは `extension/src` にある
+- `dist-extension`: 組み立てたアドオン。Chromeはここから読み込む
 - `e2e`: Chromeを動かす通しのテスト
 - `docs`: 設計書と作業の計画。最初の設計書と計画は、アドオンにする前のアプリのもの
 

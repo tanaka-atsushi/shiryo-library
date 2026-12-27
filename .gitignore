@@ -1,6 +1,5 @@
 node_modules/
 /dist-extension/
-/data/
 .env
 .superpowers/
 test-results/
