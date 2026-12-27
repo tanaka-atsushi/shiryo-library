@@ -1,12 +1,37 @@
 // 使う機能だけの型
 declare namespace chrome {
+  type Listen<A extends unknown[]> = { addListener(fn: (...args: A) => void): void };
   namespace tabs {
-    function query(q: { active: boolean; currentWindow: boolean }): Promise<{ id?: number; url?: string; title?: string }[]>;
+    type Tab = { id?: number; url?: string; title?: string; windowId: number; active?: boolean };
+    function query(q: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<Tab[]>;
+    function create(o: { url: string }): Promise<Tab>;
+    function update(id: number, o: { active?: boolean; url?: string }): Promise<Tab | undefined>;
+  }
+  namespace windows {
+    function update(id: number, o: { focused: boolean }): Promise<unknown>;
+    function getCurrent(): Promise<{ id?: number }>;
   }
   namespace scripting {
     function executeScript<A extends unknown[], R>(o: { target: { tabId: number }; func: (...args: A) => R; args: A }): Promise<{ result?: R }[]>;
   }
   namespace sidePanel {
     function setPanelBehavior(o: { openPanelOnActionClick: boolean }): Promise<void>;
+    function open(o: { windowId: number }): Promise<void>;
+  }
+  namespace storage {
+    const local: {
+      get(name: string): Promise<Record<string, unknown>>; set(values: Record<string, unknown>): Promise<void>;
+      remove(name: string): Promise<void>; setAccessLevel(o: { accessLevel: 'TRUSTED_CONTEXTS' }): Promise<void>;
+    };
+  }
+  namespace alarms {
+    function get(name: string): Promise<{ name: string } | undefined>;
+    function create(name: string, o: { periodInMinutes: number }): Promise<void>;
+    const onAlarm: Listen<[{ name: string }]>;
+  }
+  namespace runtime {
+    const onStartup: Listen<[]>;
+    const onInstalled: Listen<[]>;
+    function getURL(path: string): string;
   }
 }

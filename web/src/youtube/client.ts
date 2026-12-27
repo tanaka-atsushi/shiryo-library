@@ -33,14 +33,15 @@ export function createYouTubeClient(opts: {
   const doFetch = opts.fetch ?? fetch;
 
   async function call<T>(method: string, params: Record<string, string>): Promise<T> {
-    const query = new URLSearchParams({ ...params, key: opts.apiKey });
+    const query = new URLSearchParams(params);
     let res: Response;
     let body: unknown;
     try {
-      res = await doFetch(`${base}/${method}?${query}`, { signal: AbortSignal.timeout(15_000) });
+      res = await doFetch(`${base}/${method}?${query}`, {
+        headers: { 'x-goog-api-key': opts.apiKey }, signal: AbortSignal.timeout(15_000),
+      });
       body = await res.json().catch(() => ({}));
     } catch {
-      // 元のエラーはキー入りのURLを含みうるので引き継がない
       throw new YouTubeError('network');
     }
     if (res.ok) return body as T;
