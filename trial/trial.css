@@ -22,8 +22,19 @@
 .rich .selection { background: #b9d2f7; }
 .rich figure { margin: 10px 0 14px; max-width: 560px; white-space: normal; }
 .rich figure.picked .pic { outline: 3px solid var(--blue); }
-.rich .pic { cursor: grab; }
+.rich .pic { cursor: zoom-in; }
 .rich .ProseMirror-gapcursor { position: relative; }
+
+.viewer { width: 98vw; max-width: none; height: 98vh; max-height: none; padding: 12px 14px 14px; }
+.viewer[open] { display: flex; flex-direction: column; }
+.viewer .inkbar { flex: none; gap: 8px 12px; }
+.viewer .zoom { min-width: 62px; text-align: center; }
+.viewer .inkbar button:not(.swatch) { padding-inline: 10px; }
+.viewer .last { margin-left: auto; }
+.viewer .area { flex: 1; min-height: 0; overflow: auto; display: grid; place-content: safe center; container-type: size; background: var(--desk); border-radius: 6px; }
+.viewer .canvas { outline: 0; border-radius: 0; margin: 0; }
+.viewer .canvas.hand { cursor: grab; }
+.viewer .canvas.hand:active { cursor: grabbing; }
 
 .toolbox { position: sticky; bottom: 0; background: var(--sheet); border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; }
 .tools-row { display: flex; gap: 2px; padding: 5px 8px; align-items: center; }
@@ -41,6 +52,4 @@
 @container (max-width: 400px) {
   .tools-row .wide { display: none; }
   .rich { --step: 20px; tab-size: 20px; }
-  .rich .cap { flex-wrap: wrap; }
-  .rich .cap input { flex: 1 1 100%; }
 }

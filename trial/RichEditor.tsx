@@ -126,27 +126,24 @@ function Tools({ editor, linking, setLinking, openLink, pick }: {
   );
 }
 
-export function RichEditor(p: { first: JSONContent; getTime: () => number | null; goTo: (sec: number) => void; openLink: (url: string) => void }) {
+export function RichEditor(p: { first: JSONContent; openLink: (url: string) => void }) {
   const [linking, setLinking] = useState(false);
   const [problem, setProblem] = useState('');
   const picker = useRef<HTMLInputElement>(null);
-  const latest = useRef(p);
-  latest.current = p;
   const uploads = useRef(Promise.resolve());
 
-  async function addImage(editor: Editor, file: File, timeSec: number | null, at: number | null) {
+  async function addImage(editor: Editor, file: File, at: number | null) {
     if (!TYPES.includes(file.type)) return setProblem('PNG・JPEG・WebPの画像を選んでください');
     if (file.size > MAX) return setProblem('画像が大きすぎます。10MBまでの画像を選んでください');
     let ratio: number;
     try { ratio = await picture.ratio(file); } catch { return setProblem('画像を読み込めませんでした。別の画像を選んでください'); }
     const { file: name } = await api.uploadImage(file);
-    insertPicture(editor, { file: name, ratio, timeSec, caption: '', ink: [] }, at);
+    insertPicture(editor, { file: name, ratio, ink: [] }, at);
   }
   function addImages(editor: Editor, files: File[], at: number | null = null) {
-    const now = latest.current.getTime();
     setProblem('');
     // 2枚目からは、前の画像の後ろに移ったカーソルの位置へ入れる
-    files.forEach((f, i) => { uploads.current = uploads.current.then(() => addImage(editor, f, now === null ? null : Math.floor(now), i ? null : at)); });
+    files.forEach((f, i) => { uploads.current = uploads.current.then(() => addImage(editor, f, i ? null : at)); });
   }
 
   const editor = useEditor({
@@ -161,7 +158,7 @@ export function RichEditor(p: { first: JSONContent; getTime: () => number | null
       Placeholder.configure({ placeholder: 'この動画で学んだことを、自分の言葉で書く' }),
       KeepSelection,
       Indent,
-      Picture.configure({ goTo: sec => latest.current.goTo(sec) }),
+      Picture,
       Extension.create({ name: 'linkKey', addKeyboardShortcuts: () => ({ 'Mod-k': () => { setLinking(true); return true; } }) }),
     ],
     content: p.first,

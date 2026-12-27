@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { JSONContent } from '@tiptap/core';
 import { api } from '../extension/src/api.ts';
-import { formatTime } from '../extension/src/format.ts';
 import { RichEditor } from './RichEditor.tsx';
 import '../extension/src/styles.css';
 import './trial.css';
@@ -43,8 +42,7 @@ function Trial({ first }: { first: JSONContent }) {
         </div>
       </header>
       <section className={narrow ? 'narrow' : ''}>
-        <RichEditor first={first} getTime={() => 135} goTo={s => setSaid(`本物では、動画が ${formatTime(s)} に移ります`)}
-          openLink={url => setSaid(`本物では、${url} を開きます`)} />
+        <RichEditor first={first}  openLink={url => setSaid(`本物では、${url} を開きます`)} />
       </section>
       <p role="status" className="said">{said}</p>
     </main>
@@ -59,6 +57,6 @@ const ink = [
 createRoot(document.getElementById('root')!).render(<Trial first={{ type: 'doc', content: [
   { type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: '投げる前の姿勢' }] },
   { type: 'bulletList', content: [li(text('脇を締める', { type: 'bold' }), { type: 'text', text: 'と、球の道筋が安定する' }), li({ type: 'text', text: '目線は床の印に合わせる' })] },
-  { type: 'picture', attrs: { file, ratio: 540 / 960, timeSec: 83, caption: '球の通り道（見本の絵）', ink } },
+  { type: 'picture', attrs: { file, ratio: 540 / 960, ink } },
   p({ type: 'text', text: '参考: ' }, text('ボウリングの説明', { type: 'link', attrs: { href: 'https://ja.wikipedia.org/wiki/ボウリング' } })),
 ] }} />);

@@ -34,6 +34,7 @@ async function writing() {
   await page.screenshot({ path: S + 'wide.png' });
   await page.getByRole('button', { name: '横のパネルの幅' }).click();
   await page.screenshot({ path: S + 'narrow.png' });
+  await page.locator('.pic').click(); await page.waitForTimeout(100); await page.screenshot({ path: S + 'viewer.png' }); await page.keyboard.press('Escape');
   ok('横にはみ出さない', await page.locator('.editor').evaluate(e => e.scrollWidth <= e.clientWidth));
   await page.getByRole('button', { name: '整理ページの幅' }).click();
   await wipe(page, ed);
@@ -102,30 +103,48 @@ async function pictures() {
   await paste(ed, { images: 2 }); await ed.locator('figure').nth(1).waitFor();
   await page.keyboard.type('NEXT');
   ok('文の途中に2枚、続けて書ける', /before<\/p>.*\[IMG\].*\[IMG\].*<p>NEXTafter/.test(await html()), await html());
-  ok('時刻が付く', await ed.locator('.stamp').first().innerText() === '02:15');
   await paste(ed, { images: 1, text: '表の文字' });
   ok('文字と画像の両方なら文字', await n() === 2 && /NEXT表の文字/.test(await html()), await html());
-  const cap = ed.getByRole('textbox', { name: '画像の説明' }).first();
-  await cap.click(); await page.keyboard.type('hello'); await page.keyboard.press('Home'); await page.keyboard.type('12 ');
-  ok('説明を書ける', await cap.inputValue() === '12 hello', await cap.inputValue());
-  const cdp = await page.context().newCDPSession(page);
-  for (const t of ['せ', 'せつ', '説']) await cdp.send('Input.imeSetComposition', { text: t, selectionStart: t.length, selectionEnd: t.length });
-  await cdp.send('Input.insertText', { text: '説明' });
-  ok('説明の日本語の変換', await cap.inputValue() === '12 説明hello', await cap.inputValue());
-  await cap.press('Backspace');
-  ok('説明での削除キーは画像を消さない', await n() === 2 && await cap.inputValue() === '12 説hello', await cap.inputValue());
-  await ed.locator('.pic').first().click(); await page.keyboard.type('Z');
-  ok('画像を選んで文字を打っても画像は残る', await n() === 2 && /Z/.test(await html()), await html());
-  await ed.locator('.pic').first().click(); await page.keyboard.press('Delete');
-  ok('画像をDeleteで消す', await n() === 1); await page.keyboard.press('Control+z');
-  ok('戻すと説明も戻る', await n() === 2 && await cap.inputValue() === '12 説hello', await cap.inputValue());
-  // 書き込み
-  await ed.getByRole('button', { name: '書き込む' }).first().click();
-  const box = await page.locator('.canvas').boundingBox();
-  await page.mouse.move(box.x + 50, box.y + 50); await page.mouse.down(); await page.mouse.move(box.x + 150, box.y + 90, { steps: 5 }); await page.mouse.up();
-  await page.getByRole('button', { name: '完了' }).click();
-  ok('書き込みが残る', await ed.locator('figure').first().locator('svg.ink path').count() === 1);
-  ok('書き込み後も画像は2枚', await n() === 2);
+  ok('画像の下に欄やボタンがない', await ed.locator('figure input, figure button').count() === 0);
+  // クリックで大きく開き、すぐ書き込める
+  const pic = i => ed.locator('.pic').nth(i), view = page.getByRole('dialog'), canvas = view.locator('.canvas'), lines = i => pic(i).locator('svg.ink path').count();
+  await page.setViewportSize({ width: 1200, height: 800 });
+  const small = await pic(0).boundingBox();
+  await pic(0).dblclick(); await view.waitFor();
+  ok('ダブルクリックで開いても点が付かない', await canvas.locator('path').count() === 0);
+  await page.waitForTimeout(450);
+  const box = await canvas.boundingBox(), area = await view.locator('.area').boundingBox();
+  ok('大きく出て、画面に収まる', box.width > small.width * 1.4 && box.width <= area.width + 1 && box.height <= area.height + 1, JSON.stringify([small, box, area]));
+  const drag = async (x1, y1, x2, y2) => { await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x2, y2, { steps: 6 }); await page.mouse.up(); };
+  await drag(box.x + 50, box.y + 50, box.x + 250, box.y + 90);
+  ok('開いてすぐマーカーを引ける', await canvas.locator('path.marker').count() === 1);
+  // 指した所を中心に拡大する
+  const spot = { x: box.x + box.width * .25, y: box.y + box.height * .25 };
+  await page.mouse.move(spot.x, spot.y); await page.keyboard.down('Control'); await page.mouse.wheel(0, -500); await page.keyboard.up('Control'); await page.waitForTimeout(150);
+  const big = await canvas.boundingBox();
+  ok('Ctrl+ホイールで拡大', big.width > box.width * 2);
+  ok('指した所が動かない', Math.abs((spot.x - big.x) / big.width - .25) < .01 && Math.abs((spot.y - big.y) / big.height - .25) < .01, JSON.stringify([spot, big]));
+  await view.getByRole('button', { name: 'ペン' }).click(); await drag(spot.x, spot.y, spot.x + 100, spot.y);
+  const d = await canvas.locator('path.pen').getAttribute('d'), [px, py] = d.slice(1).split('L')[0].split(' ').map(Number);
+  ok('拡大中も、指した所に線が付く', Math.abs(px - 250) < 4 && Math.abs(py / (1000 * box.height / box.width) - .25) < .01, d);
+  await page.screenshot({ path: S + 'zoom.png' });
+  await view.getByRole('button', { name: '動かす' }).click(); await drag(spot.x + 200, spot.y + 200, spot.x + 100, spot.y + 150);
+  const moved = await canvas.boundingBox(); ok('つかんで動かせる', Math.abs(big.x - moved.x - 100) < 3 && Math.abs(big.y - moved.y - 50) < 3 && await canvas.locator('path').count() === 2, JSON.stringify([big, moved]));
+  await view.getByRole('button', { name: /倍/ }).click(); await page.waitForTimeout(100);
+  ok('全体に戻る', Math.abs((await canvas.boundingBox()).width - box.width) < 1);
+  await page.keyboard.press('Control+z'); ok('書き込みの取り消し', await canvas.locator('path').count() === 1);
+  await page.keyboard.press('Escape'); await view.waitFor({ state: 'hidden' });
+  ok('Escで閉じても書き込みが残る', await lines(0) === 1 && await n() === 2);
+  await page.keyboard.type('Z');
+  ok('閉じて文字を打っても画像は残る', await n() === 2 && /Z/.test(await html()), await html());
+  await page.keyboard.press('Backspace'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('Enter'); await view.waitFor();
+  ok('矢印で選んでEnterで開く', await canvas.locator('path').count() === 1);
+  await view.getByRole('button', { name: '完了' }).click(); await page.keyboard.press('Delete');
+  ok('閉じてDeleteで消す', await n() === 1); await page.keyboard.press('Control+z');
+  ok('戻すと書き込みも戻る', await n() === 2 && await lines(0) === 1);
+  await pic(1).click(); await view.getByRole('button', { name: '画像を削除' }).click();
+  ok('大きい画面から消す', await n() === 1 && await view.count() === 0); await page.keyboard.press('Control+z'); ok('それも戻せる', await n() === 2);
+  await page.setViewportSize({ width: 1000, height: 1500 });
   // 移動
   const files = () => ed.locator('figure .pic').evaluateAll(e => e.map(x => Math.round(x.clientHeight)));
   const before = await files();
@@ -133,7 +152,7 @@ async function pictures() {
   ok('画像をドラッグで動かす（増えない）', await n() === 2 && JSON.stringify(await files()) === JSON.stringify(before.reverse()), JSON.stringify([before, await files(), await html()]));
   await page.screenshot({ path: S + 'pictures.png', fullPage: true });
   // コピーして貼る
-  await ed.locator('.pic').first().click(); await page.keyboard.press('Control+c'); await page.keyboard.press('Control+End'); await page.keyboard.press('Control+v');
+  await pic(0).click(); await view.waitFor(); await page.keyboard.press('Escape'); await view.waitFor({ state: 'hidden' }); await page.waitForTimeout(150); await page.keyboard.press('Control+c'); await page.keyboard.press('Control+End'); await page.keyboard.press('Control+v');
   await page.waitForTimeout(300); ok('画像のコピーと貼り付け', await n() === 3, String(await n()));
   // ファイルを落とす
   await ed.evaluate(async e => {

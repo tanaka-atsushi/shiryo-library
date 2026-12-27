@@ -1,47 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { mergeAttributes, Node } from '@tiptap/core';
+import { NodeSelection } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
-import type { Picture as PictureBlock } from '../extension/src/note/ImageBlock.tsx';
+import type { Stroke } from '../extension/src/shared/types.ts';
 import { useImageUrl } from '../extension/src/note/useImageUrl.ts';
-import { InkDialog } from '../extension/src/ink/InkDialog.tsx';
 import { InkLayer } from '../extension/src/ink/InkLayer.tsx';
-import { formatTime } from '../extension/src/format.ts';
+import { Viewer } from './Viewer.tsx';
 
-export type PictureAttrs = Pick<PictureBlock, 'file' | 'ratio' | 'timeSec' | 'caption' | 'ink'>;
-type Options = { goTo: (sec: number) => void };
+export type PictureAttrs = { file: string; ratio: number; ink: Stroke[] };
 
-function View({ node, selected, updateAttributes, deleteNode, extension }: NodeViewProps) {
+function View({ node, selected, updateAttributes, deleteNode, editor, getPos }: NodeViewProps) {
   const a = node.attrs as PictureAttrs;
   const url = useImageUrl(a.file);
-  const [inking, setInking] = useState(false);
-  // 日本語の変換中に入力欄を書き換えないよう、説明は手元にも持つ
-  const [caption, setCaption] = useState(a.caption);
-  useEffect(() => setCaption(a.caption), [a.caption]);
+  const [open, setOpen] = useState(false);
+  // 画像を選んだままにし、閉じた後にDeleteで消したり、続きを書いたりできるようにする。
+  // 閉じる知らせは遅れて届くことがあり、そこで選び直すと、もう書き始めた文章からカーソルを奪う
+  const draw = (ink: Stroke[]) => { updateAttributes({ ink }); editor.commands.setNodeSelection(getPos()!); };
   return (
     <NodeViewWrapper as="figure" className={selected ? 'picked' : ''} contentEditable={false}>
-      <div className="pic" data-drag-handle style={{ aspectRatio: `1 / ${a.ratio}` }}>
-        <img src={url} alt={a.caption || '貼り付けた画像'} draggable={false} />
+      <div className="pic" data-drag-handle title="クリックで拡大・書き込み" style={{ aspectRatio: `1 / ${a.ratio}` }} onClick={() => setOpen(true)}>
+        <img src={url} alt="ノートの画像" draggable={false} />
         <InkLayer strokes={a.ink} ratio={a.ratio} />
       </div>
-      <div className="cap">
-        {a.timeSec !== null && <button className="stamp" onClick={() => (extension.options as Options).goTo(a.timeSec!)}>{formatTime(a.timeSec)}</button>}
-        <input aria-label="画像の説明" placeholder="画像の説明を書く" maxLength={5000} value={caption}
-          onChange={e => { setCaption(e.target.value); updateAttributes({ caption: e.target.value }); }} />
-        <button className="second" onClick={() => setInking(true)}>{a.ink.length ? '書き込みを直す' : '書き込む'}</button>
-        <button className="quiet" aria-label="画像を削除" onClick={deleteNode}>削除</button>
-      </div>
       {/* 編集欄の外に出し、書き込み中の操作が文章に伝わらないようにする */}
-      {inking && createPortal(
-        <InkDialog picture={{ id: '', kind: 'image', ...a }} onChange={ink => updateAttributes({ ink })} onClose={() => setInking(false)} />, document.body)}
+      {open && createPortal(
+        <Viewer url={url} ratio={a.ratio} first={a.ink} onChange={draw} onClose={() => { setOpen(false); editor.view.focus(); }}
+          onDelete={() => { setOpen(false); deleteNode(); editor.view.focus(); }} />, document.body)}
     </NodeViewWrapper>
   );
 }
 
-export const Picture = Node.create<Options>({
+export const Picture = Node.create({
   name: 'picture', group: 'block', atom: true, draggable: true,
-  addOptions: () => ({ goTo: () => {} }),
-  addAttributes: () => Object.fromEntries(Object.entries({ file: '', ratio: 1, timeSec: null, caption: '', ink: [] }).map(([name, value]) => [name, {
+  addAttributes: () => Object.fromEntries(Object.entries({ file: '', ratio: 1, ink: [] }).map(([name, value]) => [name, {
     default: value,
     parseHTML: (el: HTMLElement) => JSON.parse(el.getAttribute(`data-${name}`) ?? 'null') ?? value,
     renderHTML: (attrs: Record<string, unknown>) => ({ [`data-${name}`]: JSON.stringify(attrs[name]) }),
@@ -49,4 +41,15 @@ export const Picture = Node.create<Options>({
   parseHTML: () => [{ tag: 'div[data-picture]' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes({ 'data-picture': '' }, HTMLAttributes)],
   addNodeView: () => ReactNodeViewRenderer(View),
+  addKeyboardShortcuts() {
+    return {
+      // 矢印キーで画像を選んだときは、Enterで開く
+      Enter: ({ editor }) => {
+        const { selection: s } = editor.state;
+        if (!(s instanceof NodeSelection) || s.node.type.name !== this.name) return false;
+        (editor.view.nodeDOM(s.from) as HTMLElement).querySelector<HTMLElement>('.pic')!.click();
+        return true;
+      },
+    };
+  },
 });
