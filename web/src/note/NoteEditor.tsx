@@ -22,12 +22,10 @@ export async function whyStay(leaving: Leaving): Promise<string> {
 }
 type Props = {
   videoId: number; hasNote: boolean; leaving: Leaving; goTo: (sec: number) => void; onChanged: () => void;
-  /** 今の再生時刻。アプリ内で再生できない動画ではnull */
+  /** 今の再生時刻。分からなければnull */
   getTime: () => number | null;
   /** 画像が入るので、ノートを表示してほしい */
   onShow: () => void;
-  /** 画像への書き込みを始めるので、再生を止めてほしい */
-  onInk: () => void;
   /** 保存が終わるまで下書きを残す。閉じるときに引き止められない、横のパネルで使う */
   keepDraft?: boolean;
 };
@@ -162,7 +160,7 @@ function Editor({ note, held, onReload, ...p }: Props & { note: Note; held: RefO
     const drop = (e: DragEvent) => {
       const files = [...e.dataTransfer?.files ?? []];
       if (!files.length) return;
-      e.preventDefault(); // 止めないと、ブラウザがアプリの代わりにそのファイルを開く
+      e.preventDefault(); // 止めないと、ブラウザがこの画面の代わりにそのファイルを開く
       if (!inDialog()) add.current(files);
     };
     document.addEventListener('paste', paste);
@@ -209,7 +207,7 @@ function Editor({ note, held, onReload, ...p }: Props & { note: Note; held: RefO
           {b.kind === 'text' ? (
             <textarea aria-label="ノートの文章" rows={1} maxLength={100_000} value={b.text} onChange={e => change(b.id, { text: e.target.value })}
               placeholder={i ? '続きを書く' : 'この動画で学んだことを、自分の言葉で書く'} />
-          ) : <ImageBlock block={b} goTo={p.goTo} onInk={p.onInk} onChange={patch => change(b.id, patch)} />}
+          ) : <ImageBlock block={b} goTo={p.goTo} onChange={patch => change(b.id, patch)} />}
           {blocks.length > 1 && (
             <button className="quiet" aria-label={b.kind === 'image' ? '画像を削除' : '文章を削除'} onClick={() => remove(i)}>削除</button>
           )}

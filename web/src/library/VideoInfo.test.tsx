@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import type { Video } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { picture } from '../note/picture.ts';
 import { sampleVideo } from '../sample.ts';
 import type { Tab } from './detail.tsx';
 import { VideoInfo } from './VideoInfo.tsx';
@@ -11,15 +13,19 @@ const user = userEvent.setup();
 const onError = vi.fn(), leaving = { current: null as null | (() => Promise<boolean>) };
 const openVideo = vi.fn(), onRefresh = vi.fn(), onPatch = vi.fn();
 const ID = sampleVideo.youtubeId;
-const show = async (over: Partial<Video> = {}, tab: Tab = 'note') => {
-  await act(async () => {
-    render(<VideoInfo video={{ ...sampleVideo, ...over }} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onLeaveTheme={() => {}}
-      onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}} onSaved={() => {}} tab={tab} onTab={() => {}}
-      wide={false} onWide={() => {}} leaving={leaving} openVideo={openVideo} />);
-  });
+const show = async (over: Partial<Video> = {}, first: Tab = 'note') => {
+  const Host = () => {
+    const [tab, setTab] = useState(first);
+    return (
+      <VideoInfo video={{ ...sampleVideo, ...over }} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onLeaveTheme={() => {}}
+        onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}} onSaved={() => {}} tab={tab} onTab={setTab}
+        leaving={leaving} openVideo={openVideo} />
+    );
+  };
+  await act(async () => { render(<Host />); });
 };
 beforeEach(() => {
-  vi.spyOn(api, 'image').mockReturnValue('data:,');
+  vi.spyOn(api, 'image').mockReturnValue(new Promise(() => {}));
   vi.spyOn(api, 'note').mockResolvedValue({ videoId: 1, rev: 1, updatedAt: '', blocks: [
     { id: 'b', kind: 'image', file: 'a.png', ratio: 0.5, timeSec: 388, caption: '図', ink: [] }] });
   vi.spyOn(api, 'memos').mockResolvedValue([{ id: 1, videoId: 1, timeSec: 75, body: '定義', createdAt: '', updatedAt: '' }]);
@@ -41,10 +47,33 @@ test('時刻メモの時刻を押すと、その場面を開く', async () => {
   await user.click(screen.getByRole('button', { name: '01:15' }));
   expect(openVideo).toHaveBeenLastCalledWith(ID, 75);
 });
-test('プレイヤーを読み込まず、広げて書くも出さない', async () => {
-  await show();
-  expect(document.querySelector('iframe, .player, script[src*="youtube"]')).toBeNull();
-  expect(screen.queryByRole('button', { name: '広げて書く' })).toBeNull();
+test('自分用の名前を付けた動画では、元の題名も見える', async () => {
+  await show({ customName: 'ゼミ用' });
+  expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('ゼミ用');
+  expect(screen.getByText('元の題名: 統計学の基礎')).toBeVisible();
+});
+test('学びノートと時刻メモを行き来しても、書きかけが残る', async () => {
+  await show({ memoCount: 2 });
+  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '学び' } });
+  expect(screen.getByLabelText('メモ')).not.toBeVisible();
+  await user.click(screen.getByRole('tab', { name: '時刻メモ 2件' }));
+  expect(screen.getByLabelText('ノートの文章')).not.toBeVisible();
+  fireEvent.change(screen.getByLabelText('メモ'), { target: { value: '書きかけ' } });
+  await user.click(screen.getByRole('tab', { name: '学びノート' }));
+  expect(screen.getByLabelText('ノートの文章')).toHaveValue('学び');
+  await user.click(screen.getByRole('tab', { name: /時刻メモ/ }));
+  expect(screen.getByLabelText('メモ')).toHaveValue('書きかけ');
+  localStorage.clear();
+});
+test('時刻メモの表示中に画像を貼ると、ノートへ入れ、ノートを出す', async () => {
+  vi.spyOn(picture, 'ratio').mockResolvedValue(0.5);
+  vi.spyOn(api, 'uploadImage').mockResolvedValue({ file: 'new.png' });
+  await show({}, 'memo');
+  const e = Object.assign(new Event('paste', { bubbles: true, cancelable: true }),
+    { clipboardData: { files: [new File(['x'], 'a.png', { type: 'image/png' })], getData: () => '' } });
+  await act(async () => { document.body.dispatchEvent(e); });
+  expect(screen.getByRole('tab', { name: '学びノート' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getAllByLabelText('画像の説明')).toHaveLength(2);
 });
 test('再生位置が分からないので、メモの時刻は空から始める', async () => {
   await show({ positionSec: 20 }, 'memo');

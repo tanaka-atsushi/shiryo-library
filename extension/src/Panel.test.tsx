@@ -140,7 +140,7 @@ test('「メモを追加」のすぐ下に、学びノートを書ける', async
 test('貼った画像に、今の再生時刻が付く', async () => {
   vi.spyOn(picture, 'ratio').mockResolvedValue(0.5);
   vi.spyOn(api, 'uploadImage').mockResolvedValue({ file: 'x.png' });
-  vi.spyOn(api, 'image').mockReturnValue('data:,');
+  vi.spyOn(api, 'image').mockReturnValue(new Promise(() => {}));
   await show();
   const e = new Event('paste', { bubbles: true, cancelable: true });
   Object.assign(e, { clipboardData: { files: [new File(['x'], 'a.png', { type: 'image/png' })], getData: () => '' } });

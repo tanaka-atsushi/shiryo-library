@@ -9,5 +9,6 @@ const START: Place = { view: 'all', status: '', tag: '', selected: null, tab: 'n
 export function loadPlace(): Place {
   try { return { ...START, ...JSON.parse(sessionStorage.getItem('place') ?? '{}') }; } catch { return START; }
 }
-export const savePlace = (place: Place) => sessionStorage.setItem('place', JSON.stringify(place));
-export const startPlace = () => START;
+export function savePlace(place: Place) {
+  try { sessionStorage.setItem('place', JSON.stringify(place)); } catch { /* 覚えられなくても、整理は続けられるようにする */ }
+}

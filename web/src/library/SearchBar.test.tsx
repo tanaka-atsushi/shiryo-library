@@ -7,7 +7,7 @@ import { sampleVideo } from '../sample.ts';
 import { SearchBar } from './SearchBar.tsx';
 
 const videos = [sampleVideo], onFound = vi.fn(), onError = vi.fn();
-let answers: Record<string, (f: Found[]) => void>, search: Mock<NonNullable<typeof api.search>>;
+let answers: Record<string, (f: Found[]) => void>, search: Mock<typeof api.search>;
 const hit = (videoId: number): Found => ({ videoId, hit: null });
 function Host({ list }: { list: typeof videos }) {
   const [q, setQ] = useState('');
@@ -17,9 +17,9 @@ const type = (value: string) => fireEvent.change(screen.getByRole('searchbox', {
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 beforeEach(() => {
   vi.useFakeTimers(); onFound.mockReset(); onError.mockReset(); answers = {};
-  api.search = search = vi.fn((q: string) => new Promise(ok => { answers[q] = ok; }));
+  search = vi.spyOn(api, 'search').mockImplementation(q => new Promise(ok => { answers[q] = ok; }));
 });
-afterEach(() => { cleanup(); delete api.search; vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 test('打ち終えて250ミリ秒たってから、1回だけ探す', async () => {
   render(<Host list={videos} />);

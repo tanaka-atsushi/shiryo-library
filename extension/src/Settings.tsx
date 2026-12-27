@@ -37,7 +37,7 @@ function ApiKey({ onKey }: { onKey: () => void }) {
           <li>「認証情報」の「認証情報を作成」から「APIキー」を選ぶ</li>
           <li>キーの設定で「APIの制限」を「YouTube Data API v3」だけにする</li>
         </ol>
-        <p>前にアプリ用のキーを作っていれば、同じキーを使えます。</p>
+        <p>前に作ったキーがあれば、同じキーを使えます。</p>
       </details>
       <p className="hint">キーはこのChromeの中だけに保存し、YouTubeへの問い合わせだけに使います。</p>
       <div className="row end">

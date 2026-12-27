@@ -9,14 +9,14 @@ import { picture } from './picture.ts';
 
 const realTimeout = globalThis.setTimeout;
 const player = { time: 388.9 as number | null };
-const goTo = vi.fn(), onChanged = vi.fn(), onShow = vi.fn(), onInk = vi.fn();
+const goTo = vi.fn(), onChanged = vi.fn(), onShow = vi.fn();
 const leaving = { current: null as null | (() => Promise<boolean>) };
 let ui: ReturnType<typeof render>, put: any, get: any, upload: any, rev = 0;
 const text = (id: string, t: string): NoteBlock => ({ id, kind: 'text', text: t });
 const pic = (id: string, over = {}): NoteBlock => ({ id, kind: 'image', file: 'x.png', ratio: 0.5, timeSec: 90, caption: '図', ink: [], ...over });
 const given = (blocks: NoteBlock[], r = 3) => { rev = r; get.mockResolvedValue({ videoId: 1, rev: r, blocks, updatedAt: '' }); };
 const show = async (hasNote = false) => {
-  await act(async () => { ui = render(<NoteEditor videoId={1} hasNote={hasNote} leaving={leaving} getTime={() => player.time} goTo={goTo} onChanged={onChanged} onShow={onShow} onInk={onInk} />); });
+  await act(async () => { ui = render(<NoteEditor videoId={1} hasNote={hasNote} leaving={leaving} getTime={() => player.time} goTo={goTo} onChanged={onChanged} onShow={onShow} />); });
 };
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 /** 別の画面の知らせは、時計を止めていても本物の時間で届く */
@@ -113,9 +113,9 @@ test('画像の削除は、直後に元に戻せる', async () => {
   expect(last().map(b => b.id)).toEqual(['a', 'b', 'c']);
   expect(screen.queryByRole('button', { name: '元に戻す' })).toBeNull();
 });
-test('画像に書き込むと、再生を止め、線を保存する', async () => {
+test('画像に書き込むと、線を保存する', async () => {
   given([text('a', '1'), pic('b')]); await show(true);
-  await click('書き込む'); expect(onInk).toHaveBeenCalled();
+  await click('書き込む');
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 50 } as DOMRect);
   const canvas = document.querySelector('.canvas')!;
   fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10, pointerId: 1, button: 0 });
@@ -152,8 +152,8 @@ test('別のタブで更新されていたら、上書きせずに知らせ、�
   expect(put.mock.lastCall.slice(0, 2)).toEqual([1, 5]);
 });
 test('読み込めないときは、書かせずにやり直せる', async () => {
-  get.mockRejectedValueOnce(new Error('アプリに接続できません')); await show();
-  expect(screen.getByRole('alert')).toHaveTextContent('アプリに接続できません');
+  get.mockRejectedValueOnce(new Error('読めませんでした')); await show();
+  expect(screen.getByRole('alert')).toHaveTextContent('読めませんでした');
   expect(screen.queryByLabelText('ノートの文章')).toBeNull();
   await click('もう一度読み込む'); expect(boxes()).toHaveLength(1);
 });
@@ -171,7 +171,7 @@ test('離れる前に、書きかけと送信中の画像を保存し終える',
 });
 test('一覧の「ノートあり」が変わるときだけ、一覧を読み直す', async () => {
   await show(); type('A'); await advance(800); expect(onChanged).toHaveBeenCalledTimes(1);
-  ui.rerender(<NoteEditor videoId={1} hasNote leaving={leaving} getTime={() => 0} goTo={goTo} onChanged={onChanged} onShow={onShow} onInk={onInk} />);
+  ui.rerender(<NoteEditor videoId={1} hasNote leaving={leaving} getTime={() => 0} goTo={goTo} onChanged={onChanged} onShow={onShow} />);
   type('AB'); await advance(800); expect(onChanged).toHaveBeenCalledTimes(1);
 });
 test('別の画面で直した内容は、書きかけでなければ出す', async () => {
@@ -214,7 +214,7 @@ test('別の画面の内容を読んでいる間に書き始めても、書い�
 });
 describe('下書き', () => {
   const draft = () => localStorage.getItem('note-draft-1');
-  const showDraft = () => act(async () => { ui = render(<NoteEditor videoId={1} hasNote keepDraft leaving={leaving} getTime={() => 0} goTo={goTo} onChanged={onChanged} onShow={onShow} onInk={onInk} />); });
+  const showDraft = () => act(async () => { ui = render(<NoteEditor videoId={1} hasNote keepDraft leaving={leaving} getTime={() => 0} goTo={goTo} onChanged={onChanged} onShow={onShow} />); });
   /** 保存が終わる前に画面ごと消えたことにする */
   const closeAtOnce = () => { const left = draft(); put.mockImplementation(() => new Promise(() => {})); ui.unmount(); localStorage.setItem('note-draft-1', left!); working(); };
   const working = () => put.mockImplementation(async (videoId: number, base: number, blocks: NoteBlock[]) => {

@@ -8,7 +8,7 @@ import { parseTime } from './parseTime.ts';
 
 type Props = {
   videoId: number; goTo: (sec: number) => void; onChanged: () => void;
-  /** 今の再生時刻。アプリ内で再生できない動画ではnull */
+  /** 今の再生時刻。分からなければnull */
   getTime: () => number | null;
   /** 「メモを追加」と一覧の間に置くもの */
   children?: ReactNode;

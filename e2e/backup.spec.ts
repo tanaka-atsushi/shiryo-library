@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { expect, test } from '@playwright/test';
 import { FAKE_KEY, enterKey, launch, libraryUrl, profileWithDownloads, reinstall, vid } from './extensionChrome.ts';
-import { expect, test } from './fixtures.ts';
 import { paste } from './paste.ts';
 
 test('控えを取り、アドオンを削除して入れ直しても、控えから元に戻せる', async () => {

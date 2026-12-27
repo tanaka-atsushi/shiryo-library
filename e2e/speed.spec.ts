@@ -1,5 +1,5 @@
+import { expect, test } from '@playwright/test';
 import { launch, libraryUrl } from './extensionChrome.ts';
-import { expect, test } from './fixtures.ts';
 
 test('5,000本でも、一覧が0.3秒以内、検索が0.2秒以内に出る', async () => {
   const chrome = await launch();

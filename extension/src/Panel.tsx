@@ -118,7 +118,7 @@ function OnVideo({ page, youtube, leaving, finish }: { page: Watching; youtube: 
         <MemoPanel key={video.id} videoId={video.id} getTime={getTime} goTo={goTo} onChanged={() => {}}>
           <h3>学びノート</h3>
           <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} getTime={getTime} goTo={goTo}
-            onChanged={look} onShow={() => {}} onInk={() => {}} />
+            onChanged={look} onShow={() => {}} />
         </MemoPanel>
       )}
     </>

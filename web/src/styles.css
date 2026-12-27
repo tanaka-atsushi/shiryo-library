@@ -87,26 +87,6 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .drag { background: var(--ink); color: #fff; border-radius: 6px; padding: 8px 14px; width: max-content; max-width: 300px; cursor: grabbing; }
 
 .detail { background: var(--sheet); overflow: auto; padding: 18px 22px 30px; }
-.player { aspect-ratio: 16/9; min-height: 200px; max-height: 60vh; width: 100%; background: #000; margin-bottom: 8px; }
-.controls { display: grid; gap: 6px; margin-bottom: 18px; }
-.controls input[type=range] { width: 100%; min-width: 0; padding: 0; accent-color: var(--blue); }
-.controls .row { flex-wrap: wrap; }
-.controls .primary { min-width: 64px; text-align: center; }
-.controls .volume[type=range] { width: 110px; }
-.controls select { max-width: 200px; }
-.controls .full { margin-left: auto; }
-.controls .clock { margin-left: auto; color: var(--soft); }
-.player iframe { display: block; width: 100%; height: 100%; border: 0; }
-.player[data-mouse=off] > * { pointer-events: none; }
-.player[data-mouse=off] { cursor: pointer; }
-/* 埋め込みの上ではマウスの動きが届かず、ドラッグが途切れるため */
-.app[data-dragging=true] iframe { pointer-events: none; }
-.stage:fullscreen { display: flex; flex-direction: column; background: #000; }
-.stage:fullscreen .player { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; margin: 0; }
-.stage:fullscreen .controls { margin: 0; padding: 8px 16px 10px; background: var(--sheet); }
-/* 隠している間も、キーボードで移れば出る */
-.stage:fullscreen[data-bar=off] .controls:not(:has(:focus-visible)) { height: 0; padding: 0; overflow: hidden; }
-.stage .thumb { height: auto; aspect-ratio: 16/9; max-height: 52vh; border-radius: 6px; margin-bottom: 16px; }
 .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px; }
 .title input { width: 100%; font-size: 19px; font-weight: 700; }
 .detail h2 { font-size: 19px; line-height: 1.45; overflow-wrap: anywhere; }
@@ -114,7 +94,7 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .tag { background: var(--wash); border-radius: 4px; padding: 4px 4px 4px 9px; }
 .tag button { padding: 0 6px; color: var(--soft); }
 .tag-input { width: 120px; }
-.tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 2px solid var(--line); margin-bottom: 14px; }
+.tabs { display: flex; border-bottom: 2px solid var(--line); margin-bottom: 14px; }
 .tabs [role=tab] { padding: 8px 14px; color: var(--soft); margin-bottom: -2px; border-bottom: 3px solid transparent; }
 .tabs [role=tab][aria-selected=true] { color: var(--ink); font-weight: 700; border-color: var(--blue); }
 .block { position: relative; padding-right: 46px; }
@@ -169,7 +149,6 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 dialog label { display: block; font-size: 12px; color: var(--soft); }
 dialog input, dialog select { display: block; width: 100%; margin: 4px 0 14px; font-size: 14px; color: var(--ink); }
 .notice { background: #fff3b5; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; }
-.notice a { flex: none; }
 .notice .second { flex: none; background: #fff; }
 
 dialog { border: 0; border-radius: 10px; padding: 24px; width: min(500px, 92vw); color: var(--ink); }
@@ -187,17 +166,11 @@ dialog details { margin-bottom: 16px; }
 dialog summary { cursor: pointer; color: var(--blue); }
 dialog ol { margin: 8px 0; padding-left: 22px; }
 
-.app.wide { grid-template-columns: 216px 1fr; }
-.app.wide .detail { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(400px, 1.1fr); gap: 28px; overflow: hidden; }
-.app.wide .detail > div { overflow: auto; min-width: 0; padding: 3px; }
 
 @media (max-width: 1040px) {
   .app { grid-template-columns: 190px 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
   .nav { grid-row: 1 / 3; }
   .detail { grid-column: 2; border-top: 1px solid var(--line); }
-  .app.wide { grid-template-columns: 180px 1fr; grid-template-rows: minmax(0, 1fr); }
-  .app.wide .nav { grid-row: 1; }
-  .app.wide .detail { display: block; overflow: auto; }
 }
 .nav .hint { padding: 6px 14px 0 10px; }
 .backup { border-top: 1px solid var(--line); margin: 18px 0; padding-top: 4px; }

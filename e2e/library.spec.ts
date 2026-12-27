@@ -1,9 +1,8 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { FAKE_KEY, attachPanel, enterKey, launch, libraryUrl, vid, type Chrome } from './extensionChrome.ts';
-import { expect, test } from './fixtures.ts';
 import { paste } from './paste.ts';
 
 let chrome: Chrome;
@@ -55,6 +54,44 @@ test.describe('整理ページ', () => {
     await page.screenshot({ path: 'test-results/ext-library.png' });
     await page.setViewportSize({ width: 1000, height: 800 });
     await page.screenshot({ path: 'test-results/ext-library-narrow.png' });
+  });
+
+  test('指とペンの操作でも描け、消しゴムで1本だけ消せて、画像でないファイルは断る', async () => {
+    const page = await enterKey(chrome);
+    await page.getByRole('dialog').press('Escape');
+    await addVideo(page, 1);
+    await choose(page, 1);
+    await page.getByLabel('画像のファイル').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('<html>') });
+    await expect(page.getByRole('alert')).toContainText('画像を読み込めませんでした');
+    await page.getByLabel('ノートの文章').focus();
+    await paste(page);
+    await page.getByRole('button', { name: '書き込む', exact: true }).click();
+    const r = (await page.locator('.canvas').boundingBox())!;
+    const at = (x: number, y: number) => ({ x: r.x + r.width * x, y: r.y + r.height * y });
+    const cdp = await chrome.context.newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(0.2, 0.2)] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(0.2, 0.8)] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.locator('.canvas path')).toHaveCount(1);
+    const pen = { button: 'left', buttons: 1, clickCount: 1, pointerType: 'pen' } as const;
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at(0.4, 0.8), ...pen });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at(0.8, 0.8), ...pen });
+    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at(0.8, 0.8), ...pen });
+    await expect(page.locator('.canvas path')).toHaveCount(2);
+    for (const d of await page.locator('.canvas path').evaluateAll(x => x.map(p => p.getAttribute('d')!))) expect(d).toContain('L');
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+
+    await page.getByRole('button', { name: '消しゴム' }).click();
+    await page.mouse.move(at(0.6, 0.6).x, at(0.6, 0.6).y); await page.mouse.down();
+    await page.mouse.move(at(0.6, 0.95).x, at(0.6, 0.95).y, { steps: 8 }); await page.mouse.up();
+    await expect(page.locator('.canvas path')).toHaveCount(1);
+    await page.screenshot({ path: 'test-results/ext-ink.png' });
+    await page.getByRole('button', { name: '完了' }).click();
+    await expect(page.getByText('保存しました')).toBeVisible();
+    await page.reload();
+    await choose(page, 1);
+    await expect(page.locator('.pic .ink path')).toHaveCount(1);
   });
 
   test('YouTubeで見ると、同じタブで動画と横のパネルが開き、書いた直後の文も残る。戻ると、選んでいた動画に帰る', async () => {

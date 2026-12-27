@@ -12,7 +12,7 @@ export function VideoInfo({ openVideo, ...p }: DetailProps & { openVideo: OpenVi
     if (why) p.onError(new Error(why)); else openVideo(v.youtubeId, sec);
   }
   return (
-    <main className="detail info-page">
+    <main className="detail">
       <div>
         {v.unavailable && (
           <div className="notice"><p>{GONE}</p><button className="second" onClick={p.onRefresh}>再確認</button></div>
@@ -26,7 +26,7 @@ export function VideoInfo({ openVideo, ...p }: DetailProps & { openVideo: OpenVi
         </div>
         <Properties {...p} />
       </div>
-      <Writing {...p} getTime={() => null} goTo={watch} onInk={() => {}} />
+      <Writing {...p} goTo={watch} />
     </main>
   );
 }

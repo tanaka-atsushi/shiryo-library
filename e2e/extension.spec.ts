@@ -1,7 +1,6 @@
 import { mkdirSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { attachPanel, enterKey, launch, libraryUrl, openPanel, pressIcon, vid, type Chrome } from './extensionChrome.ts';
-import { expect, test } from './fixtures.ts';
 
 let chrome: Chrome, youtube: Page;
 test.beforeEach(async () => { chrome = await launch(); youtube = chrome.context.pages()[0]!; });

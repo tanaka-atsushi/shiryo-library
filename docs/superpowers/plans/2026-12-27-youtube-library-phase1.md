@@ -9,7 +9,9 @@
 **Tech Stack:** Node.js 24 / TypeScript 7 / Hono 5 + @hono/node-server 2 / `node:sqlite` / React 19 / Vite 8 / @dnd-kit / fflate / Vitest 5 / Playwright
 
 **Spec:** [設計書](../specs/2026-12-27-youtube-library-design.md)
-**見た目の基準:** [画面見本](../../../mockups/library.html)。配色、配置、文言、書き込み画面はこれに合わせる。
+> 2026-12-28、アドオン版に切り替えたため、この計画で作ったアプリのコードと画面見本は外した。Gitの履歴に残る。
+
+**見た目の基準:** 画面見本（`mockups/library.html`）。配色、配置、文言、書き込み画面はこれに合わせる。
 
 ## 進み方の全体像
 

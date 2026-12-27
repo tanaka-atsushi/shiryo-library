@@ -37,7 +37,7 @@ const guard = async <T>(work: () => Promise<T>): Promise<T> => {
   try { return await work(); } catch (e) { throw forScreen(e); }
 };
 
-/** アプリと通信する代わりに、Chromeの中の保存を使うapi */
+/** Chromeの中の保存を使うapi */
 export function createLocalApi({ db, yt, now }: LocalDeps): Api {
   const video = async (tx: LibraryDb | Tx, id: number) => {
     const found = await videos.getVideo(tx, id, now());

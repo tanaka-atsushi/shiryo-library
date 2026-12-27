@@ -18,7 +18,7 @@ export function SearchBar({ q, videos, onQ, ...p }: {
     let old = false; // 打ち直した後に届いた、前の結果は使わない
     const timer = setTimeout(async () => {
       try {
-        const found = await api.search!(q, videos);
+        const found = await api.search(q, videos);
         if (!old) latest.current.onFound(found);
       } catch (e) { if (!old) latest.current.onError(e); }
     }, typed ? WAIT : 0);

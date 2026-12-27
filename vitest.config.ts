@@ -6,6 +6,6 @@ export default defineConfig({
   test: {
     globals: true,
     setupFiles: ['web/test-setup.ts'],
-    include: ['server/**/*.test.ts', 'web/**/*.test.{ts,tsx}', 'extension/**/*.test.{ts,tsx}'],
+    include: ['web/**/*.test.{ts,tsx}', 'extension/**/*.test.{ts,tsx}'],
   },
 });

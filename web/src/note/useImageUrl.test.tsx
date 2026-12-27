@@ -14,11 +14,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const settle = () => act(async () => {});
 
-test('アプリでは、置き場所のURLをそのまま使う', () => {
-  render(<Show file="a.png" />);
-  expect([src(), made]).toEqual(['/api/images/a.png', []]);
-});
-test('アドオンでは、読んだ画像のURLを作り、要らなくなったら手放す', async () => {
+test('読んだ画像のURLを作り、要らなくなったら手放す', async () => {
   vi.spyOn(api, 'image').mockResolvedValue(new Blob());
   const { rerender, unmount } = render(<Show file="a.png" />);
   expect(src()).toBeNull();

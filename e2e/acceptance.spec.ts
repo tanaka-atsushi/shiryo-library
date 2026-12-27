@@ -1,10 +1,10 @@
 import { mkdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
 import { enterKey, launch, vid } from './extensionChrome.ts';
-import { expect, test } from './fixtures.ts';
 
 // 設計書6章のうち、ほかのテストで通していない2つ。
 // 3はbackup、4・6はlibrary、5・6はextension、7はlibraryOrganize、9はspeedで確かめる
-test('アプリなしで使え、30日を過ぎたYouTubeの情報は出ず、自分のデータは残る', async () => {
+test('YouTube以外へはつながず、30日を過ぎたYouTubeの情報は出ず、自分のデータは残る', async () => {
   const chrome = await launch();
   const asked: string[] = [];
   chrome.context.on('request', r => { if (/^https?:/.test(r.url())) asked.push(new URL(r.url()).host); });
@@ -20,7 +20,7 @@ test('アプリなしで使え、30日を過ぎたYouTubeの情報は出ず、�
   await page.getByLabel('ノートの文章').fill('左右対称の分布');
   await expect(page.getByText('保存しました')).toBeVisible();
   await expect(page.locator('.item')).toContainText('動画その1');
-  expect(new Set(asked)).toEqual(new Set(['127.0.0.1:4397'])); // 模擬のYouTubeだけ。アプリの4317へはつながない
+  expect(new Set(asked)).toEqual(new Set(['127.0.0.1:4397'])); // 模擬のYouTubeだけ
 
   // キーを外して取り直せない状態にし、読み取った日を31日前にする
   await page.evaluate(async () => {

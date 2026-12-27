@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { Theme, Video, VideoStatus } from '../../../shared/types.ts';
 import type { VideoPatch } from '../api.ts';
 import { STATUS } from '../format.ts';
 import { MemoPanel } from '../memo/MemoPanel.tsx';
 import { NoteEditor, type Leaving } from '../note/NoteEditor.tsx';
-import { Title } from '../player/Title.tsx';
+import { Title } from './Title.tsx';
 
 export type Tab = 'note' | 'memo';
 /** 動画の詳細を出す部品が受け取るもの */
@@ -13,20 +13,19 @@ export type DetailProps = {
   onPatch: (patch: VideoPatch) => void; onTags: (tags: string[]) => void;
   onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; onMemos: () => void;
   onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
-  tab: Tab; onTab: (tab: Tab) => void; wide: boolean; onWide: (wide: boolean) => void; leaving: Leaving;
+  tab: Tab; onTab: (tab: Tab) => void; leaving: Leaving;
 };
 
 export const GONE = 'この動画は、非公開になったか削除されています。自分で付けた名前、タグ、メモは残ります。';
 
-/** 題名と投稿者。childrenは同じ行の後ろに並べる */
-export function Heading({ video: v, onSaved, onPatch, children }: Pick<DetailProps, 'video' | 'onSaved' | 'onPatch'> & { children?: ReactNode }) {
+/** 題名と投稿者 */
+export function Heading({ video: v, onSaved, onPatch }: Pick<DetailProps, 'video' | 'onSaved' | 'onPatch'>) {
   return (
     <>
       <Title video={v} onRename={customName => { onSaved({ customName }); onPatch({ customName }); }} />
       <p className="meta">
         {v.customName && v.meta && <span>元の題名: {v.meta.title}</span>}
         {v.meta && <span>{v.meta.channelTitle}</span>}
-        {children}
       </p>
     </>
   );
@@ -57,23 +56,21 @@ export function Properties({ video: v, ...p }: DetailProps) {
   );
 }
 
-/** 学びノートと時刻メモ。childrenはタブの右に並べる */
-export function Writing({ video: v, children, getTime, goTo, onInk, ...p }: DetailProps & {
-  getTime: () => number | null; goTo: (sec: number) => void; onInk: () => void; children?: ReactNode;
-}) {
+/** ここでは動画を再生しないので、今の再生時刻はない */
+const getTime = () => null;
+
+/** 学びノートと時刻メモ */
+export function Writing({ video: v, goTo, ...p }: DetailProps & { goTo: (sec: number) => void }) {
   return (
     <div>
-      <div className="tabs">
-        <div role="tablist" aria-label="書く場所">
-          <button role="tab" aria-selected={p.tab === 'note'} onClick={() => p.onTab('note')}>学びノート</button>
-          <button role="tab" aria-selected={p.tab === 'memo'} onClick={() => p.onTab('memo')}>時刻メモ{v.memoCount > 0 && ` ${v.memoCount}件`}</button>
-        </div>
-        {children}
+      <div className="tabs" role="tablist" aria-label="書く場所">
+        <button role="tab" aria-selected={p.tab === 'note'} onClick={() => p.onTab('note')}>学びノート</button>
+        <button role="tab" aria-selected={p.tab === 'memo'} onClick={() => p.onTab('memo')}>時刻メモ{v.memoCount > 0 && ` ${v.memoCount}件`}</button>
       </div>
       {/* 書きかけを残すため、隠すだけにする */}
       <div hidden={p.tab !== 'note'}>
         <NoteEditor videoId={v.id} hasNote={v.hasNote} leaving={p.leaving} getTime={getTime} goTo={goTo} onChanged={p.onMemos}
-          onShow={() => p.onTab('note')} onInk={onInk} />
+          onShow={() => p.onTab('note')} />
       </div>
       <div hidden={p.tab !== 'memo'}><MemoPanel videoId={v.id} goTo={goTo} onChanged={p.onMemos} getTime={getTime} /></div>
       <button className="quiet danger-text" onClick={p.onDelete}>この動画を削除</button>

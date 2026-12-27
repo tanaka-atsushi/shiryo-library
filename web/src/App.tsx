@@ -9,13 +9,13 @@ import { reorderWithin } from '../../shared/order.ts';
 import { api } from './api.ts';
 import { STATUS, displayName, importSummary } from './format.ts';
 import { BulkBar } from './library/BulkBar.tsx';
-import type { DetailProps } from './library/detail.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
-import { loadPlace, savePlace, startPlace } from './library/place.ts';
+import { loadPlace, savePlace } from './library/place.ts';
 import type { OpenVideo } from './library/openVideo.ts';
 import { SearchBar } from './library/SearchBar.tsx';
 import { SORTS, loadSort, saveSort, sortVideos, type SortKey } from './library/sort.ts';
 import { ThemeNav, type View } from './library/ThemeNav.tsx';
+import { VideoInfo } from './library/VideoInfo.tsx';
 import { VideoList } from './library/VideoList.tsx';
 import { whyStay } from './note/NoteEditor.tsx';
 import { useLibraryChange } from './store/useLibraryChange.ts';
@@ -40,15 +40,14 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
   return sortableKeyboardCoordinates(event, { ...args, context: { ...args.context, droppableContainers: videosOnly } });
 };
 
-/** Settingsを渡すと、APIキーなどの設定を画面から開ける。keepPlaceなら、同じタブで離れて戻ったときに、見ていた場所から始める */
-export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: {
-  Detail: ComponentType<DetailProps>; Settings?: ComponentType<{ onClose: () => void }>; keepPlace?: boolean;
+/** 整理ページ。同じタブで動画を見て戻ったときは、見ていた場所から始める */
+export function App({ Settings, footer, openVideo }: {
+  Settings: ComponentType<{ onClose: () => void }>;
   /** テーマの欄の一番下に出す */
   footer?: ReactNode;
-  /** 検索で見つけた場面を開く。なければ、詳細を開くだけにする */
-  openVideo?: OpenVideo;
+  openVideo: OpenVideo;
 }) {
-  const [from] = useState(keepPlace ? loadPlace : startPlace);
+  const [from] = useState(loadPlace);
   const [hasKey, setHasKey] = useState(true);
   const [themes, setThemes] = useState<Theme[]>([]);
   const [all, setAll] = useState<Video[]>([]);
@@ -66,7 +65,6 @@ export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: 
   const [tab, setTab] = useState(from.tab);
   const [q, setQ] = useState(from.q);
   const [found, setFound] = useState<Found[] | null>(null);
-  const [wide, setWide] = useState(false);
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
   const request = useRef(0);
   const viewNow = useRef(view);
@@ -90,7 +88,7 @@ export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: 
     await load().catch(fail);
   };
   useEffect(() => { load().catch(fail); }, [view]);
-  useEffect(() => { if (keepPlace) savePlace({ view, status, tag, selected, tab, q }); }, [view, status, tag, selected, tab, q]);
+  useEffect(() => { savePlace({ view, status, tag, selected, tab, q }); }, [view, status, tag, selected, tab, q]);
   useLibraryChange(() => { load().catch(fail); });
   const checkKey = () => { api.status().then(s => setHasKey(s.hasKey)).catch(fail); };
   useEffect(checkKey, []);
@@ -119,7 +117,7 @@ export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: 
 
   const changeView = (v: View) => {
     if (v !== view) { setView(v); setOrder([]); setLoaded(false); } // 同じ一覧なら読み直さないので、消さない
-    setStatus(''); setTag(''); setChecked(new Set()); setWide(false);
+    setStatus(''); setTag(''); setChecked(new Set());
   };
   useEffect(() => { if (themeGone) changeView('all'); }, [themeGone]);
   /** 学びノートを保存し終えてから移る */
@@ -135,7 +133,7 @@ export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: 
   const openHit = async (id: number, hit: Hit) => {
     if (!await select(id)) return;
     setTab(hit.kind);
-    if (hit.timeSec === null || !openVideo) return;
+    if (hit.timeSec === null) return;
     const why = await whyStay(leaving);
     if (why) fail(new Error(why)); else openVideo(all.find(v => v.id === id)!.youtubeId, hit.timeSec);
   };
@@ -182,17 +180,17 @@ export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: 
       accessibility={{ announcements, screenReaderInstructions: { draggable: 'スペースキーで持ち上げ、矢印キーで動かし、もう一度スペースキーで置きます。Escでやめます。' } }}
       onDragCancel={() => setDragging(null)} onDragEnd={dropped}>
       {!hasKey && (
-        <p className="banner">APIキーが未設定のため、新しい動画を取り込めません。{!Settings && 'READMEの「APIキーの準備」を見て設定してください。'}登録済みの動画の整理はできます。
-          {Settings && <button className="second" onClick={() => setDialog({ kind: 'settings' })}>APIキーを設定する</button>}</p>
+        <p className="banner">APIキーが未設定のため、新しい動画を取り込めません。登録済みの動画の整理はできます。
+          <button className="second" onClick={() => setDialog({ kind: 'settings' })}>APIキーを設定する</button></p>
       )}
-      <div className={wide && current ? 'app wide' : 'app'} data-dragging={dragging !== null}>
+      <div className="app">
         <ThemeNav themes={themes} view={view} allCount={all.length} noneCount={all.filter(v => !v.themeIds.length).length}
           onView={changeView} onAddUrl={() => setDialog({ kind: 'url' })} onAddTheme={() => setDialog({ kind: 'newTheme', parentId: null })}
-          onSettings={Settings && (() => setDialog({ kind: 'settings' }))} footer={footer} />
-        <section className="list" hidden={wide && !!current} aria-label="動画一覧">
+          onSettings={() => setDialog({ kind: 'settings' })} footer={footer} />
+        <section className="list" aria-label="動画一覧">
           <div className="tools">
             <h2>{view === 'all' ? 'すべての動画' : view === 'none' ? '未整理' : theme?.name}</h2>
-            {api.search && <SearchBar q={q} videos={all} onQ={setQ} onFound={setFound} onError={fail} />}
+            <SearchBar q={q} videos={all} onQ={setQ} onFound={setFound} onError={fail} />
             {theme && (
               <div className="row links">
                 <button className="quiet" onClick={() => setDialog({ kind: 'rename', theme })}>名前を変える</button>
@@ -235,7 +233,7 @@ export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: 
           </SortableContext>
         </section>
         {current ? (
-          <Detail key={current.id} tab={tab} onTab={setTab} wide={wide} onWide={setWide} leaving={leaving} video={current} themes={themes} allTags={allTags}
+          <VideoInfo key={current.id} openVideo={openVideo} tab={tab} onTab={setTab} leaving={leaving} video={current} themes={themes} allTags={allTags}
             onSaved={patch => {
               setAll(old => old.map(v => v.id === current.id ? { ...v, ...patch } : v));
             }} onError={fail} onMemos={() => { load().catch(fail); }}
@@ -251,7 +249,7 @@ export function App({ Detail, Settings, keepPlace = false, footer, openVideo }: 
       {dialog?.kind === 'url' && (
         <AddUrlDialog themes={themes} themeId={theme?.id ?? null} onClose={close} onImported={imported} />
       )}
-      {Settings && dialog?.kind === 'settings' && <Settings onClose={() => { close(); checkKey(); }} />}
+      {dialog?.kind === 'settings' && <Settings onClose={() => { close(); checkKey(); }} />}
       {dialog?.kind === 'newTheme' && (
         <NameDialog title="テーマを追加" onClose={close} onOk={name => run(() => api.createTheme(name, dialog.parentId))} />
       )}
