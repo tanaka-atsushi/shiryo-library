@@ -80,6 +80,6 @@ Node.js 24以上と、Google Chromeが必要です。
 - `extension`: アドオンの元になるコード。画面、保存、YouTubeからの読み取り、控えは `extension/src` にある
 - `dist-extension`: 組み立てたアドオン。Chromeはここから読み込む
 - `e2e`: Chromeを動かす通しのテスト
-- `docs`: 設計書と作業の計画。最初の設計書と計画は、アドオンにする前のアプリのもの
+- `docs`: 設計書。アドオン版の設計書に書いていない動きは、最初の設計書（以前のアプリのもの）に従う
 
 `npm test`、`npm run typecheck`、`npm run e2e`（Google Chromeを使用。模擬のYouTubeで動きます）
