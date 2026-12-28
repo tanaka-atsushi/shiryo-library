@@ -1,4 +1,5 @@
-import type { StopReason, VideoMeta } from './shared/types.ts';
+import { fromBlocks, type DocNode, type NoteDoc } from './shared/noteDoc.ts';
+import type { StopReason, Stroke, VideoMeta } from './shared/types.ts';
 import { openLibrary } from './store/db.ts';
 import { YouTubeError, type YouTubeClient } from './youtube/client.ts';
 
@@ -10,6 +11,13 @@ export const metaAt = (at: Date, over: Partial<VideoMeta> = {}): VideoMeta => ({
 });
 /** 11文字の動画ID */
 export const vid = (n: number | string) => String(n).padStart(11, 'v');
+
+/** 改行ごとに段落を分けた、文字だけのノート */
+export const textDoc = (text: string): NoteDoc => fromBlocks([{ id: 'a', kind: 'text', text }]);
+/** 文字（改行で段落を分ける）と画像を並べたノート */
+export const mixedDoc = (...parts: (string | DocNode)[]): NoteDoc =>
+  ({ type: 'doc', content: parts.flatMap(x => typeof x === 'string' ? textDoc(x).content : [x]) });
+export const pictureNode = (file: string, ink: Stroke[] = [], ratio = 0.5): DocNode => ({ type: 'picture', attrs: { file, ratio, ink } });
 
 /** 模擬のYouTube。pagesはプレイリスト1つ分、missingは非公開などで応答に出ない動画 */
 export function fakeClient(o: {

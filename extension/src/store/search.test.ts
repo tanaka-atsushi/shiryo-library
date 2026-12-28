@@ -1,7 +1,6 @@
 import 'fake-indexeddb/auto';
-import type { NoteBlock } from '../shared/types.ts';
 import type { LibraryDb } from './db.ts';
-import { NOW, daysAgo, freshDb, metaAt, vid } from '../testing.ts';
+import { NOW, daysAgo, freshDb, metaAt, mixedDoc, pictureNode, vid } from '../testing.ts';
 import { createMemo } from './memos.ts';
 import { saveNote } from './notes.ts';
 import { searchVideos } from './search.ts';
@@ -16,8 +15,7 @@ async function add(n: number, title: string, at = NOW) {
   return id;
 }
 const memo = (id: number, body: string, timeSec: number | null = null) => createMemo(db, id, { timeSec, body }, NOW);
-const note = (id: number, ...blocks: Partial<NoteBlock>[]) => saveNote(db, id, 0, blocks.map((b, i) =>
-  ({ id: String(i), ...(b.kind === 'image' ? { file: 'x.png', ratio: 1, timeSec: null, caption: '', ink: [] } : { kind: 'text' }), ...b }) as NoteBlock), NOW);
+const note = (id: number, ...parts: Parameters<typeof mixedDoc>) => saveNote(db, id, 0, mixedDoc(...parts), NOW);
 const find = async (q: string) => searchVideos(db, await listVideos(db, NOW), q, NOW);
 const ids = async (q: string) => (await find(q)).map(f => f.videoId).sort();
 
@@ -37,9 +35,11 @@ test('全角と半角、大文字と小文字を区別しない', async () => {
 test('% や _ は普通の文字として探す', async () => {
   const a = await add(1, '100%わかる'); await add(2, '1000本'); expect(await ids('100%')).toEqual([a]); expect(await ids('_')).toEqual([]);
 });
-test('画像の説明も探し、時刻を返す', async () => {
-  const a = await add(1, 'x'); await note(a, { kind: 'text', text: '概要' }, { kind: 'image', caption: '左右対称の形', timeSec: 388 });
-  expect(await find('左右対称')).toEqual([{ videoId: a, hit: { kind: 'note', text: '左右対称の形', timeSec: 388 } }]);
+test('ノートは行ごとに探し、書式の途中で分かれた語も見つける', async () => {
+  const a = await add(1, 'x');
+  await note(a, '概要', { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: '左右', marks: [{ type: 'bold' }] }, { type: 'text', text: '対称の形' }] }] }] }, pictureNode('x.png'), '');
+  expect(await find('左右対称')).toEqual([{ videoId: a, hit: { kind: 'note', text: '左右対称の形', timeSec: null } }]);
+  expect(await ids('概要 対称')).toEqual([a]);
 });
 test('自分用の名前、タグ、投稿者でも見つかる', async () => {
   const a = await add(1, 'x'); await updateVideo(db, a, { customName: '復習用' }); await setTags(db, a, ['重要']);
@@ -51,7 +51,7 @@ test('画面を開いたまま期限を過ぎた題名でも、見つからな�
   expect(await searchVideos(db, await listVideos(db, NOW), '古い', new Date(NOW.getTime() + 2 * 86_400_000))).toEqual([]);
 });
 test('長い文章では、一致した行の前後だけを返す', async () => {
-  const a = await add(1, 'x'); await note(a, { kind: 'text', text: `前の行\n${'あ'.repeat(200)}分散${'い'.repeat(200)}\n後の行` });
+  const a = await add(1, 'x'); await note(a, `前の行\n${'あ'.repeat(200)}分散${'い'.repeat(200)}\n後の行`);
   const { text } = (await find('分散'))[0]!.hit!;
   expect(text).toMatch(/^…あ+分散い+…$/); expect(text.length).toBeLessThan(90);
 });

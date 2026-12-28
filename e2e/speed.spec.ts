@@ -19,8 +19,10 @@ test('5,000本でも、一覧が0.3秒以内、検索が0.2秒以内に出る', 
       tx.objectStore('themeVideos').put({ themeId: 1, videoId: i, position: i });
       tx.objectStore('memos').put({ id: i, videoId: i, timeSec: i % 600, body: i % 50 ? 'この場面の要点を自分の言葉でまとめる' : '偏差値の求め方', createdAt: now, updatedAt: now });
       // 書き込みの線が多いノートも混ぜる
-      if (i % 5 === 0) tx.objectStore('notes').put({ videoId: i, rev: 1, updatedAt: now, blocks: [{ id: 'a', kind: 'text', text: '学んだことを書く。'.repeat(50) },
-        { id: 'b', kind: 'image', file: 'x.png', ratio: 0.5, timeSec: 5, caption: '図', ink: Array.from({ length: 5 }, () => ({ tool: 'pen', color: '#e0263c', width: 6, points: Array.from({ length: 60 }, (_, n) => [n, n]) })) }] });
+      if (i % 5 === 0) tx.objectStore('notes').put({ videoId: i, rev: 1, updatedAt: now, doc: { type: 'doc', content: [
+        { type: 'paragraph', content: [{ type: 'text', text: '学んだことを書く。'.repeat(50) }] },
+        { type: 'picture', attrs: { file: 'x.png', ratio: 0.5, ink: Array.from({ length: 5 }, () => ({ tool: 'pen', color: '#e0263c', width: 6, points: Array.from({ length: 60 }, (_, n) => [n, n]) })) } },
+        { type: 'paragraph' }] } });
     }
     await new Promise<void>((ok, ng) => { tx.oncomplete = () => ok(); tx.onerror = () => ng(tx.error); });
     db.close();

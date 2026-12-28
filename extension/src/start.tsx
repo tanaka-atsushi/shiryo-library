@@ -11,8 +11,8 @@ import { currentClient } from './youtube/key.ts';
 export const youtube = () => currentClient(__YOUTUBE_API__);
 export const now = () => new Date();
 
-/** 保存した内容を開いてから、画面を出す */
-export async function start(page: (db: LibraryDb) => ReactNode) {
+/** 保存した内容を開いてから、画面を出す。backupがfalseなら、控えは取らず、ほかの画面に任せる */
+export async function start(page: (db: LibraryDb) => ReactNode, { backup = true } = {}) {
   const root = createRoot(document.getElementById('root')!);
   let opened: LibraryDb, stop = () => {};
   const draw = (outdated: boolean) => root.render(<>
@@ -20,14 +20,14 @@ export async function start(page: (db: LibraryDb) => ReactNode) {
       <p role="alert" className="banner">アドオンが更新されたため、この画面では保存できません。
         <button className="second" onClick={() => location.reload()}>読み直す</button></p>
     )}
-    <BackupAlert db={opened} now={now} />
+    {backup && <BackupAlert db={opened} now={now} />}
     <>{page(opened)}</>
   </>);
   try {
     const db = opened = await openLibrary({ onOutdated: () => { stop(); draw(true); } });
     switchToLocal({ db, yt: youtube, now });
     draw(false);
-    stop = keepBackedUp(db, now);
+    if (backup) stop = keepBackedUp(db, now);
     return db;
   } catch (e) {
     root.render(<p role="alert" className="banner">保存した内容を開けませんでした。{(e as Error).message}</p>);

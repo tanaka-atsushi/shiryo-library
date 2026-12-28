@@ -1,3 +1,4 @@
+import { linesOf } from '../shared/noteDoc.ts';
 import type { Found, Hit, Video } from '../shared/types.ts';
 import type { LibraryDb } from './db.ts';
 import { metaCutoff } from './videos.ts';
@@ -25,9 +26,7 @@ export async function searchVideos(db: LibraryDb, videos: Video[], q: string, no
   const places = new Map<number, Hit[]>();
   const put = (videoId: number, hit: Hit) => { places.get(videoId)?.push(hit) ?? places.set(videoId, [hit]); };
   for (const m of memos) put(m.videoId, { kind: 'memo', text: m.body, timeSec: m.timeSec });
-  for (const n of notes) for (const b of n.blocks) {
-    put(n.videoId, b.kind === 'text' ? { kind: 'note', text: b.text, timeSec: null } : { kind: 'note', text: b.caption, timeSec: b.timeSec });
-  }
+  for (const n of notes) for (const text of linesOf(n.doc)) put(n.videoId, { kind: 'note', text, timeSec: null });
   const cutoff = metaCutoff(now);
   return videos.flatMap((v): Found[] => {
     const meta = v.meta && v.meta.fetchedAt > cutoff ? [v.meta.title, v.meta.channelTitle] : [];

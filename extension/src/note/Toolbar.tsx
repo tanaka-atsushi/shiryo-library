@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
+import { FONTS, PALETTE, SIZES, type LookAttrs } from '../shared/look.ts';
 import { indent } from './Indent.ts';
-import { clearLook, FONTS, PALETTE, setAlign, setLook, SIZES, type LookAttrs, type Side } from './Look.ts';
+import { clearLook, setAlign, setLook, type Side } from './Look.ts';
 
 const icon = (d: string) => (
   <svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>

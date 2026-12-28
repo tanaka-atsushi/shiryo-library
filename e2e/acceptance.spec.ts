@@ -35,7 +35,7 @@ test('YouTube以外へはつながず、30日を過ぎたYouTubeの情報は出�
   });
   await page.reload();
   await expect(page.locator('.item')).toContainText('#重要');
-  await expect(page.getByLabel('ノートの文章')).toHaveValue('左右対称の分布');
+  await expect(page.getByLabel('ノートの文章')).toHaveText('左右対称の分布');
   expect(await page.locator('body').innerText()).not.toMatch(/動画その1|見本チャンネル/);
   const search = page.getByRole('searchbox', { name: '検索' });
   await search.fill('動画その1');

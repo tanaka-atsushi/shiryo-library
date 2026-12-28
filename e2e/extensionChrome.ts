@@ -42,6 +42,25 @@ export function profileWithDownloads(): { profile: string; downloads: string } {
 }
 export const libraryUrl = (c: Chrome) => `chrome-extension://${c.id}/library.html`;
 
+/** 動画を1本入れた整理ページを開き、その学びノートを出す。YouTubeへは問い合わせない */
+export async function openNote(c: Chrome): Promise<Page> {
+  const page = await c.context.newPage();
+  await page.goto(libraryUrl(c));
+  await expect(page.getByText('まだ動画がありません')).toBeVisible();
+  await page.evaluate(async youtubeId => {
+    const db = await new Promise<IDBDatabase>((ok, ng) => { const r = indexedDB.open('library'); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); });
+    const tx = db.transaction('videos', 'readwrite');
+    tx.objectStore('videos').put({ id: 1, youtubeId, sourceUrl: `https://www.youtube.com/watch?v=${youtubeId}`, customName: '見本', status: 'unwatched',
+      positionSec: 0, unavailable: false, createdAt: new Date().toISOString(), tags: [], hasNote: false, position: 1 });
+    await new Promise<void>((ok, ng) => { tx.oncomplete = () => ok(); tx.onerror = () => ng(tx.error); });
+    db.close();
+  }, vid(1));
+  await page.reload();
+  await page.locator('.item .open').click();
+  await expect(page.getByLabel('ノートの文章')).toBeVisible();
+  return page;
+}
+
 /** 設定の画面からキーを入れる。値はテスト用で、本物ではない */
 export const FAKE_KEY = 'test-key-for-the-fake-api-0001';
 export async function enterKey(c: Chrome) {
@@ -88,11 +107,12 @@ export async function attachPanel(cdp: CDPSession) {
   return {
     text: () => run('document.body.innerText') as Promise<string>,
     time: () => run(`document.querySelector('.compose .time')?.value`) as Promise<string>,
-    noteText: () => run(`document.querySelector('.note textarea')?.value`) as Promise<string>,
+    noteText: () => run(`document.querySelector('.rich')?.innerText`) as Promise<string>,
     memo: () => run(`document.querySelector('.compose textarea').value`) as Promise<string>,
     click: (name: string) => run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(name)}).click()`),
     write: async (text: string) => { await run(`document.querySelector('.compose textarea').focus()`); await send('Input.insertText', { text }); },
-    note: async (text: string) => { await run(`document.querySelector('.note textarea').focus()`); await send('Input.insertText', { text }); },
+    /** ノートの続きに書く */
+    note: async (text: string) => { await run(`{ const e = document.querySelector('.rich'); e.focus(); getSelection().selectAllChildren(e); getSelection().collapseToEnd(); }`); await send('Input.insertText', { text }); },
     /** 画像を貼る。図の代わりに、色を塗った絵を使う */
     paste: () => run(`(async () => {
       const c = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }), g = c.getContext('2d');
@@ -101,13 +121,13 @@ export async function attachPanel(cdp: CDPSession) {
       data.items.add(new File([await new Promise(ok => c.toBlob(ok))], 'a.png', { type: 'image/png' }));
       document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
     })()`),
-    /** 書き込みの画面に、斜めの線を引く */
-    draw: async () => {
-      const r = await run(`(({ x, y, width, height }) => ({ x, y, width, height }))(document.querySelector('.canvas').getBoundingClientRect())`);
-      const mouse = (type: string, at: number) => send('Input.dispatchMouseEvent', { type, button: 'left', buttons: 1, clickCount: 1, x: r.x + r.width * at, y: r.y + r.height * at });
-      await mouse('mousePressed', 0.2); await mouse('mouseMoved', 0.5); await mouse('mouseMoved', 0.8); await mouse('mouseReleased', 0.8);
+    /** 見えている所を、マウスで押す */
+    press: async (selector: string) => {
+      const at = await run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, button: 'left', clickCount: 1, ...at });
     },
     count: (selector: string) => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`) as Promise<number>,
+    scrolled: () => run(`document.querySelector('.panel').scrollTop`) as Promise<number>,
     isOpen: async () => !!await find(),
     overflow: () => run('document.documentElement.scrollWidth - document.documentElement.clientWidth') as Promise<number>,
     shoot: async (file: string) => writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).data, 'base64')),

@@ -22,6 +22,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         panel: path.join(import.meta.dirname, 'panel.html'), library: path.join(import.meta.dirname, 'library.html'),
+        picture: path.join(import.meta.dirname, 'picture.html'),
         background: path.join(import.meta.dirname, 'src/background.ts'),
       },
       output: { entryFileNames: '[name].js' },

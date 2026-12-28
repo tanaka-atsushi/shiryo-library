@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { NOW, daysAgo, fakeDownloads, freshDb, images, vid } from '../testing.ts';
+import { NOW, daysAgo, fakeDownloads, freshDb, images, mixedDoc, pictureNode, textDoc, vid } from '../testing.ts';
 import type { LibraryDb } from '../store/db.ts';
 import { saveImage } from '../store/images.ts';
 import { saveNote } from '../store/notes.ts';
@@ -185,18 +185,28 @@ describe('控えから戻す', () => {
     await backUp(db, NOW);
     expect((await check()).backup.videos.find(v => v.id === 1)!.tags).toEqual(tags);
   });
+  test('書式のない頃の控えも戻せる。画像の説明は文章になる', async () => {
+    const file = await fill(db); await backUp(db, NOW);
+    const ink = [{ tool: 'pen', color: '#e0263c', width: 6, points: [[1, 2]] }];
+    const old = (blocks: object[]) => withData(d => { d.formatVersion = 1; const { doc: _, ...n } = d.notes[0]; d.notes[0] = { ...n, blocks }; })();
+    const checked = await check(await old([{ id: 'a', kind: 'text', text: '前の文' }, { id: 'b', kind: 'image', file, ratio: 0.5, timeSec: 75, caption: '図', ink }]));
+    expect(await restore(db, checked, NOW)).toMatchObject({ notes: 1, images: 1 });
+    expect((await db.get('notes', 1))!.doc).toEqual(mixedDoc('前の文', pictureNode(file, ink as never), '図'));
+    expect((await db.get('videos', 1))!.hasNote).toBe(true);
+    await expect(old([{ id: 'b', kind: 'image', file: '../x.png', ratio: 0.5, timeSec: null, caption: '', ink }]).then(check)).rejects.toThrow('壊れています');
+  });
   test('版の番号が同じでも、戻す前のノートの続きでは上書きできない', async () => {
     await fill(db); await backUp(db, NOW);
     const checked = await check();
-    const open = { ...(await db.get('notes', 1))!, updatedAt: daysAgo(1).toISOString(), blocks: [{ id: 'z', kind: 'text' as const, text: '戻す前の内容' }] };
+    const open = { ...(await db.get('notes', 1))!, updatedAt: daysAgo(1).toISOString(), doc: textDoc('戻す前の内容') };
     await db.put('notes', open);
     await restore(db, checked, NOW);
-    expect((await db.get('notes', 1))!.blocks).toEqual(checked.backup.notes[0]!.blocks);
-    await expect(saveNote(db, 1, open.rev, open.blocks, NOW)).rejects.toMatchObject({ code: 'conflict' });
+    expect((await db.get('notes', 1))!.doc).toEqual(checked.backup.notes[0]!.doc);
+    await expect(saveNote(db, 1, open.rev, open.doc, NOW)).rejects.toMatchObject({ code: 'conflict' });
   });
   test.each<[string, (d: any) => unknown, string]>([
     ['壊れたJSON', () => '{"formatVersion":1,', '壊れています'],
-    ['新しすぎる形式', d => { d.formatVersion = 2; }, '新しい版'],
+    ['新しすぎる形式', d => { d.formatVersion = 3; }, '新しい版'],
     ['控えでないJSON', () => '[]', '壊れています'],
     ['ない動画へのメモ', d => { d.memos[0].videoId = 99; }, '壊れています'],
     ['ない動画のノート', d => { d.notes[0].videoId = 99; }, '壊れています'],
@@ -204,7 +214,7 @@ describe('控えから戻す', () => {
     ['ない親テーマ', d => { d.themes[1].parentId = 99; }, '壊れています'],
     ['重なった番号', d => { d.videos[1].id = d.videos[0].id; }, '壊れています'],
     ['重なった動画', d => { d.videos[1].youtubeId = d.videos[0].youtubeId; }, '壊れています'],
-    ['フォルダの外を指す画像', d => { d.notes[0].blocks[1].file = '../x.png'; }, '壊れています'],
+    ['フォルダの外を指す画像', d => { d.notes[0].doc.content[1].attrs.file = '../x.png'; }, '壊れています'],
   ])('%sは断る', async (_, edit, message) => {
     await fill(db); await backUp(db, NOW);
     await expect(check(await withData(edit)())).rejects.toThrow(message);

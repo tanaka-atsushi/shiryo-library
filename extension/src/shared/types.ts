@@ -1,3 +1,5 @@
+import type { NoteDoc } from './noteDoc.ts';
+
 export type VideoStatus = 'unwatched' | 'watching' | 'watched';
 export type VideoMeta = {
   title: string; thumbnailUrl: string; durationSec: number | null;
@@ -14,10 +16,7 @@ export type Memo = {
   id: number; videoId: number; timeSec: number | null; body: string; createdAt: string; updatedAt: string;
 };
 export type Stroke = { tool: 'pen' | 'marker'; color: string; width: number; points: [number, number][] };
-export type NoteBlock =
-  | { id: string; kind: 'text'; text: string }
-  | { id: string; kind: 'image'; file: string; ratio: number; timeSec: number | null; caption: string; ink: Stroke[] };
-export type Note = { videoId: number; rev: number; blocks: NoteBlock[]; updatedAt: string };
+export type Note = { videoId: number; rev: number; doc: NoteDoc; updatedAt: string };
 export type StopReason = 'quota' | 'key' | 'network' | 'temporary' | 'notFound';
 export type ImportResult = {
   added: number; existing: number; unavailable: number; videoIds: number[];

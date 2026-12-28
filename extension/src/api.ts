@@ -1,5 +1,6 @@
 import { ApiError } from './errors.ts';
-import type { Found, ImportResult, Memo, Note, NoteBlock, Theme, Video } from './shared/types.ts';
+import type { NoteDoc } from './shared/noteDoc.ts';
+import type { Found, ImportResult, Memo, Note, Theme, Video } from './shared/types.ts';
 
 export { ApiError };
 export type { Found };
@@ -26,7 +27,7 @@ export type Api = {
   patchMemo: (id: number, patch: Partial<Pick<Memo, 'timeSec' | 'body'>>) => Promise<Memo>;
   deleteMemo: (id: number) => Promise<unknown>;
   note: (videoId: number) => Promise<Note>;
-  saveNote: (videoId: number, baseRev: number, blocks: NoteBlock[]) => Promise<Note>;
+  saveNote: (videoId: number, baseRev: number, doc: NoteDoc) => Promise<Note>;
   image: (file: string) => Promise<Blob>;
   uploadImage: (image: Blob) => Promise<{ file: string }>;
   createTheme: (name: string, parentId: number | null) => Promise<Theme>;

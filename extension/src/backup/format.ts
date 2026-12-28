@@ -1,9 +1,11 @@
+import { filesIn, fromBlocks } from '../shared/noteDoc.ts';
 import type { Memo, Note } from '../shared/types.ts';
 import { ApiError } from '../errors.ts';
 import type { LibraryDb, ThemeRow, ThemeVideoRow, VideoRow } from '../store/db.ts';
 import * as read from '../store/input.ts';
 
-const FORMAT = 1;
+/** 1: ノートに書式を付けられなかった頃の形。今も読める */
+const FORMAT = 2;
 /** 自分のデータだけ。YouTubeから得たこと（題名、見られるかどうか）は入れず、戻した後に取り直す */
 export type Backup = {
   formatVersion: typeof FORMAT; exportedAt: string;
@@ -22,7 +24,7 @@ export async function readAll(db: LibraryDb, now: Date): Promise<Backup> {
   };
 }
 export const isEmpty = (b: Backup) => !b.videos.length && !b.themes.length;
-export const imagesOf = (b: Backup) => new Set(b.notes.flatMap(n => n.blocks).flatMap(x => x.kind === 'image' ? [x.file] : []));
+export const imagesOf = (b: Backup) => new Set(b.notes.flatMap(n => [...filesIn(n.doc)]));
 
 type Row = Record<string, unknown>;
 const need = (ok: unknown) => { if (!ok) throw new Error(); };
@@ -39,7 +41,8 @@ export function parseBackup(text: string): Backup {
   try { d = JSON.parse(text); } catch { d = {}; }
   if (Number(d?.formatVersion) > FORMAT) throw new ApiError('invalid', 'この控えは、このアドオンより新しい版で作られています。アドオンを新しくしてください');
   try {
-    need(d.formatVersion === FORMAT);
+    need(d.formatVersion === 1 || d.formatVersion === FORMAT);
+    const doc = (n: Row) => d.formatVersion === 1 ? fromBlocks(read.oldBlocks(n.blocks)) : read.doc(n.doc);
     const b: Backup = {
       formatVersion: FORMAT, exportedAt: date(d.exportedAt),
       videos: rows(d.videos, v => {
@@ -55,7 +58,7 @@ export function parseBackup(text: string): Backup {
       memos: rows(d.memos, m => ({
         id: id(m.id), videoId: id(m.videoId), timeSec: read.timeSec(m.timeSec), body: read.memoBody(m.body), createdAt: date(m.createdAt), updatedAt: date(m.updatedAt),
       })),
-      notes: rows(d.notes, n => ({ videoId: id(n.videoId), rev: read.rev(n.rev), blocks: read.blocks(n.blocks), updatedAt: date(n.updatedAt) })),
+      notes: rows(d.notes, n => ({ videoId: id(n.videoId), rev: read.rev(n.rev), doc: doc(n), updatedAt: date(n.updatedAt) })),
     };
     const videos = unique(b.videos.map(v => v.id)), themes = unique(b.themes.map(t => t.id));
     const top = new Set(b.themes.filter(t => t.parentId === null).map(t => t.id));

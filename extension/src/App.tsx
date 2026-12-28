@@ -41,11 +41,11 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
 };
 
 /** 整理ページ。同じタブで動画を見て戻ったときは、見ていた場所から始める */
-export function App({ Settings, footer, openVideo }: {
+export function App({ Settings, footer, openVideo, openLink }: {
   Settings: ComponentType<{ onClose: () => void }>;
   /** テーマの欄の一番下に出す */
   footer?: ReactNode;
-  openVideo: OpenVideo;
+  openVideo: OpenVideo; openLink: (url: string) => void;
 }) {
   const [from] = useState(loadPlace);
   const [hasKey, setHasKey] = useState(true);
@@ -233,7 +233,7 @@ export function App({ Settings, footer, openVideo }: {
           </SortableContext>
         </section>
         {current ? (
-          <VideoInfo key={current.id} openVideo={openVideo} tab={tab} onTab={setTab} leaving={leaving} video={current} themes={themes} allTags={allTags}
+          <VideoInfo key={current.id} openVideo={openVideo} openLink={openLink} tab={tab} onTab={setTab} leaving={leaving} video={current} themes={themes} allTags={allTags}
             onSaved={patch => {
               setAll(old => old.map(v => v.id === current.id ? { ...v, ...patch } : v));
             }} onError={fail} onMemos={() => { load().catch(fail); }}

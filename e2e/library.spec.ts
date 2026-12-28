@@ -38,8 +38,10 @@ test.describe('整理ページ', () => {
     await choose(page, 1);
     await page.getByLabel('ノートの文章').pressSequentially('左右対称の分布');
     await paste(page);
-    await page.getByLabel('画像の説明').fill('正規分布の図');
-    await page.getByRole('button', { name: '書き込む', exact: true }).click();
+    await expect(page.locator('.pic')).toBeVisible();
+    await page.keyboard.type('正規分布の図');
+    await page.locator('.pic').click();
+    await page.waitForTimeout(450);
     const r = (await page.locator('.canvas').boundingBox())!;
     await page.mouse.move(r.x + r.width * 0.1, r.y + r.height * 0.2); await page.mouse.down();
     await page.mouse.move(r.x + r.width * 0.6, r.y + r.height * 0.3, { steps: 8 }); await page.mouse.up();
@@ -47,8 +49,7 @@ test.describe('整理ページ', () => {
     await expect(page.getByText('保存しました')).toBeVisible();
     await page.reload();
     await choose(page, 1);
-    await expect(page.getByLabel('ノートの文章').first()).toHaveValue('左右対称の分布');
-    await expect(page.getByLabel('画像の説明')).toHaveValue('正規分布の図');
+    await expect(page.getByLabel('ノートの文章')).toHaveText(/^左右対称の分布.*正規分布の図$/);
     await expect(page.locator('.pic .ink path')).toHaveCount(1);
     await expect.poll(() => page.locator('.pic img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
     await page.screenshot({ path: 'test-results/ext-library.png' });
@@ -65,7 +66,8 @@ test.describe('整理ページ', () => {
     await expect(page.getByRole('alert')).toContainText('画像を読み込めませんでした');
     await page.getByLabel('ノートの文章').focus();
     await paste(page);
-    await page.getByRole('button', { name: '書き込む', exact: true }).click();
+    await page.locator('.pic').click();
+    await page.waitForTimeout(450);
     const r = (await page.locator('.canvas').boundingBox())!;
     const at = (x: number, y: number) => ({ x: r.x + r.width * x, y: r.y + r.height * y });
     const cdp = await chrome.context.newCDPSession(page);
@@ -128,7 +130,7 @@ test.describe('整理ページ', () => {
     await expect(hit).toBeVisible();
     await page.getByRole('searchbox', { name: '検索' }).fill('');
     await page.getByRole('tab', { name: '学びノート' }).click();
-    await expect(page.getByLabel('ノートの文章')).toHaveValue('最後の一行');
+    await expect(page.getByLabel('ノートの文章')).toHaveText('最後の一行');
     await page.getByRole('tab', { name: /時刻メモ/ }).click();
     await page.getByRole('button', { name: '02:05' }).click();
     await expect(page).toHaveURL(`https://www.youtube.com/watch?v=${vid(1)}&t=125s`);

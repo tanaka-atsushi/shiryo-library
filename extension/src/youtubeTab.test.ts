@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { onIconPressed, openLibraryPage, openVideo, pressIcon, youtubeTab } from './youtubeTab.ts';
+import { onIconPressed, openLibraryPage, openLink, openPicture, openVideo, pressIcon, youtubeTab } from './youtubeTab.ts';
 
 const ID = 'M7lc1UVf-VE';
 let tab: { id: number; url?: string; title?: string } | undefined;
@@ -160,5 +160,30 @@ describe('ツールバーのアイコンを押す', () => {
     hear({ iconPressed: 2 }); hear({ other: 1 }); await Promise.resolve(); await Promise.resolve(); expect(pressed).not.toHaveBeenCalled();
     hear({ iconPressed: 1 }); await vi.waitFor(() => expect(pressed).toHaveBeenCalledTimes(1));
     stop(); hear({ iconPressed: 1 }); await Promise.resolve(); await Promise.resolve(); expect(pressed).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('ノートのリンクは、見ているタブのまま開く', async () => {
+  const update = vi.fn(async () => ({})); Object.assign(chrome.tabs, { update });
+  await openLink('https://example.com/a');
+  expect(update).toHaveBeenCalledExactlyOnceWith(7, { url: 'https://example.com/a' });
+});
+
+describe('ノートの画像を別の窓で開く', () => {
+  const url = 'chrome-extension://x/picture.html', want = `${url}?video=5&file=a.png&nth=1`;
+  let open: { id: number; windowId: number }[], log: unknown[];
+  beforeEach(() => {
+    open = []; log = [];
+    const note = (name: string) => async (...a: unknown[]) => { log.push([name, ...a]); return {}; };
+    Object.assign(chrome, { runtime: { getURL: () => url }, windows: { update: note('window'), create: note('create') }, tabs: { query: async () => open, update: note('update') } });
+    for (const [k, value] of Object.entries({ availWidth: 1000, availHeight: 800, availLeft: 0, availTop: 0 })) Object.defineProperty(screen, k, { value, configurable: true });
+  });
+  test('画面に収まる大きさの窓を1つ開く', async () => {
+    await openPicture(5, 'a.png', 1);
+    expect(log).toEqual([['create', { url: want, type: 'popup', width: 920, height: 736, left: 40, top: 32 }]]);
+  });
+  test('すでに開いていれば、その窓で開き、窓を増やさない', async () => {
+    open = [{ id: 4, windowId: 6 }]; await openPicture(5, 'a.png', 1);
+    expect(log).toEqual([['update', 4, { url: want }], ['window', 6, { focused: true }]]);
   });
 });

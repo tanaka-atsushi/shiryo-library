@@ -5,4 +5,3 @@ node_modules/
 test-results/
 playwright-report/
 *.log
-/trial/note-editor.html

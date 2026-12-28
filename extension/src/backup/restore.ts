@@ -1,3 +1,4 @@
+import { isFilled } from '../shared/noteDoc.ts';
 import type { Note } from '../shared/types.ts';
 import { write, type LibraryDb } from '../store/db.ts';
 import { TYPES, detectImage } from '../store/images.ts';
@@ -44,7 +45,7 @@ export async function checkBackup(files: File[], data: File): Promise<Checked> {
 /** 今の内容をすべて置き換える。途中で失敗したら、何も変えない */
 export async function restore(db: LibraryDb, checked: Checked, now: Date): Promise<Counts> {
   const { videos, themes, themeVideos, memos, notes } = checked.backup;
-  const written = new Set(notes.filter(n => n.blocks.some(b => b.kind === 'image' || b.text.trim() !== '')).map(n => n.videoId));
+  const written = new Set(notes.filter(n => isFilled(n.doc)).map(n => n.videoId));
   await write(db, async tx => {
     // 版の番号は、内容ごとに変わるようにする。同じ番号だと、開いたままのノートの続きで、戻した内容を上書きできてしまう
     const old = new Map((await tx.objectStore('notes').getAll()).map(n => [n.videoId, n]));

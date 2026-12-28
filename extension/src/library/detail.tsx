@@ -13,7 +13,7 @@ export type DetailProps = {
   onPatch: (patch: VideoPatch) => void; onTags: (tags: string[]) => void;
   onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; onMemos: () => void;
   onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
-  tab: Tab; onTab: (tab: Tab) => void; leaving: Leaving;
+  tab: Tab; onTab: (tab: Tab) => void; leaving: Leaving; openLink: (url: string) => void;
 };
 
 export const GONE = 'この動画は、非公開になったか削除されています。自分で付けた名前、タグ、メモは残ります。';
@@ -69,7 +69,7 @@ export function Writing({ video: v, goTo, ...p }: DetailProps & { goTo: (sec: nu
       </div>
       {/* 書きかけを残すため、隠すだけにする */}
       <div hidden={p.tab !== 'note'}>
-        <NoteEditor videoId={v.id} hasNote={v.hasNote} leaving={p.leaving} getTime={getTime} goTo={goTo} onChanged={p.onMemos}
+        <NoteEditor videoId={v.id} hasNote={v.hasNote} leaving={p.leaving} openLink={p.openLink} onChanged={p.onMemos}
           onShow={() => p.onTab('note')} />
       </div>
       <div hidden={p.tab !== 'memo'}><MemoPanel videoId={v.id} goTo={goTo} onChanged={p.onMemos} getTime={getTime} /></div>

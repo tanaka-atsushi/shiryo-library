@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
-import { COLORS, WIDTHS } from '../extension/src/shared/ink.ts';
-import type { Stroke } from '../extension/src/shared/types.ts';
-import { toImagePoint } from '../extension/src/ink/geometry.ts';
-import { InkLayer } from '../extension/src/ink/InkLayer.tsx';
-import { useInk } from '../extension/src/ink/useInk.ts';
+import { COLORS, WIDTHS } from '../shared/ink.ts';
+import type { Stroke } from '../shared/types.ts';
+import { toImagePoint } from './geometry.ts';
+import { InkLayer } from './InkLayer.tsx';
+import { useInk } from './useInk.ts';
 
 const TOOLS = { marker: 'マーカー', pen: 'ペン', eraser: '消しゴム', hand: '動かす' };
 type Tool = keyof typeof TOOLS;
@@ -13,8 +13,8 @@ let lastChoice: Choice = { tool: 'marker', pen: { color: COLORS.赤!, width: 1 }
 const MAX_ZOOM = 6;
 
 /** 画像を画面いっぱいに出し、そのまま書き込めるようにする */
-export function Viewer({ url, ratio, first, onChange, onDelete, onClose }: {
-  url: string | undefined; ratio: number; first: Stroke[]; onChange: (ink: Stroke[]) => void; onDelete: () => void; onClose: () => void;
+export function Viewer({ url, ratio, first, problem, onChange, onDelete, onClose }: {
+  url: string | undefined; ratio: number; first: Stroke[]; problem?: string; onChange: (ink: Stroke[]) => void; onDelete: () => void; onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null), area = useRef<HTMLDivElement>(null), canvas = useRef<HTMLDivElement>(null);
   const [choice, setChoice] = useState(lastChoice);
@@ -56,7 +56,7 @@ export function Viewer({ url, ratio, first, onChange, onDelete, onClose }: {
     if (e.button !== 0 || pointer.current !== null || performance.now() - openedAt < 400) return;
     e.preventDefault();
     pointer.current = e.pointerId;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     grabbed.current = { x: e.clientX, y: e.clientY };
     if (tool === 'eraser') ink.eraseAt(point(e));
     else if (tool !== 'hand') ink.begin({ tool, color: choice[tool].color, width: WIDTHS[tool][choice[tool].width]! }, point(e));
@@ -69,7 +69,7 @@ export function Viewer({ url, ratio, first, onChange, onDelete, onClose }: {
       return;
     }
     // 速く動かすと、1回の知らせに途中の位置がまとまって入る
-    const all = e.nativeEvent.getCoalescedEvents();
+    const all = e.nativeEvent.getCoalescedEvents?.() ?? [];
     for (const x of all.length ? all : [e.nativeEvent]) if (tool === 'eraser') ink.eraseAt(point(x)); else ink.extend(point(x), e.shiftKey);
   }
   function up(e: PointerEvent<HTMLDivElement>) {
@@ -120,6 +120,7 @@ export function Viewer({ url, ratio, first, onChange, onDelete, onClose }: {
           <button className="primary" autoFocus onClick={() => dialog.current!.close()}>完了</button>
         </div>
       </div>
+      {problem && <p role="alert" className="problem">{problem}</p>}
       <div className="area" ref={area}>
         <div className={`canvas ${tool}`} ref={canvas} style={{ aspectRatio: `1 / ${ratio}`, width: `calc(min(100cqw, 100cqh / ${ratio}) * ${zoom})` }}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>

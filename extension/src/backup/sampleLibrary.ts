@@ -1,11 +1,10 @@
-import type { NoteBlock } from '../shared/types.ts';
 import type { LibraryDb } from '../store/db.ts';
 import { saveImage } from '../store/images.ts';
 import { createMemo } from '../store/memos.ts';
 import { saveNote } from '../store/notes.ts';
 import { addToTheme, createTheme, reorderTheme } from '../store/themes.ts';
 import { insertVideo, putMeta, reorderVideos, setTags, updateVideo } from '../store/videos.ts';
-import { NOW, images, metaAt, vid } from '../testing.ts';
+import { NOW, images, metaAt, mixedDoc, pictureNode, vid } from '../testing.ts';
 
 /** 順番、タグ、メモ、画像と書き込みのあるノートがそろった、テスト用のライブラリ。画像の名前を返す */
 export async function fill(db: LibraryDb): Promise<string> {
@@ -21,11 +20,9 @@ export async function fill(db: LibraryDb): Promise<string> {
   await createMemo(db, 1, { timeSec: 80, body: '時刻のあるメモ' }, NOW);
   await createMemo(db, 1, { timeSec: null, body: '全体のメモ' }, NOW);
   const { file } = await saveImage(db, new Blob([images.png(300)]), NOW);
-  const blocks: NoteBlock[] = [
-    { id: 'a', kind: 'text', text: '左右対称' },
-    { id: 'b', kind: 'image', file, ratio: 0.5, timeSec: 75, caption: '図', ink: [{ tool: 'pen', color: '#e0263c', width: 6, points: [[1, 2], [30, 40]] }] },
-  ];
-  await saveNote(db, 1, 0, blocks, NOW);
+  await saveNote(db, 1, 0, mixedDoc(
+    { type: 'paragraph', content: [{ type: 'text', text: '左右', marks: [{ type: 'bold' }] }, { type: 'text', text: '対称' }] },
+    pictureNode(file, [{ tool: 'pen', color: '#e0263c', width: 6, points: [[1, 2], [30, 40]] }]), '図'), NOW);
   return file;
 }
 

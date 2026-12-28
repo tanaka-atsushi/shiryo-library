@@ -16,7 +16,8 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   await page.locator('.item .open').click();
   await page.getByLabel('ノートの文章').fill('左右対称の分布');
   await paste(page);
-  await page.getByLabel('画像の説明').fill('正規分布の図');
+  await expect(page.locator('.pic')).toBeVisible();
+  await page.keyboard.type('正規分布の図');
   await expect(page.getByText('保存しました')).toBeVisible();
   await page.getByRole('tab', { name: /時刻メモ/ }).click();
   await page.getByLabel('メモの時刻').fill('2:05');
@@ -67,14 +68,14 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   await expect(page.getByText(/控えから戻しました/)).toBeVisible();
   await page.getByRole('button', { name: '閉じる' }).click();
   await page.locator('.item .open').click();
-  await expect(page.getByLabel('ノートの文章').first()).toHaveValue('左右対称の分布');
+  await expect(page.getByLabel('ノートの文章')).toHaveText(/^左右対称の分布.*正規分布の図$/);
   await expect.poll(() => page.locator('.pic img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(640);
   await page.getByRole('tab', { name: /時刻メモ/ }).click();
   await expect(page.getByRole('button', { name: '02:05' })).toBeVisible();
 
   // ノートを開いたまま、もう一度戻す。画面のノートも戻り、続きを書いても食い違わない
   await page.getByRole('tab', { name: /学びノート/ }).click();
-  const note = page.getByLabel('ノートの文章').first();
+  const note = page.getByLabel('ノートの文章');
   await note.fill('戻すと消える文');
   await expect(page.getByText('保存しました')).toBeVisible();
   await page.getByRole('button', { name: '設定', exact: true }).click();
@@ -89,7 +90,7 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   await page.getByRole('button', { name: '置き換える' }).click();
   await expect(page.getByText(/控えから戻しました/)).toBeVisible();
   await page.getByRole('button', { name: '閉じる' }).click();
-  await expect(note).toHaveValue('左右対称の分布');
+  await expect(note).toHaveText(/^左右対称の分布.*正規分布の図$/);
   await note.fill('戻した後の続き');
   await expect(page.getByText('保存しました')).toBeVisible();
   await chrome.context.close();

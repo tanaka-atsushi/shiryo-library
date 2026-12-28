@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type, written } from './note/fieldTesting.ts';
+import { textDoc } from './testing.ts';
 import type { ImportResult, Note, Theme, Video } from './shared/types.ts';
 import { ApiError, api, type Api } from './api.ts';
 import { App } from './App.tsx';
@@ -12,7 +14,7 @@ let videos: Video[], themes: Theme[], hasKey: boolean, sent: unknown[][];
 const user = userEvent.setup(), openVideo = vi.fn();
 const result = (over: Partial<ImportResult> = {}): ImportResult =>
   ({ added: 3, existing: 1, unavailable: 1, videoIds: [1], stopped: null, ...over });
-const note = (videoId: number): Note => ({ videoId, rev: 0, blocks: [{ id: 'a', kind: 'text', text: '' }], updatedAt: '' });
+const note = (videoId: number): Note => ({ videoId, rev: 0, doc: textDoc(''), updatedAt: '' });
 
 beforeEach(() => {
   sessionStorage.clear(); openVideo.mockReset();
@@ -22,7 +24,7 @@ beforeEach(() => {
   const replies: Partial<Api> = {
     status: async () => ({ hasKey }), themes: async () => themes, videos: async () => videos, memos: async () => [], search: async () => [],
     order: async theme => videos.filter(v => v.themeIds.includes(theme)).map(v => v.id),
-    note: async id => note(id), saveNote: async (videoId, rev, blocks) => ({ videoId, rev: rev + 1, blocks, updatedAt: '' }),
+    note: async id => note(id), saveNote: async (videoId, rev, doc) => ({ videoId, rev: rev + 1, doc, updatedAt: '' }),
     importUrl: async () => result(),
   };
   // 書き込みは、頼んだ順にsentへ残す
@@ -36,7 +38,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const Settings = (p: { onClose: () => void }) => <button onClick={p.onClose}>設定を閉じる</button>;
-const show = () => render(<App Settings={Settings} openVideo={openVideo} />);
+const show = () => render(<App Settings={Settings} openVideo={openVideo} openLink={() => {}} />);
 const open = async () => { show(); await screen.findByRole('button', { name: /二本目/ }); };
 async function submit(url: string) {
   await user.click(screen.getByRole('button', { name: 'URLを追加' }));
@@ -211,20 +213,20 @@ describe('学びノート', () => {
   test('書いてすぐ別の動画へ移っても、保存してから移る', async () => {
     await open();
     await user.click(screen.getByRole('button', { name: /二本目/ }));
-    await user.type(await screen.findByLabelText('ノートの文章'), '学び');
+    await screen.findByLabelText('ノートの文章'); type('学び');
     await user.click(screen.getByRole('button', { name: /統計学の基礎/ }));
     await vi.waitFor(() => expect(title()).toHaveTextContent('統計学の基礎'));
-    expect(sent.find(s => s[0] === 'saveNote')).toMatchObject(['saveNote', 2, 0, [{ text: '学び' }]]);
+    expect(sent.find(s => s[0] === 'saveNote')).toMatchObject(['saveNote', 2, 0, textDoc('学び')]);
   });
   test('保存できなければ移らずに知らせ、入力を残す', async () => {
     await open();
     await user.click(screen.getByRole('button', { name: /二本目/ }));
-    await user.type(await screen.findByLabelText('ノートの文章'), '学び');
+    await screen.findByLabelText('ノートの文章'); type('学び');
     vi.mocked(api.saveNote).mockRejectedValue(new ApiError('internal', 'x'));
     await user.click(screen.getByRole('button', { name: /統計学の基礎/ }));
     expect(await screen.findByText(/学びノートを保存できていないため/)).toBeVisible();
     expect(title()).toHaveTextContent('二本目');
-    expect(screen.getByLabelText('ノートの文章')).toHaveValue('学び');
+    expect(written()).toBe('学び');
   });
 });
 test('開いているテーマをもう一度押しても、一覧が消えない', async () => {

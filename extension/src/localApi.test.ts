@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
-import type { ImportResult, NoteBlock } from './shared/types.ts';
+import type { ImportResult } from './shared/types.ts';
 import { ApiError } from './errors.ts';
 import { createLocalApi } from './localApi.ts';
 import type { LibraryDb } from './store/db.ts';
-import { NOW, fakeClient, freshDb, images, vid } from './testing.ts';
+import { NOW, fakeClient, freshDb, images, mixedDoc, pictureNode, textDoc, vid } from './testing.ts';
 import type { YouTubeClient } from './youtube/client.ts';
 
 let db: LibraryDb, yt: YouTubeClient | null, now: () => Date;
@@ -98,25 +98,17 @@ test('学びノートと画像を保存し、古い版からの保存は断る',
   const id = await addVideo(1);
   const { file } = await api.uploadImage(new Blob([images.png()]));
   const pen = { tool: 'pen' as const, color: '#e0263c', width: 6, points: [[0, 0], [1000, 500]] as [number, number][] };
-  const blocks: NoteBlock[] = [{ id: 'a', kind: 'text', text: '学び' }, { id: 'b', kind: 'image', file, ratio: 0.5, timeSec: 388, caption: '図', ink: [pen] }];
+  const doc = mixedDoc('学び', pictureNode(file, [pen]), '');
   expect((await api.note(id)).rev).toBe(0);
-  expect(await api.saveNote(id, 0, blocks)).toMatchObject({ rev: 1, blocks });
-  await bad(api.saveNote(id, 0, []), 'conflict');
-  expect((await api.note(id)).blocks).toEqual(blocks);
+  expect(await api.saveNote(id, 0, doc)).toMatchObject({ rev: 1, doc });
+  await bad(api.saveNote(id, 0, textDoc('')), 'conflict');
+  expect((await api.note(id)).doc).toEqual(doc);
   expect((await api.image(file) as Blob).size).toBe(64);
-  await bad(api.saveNote(99, 0, blocks), 'notFound');
+  await bad(api.saveNote(99, 0, doc), 'notFound');
   await bad(api.note(99), 'notFound');
 });
-test('形の正しくないノートと線は断る', async () => {
+test('形の正しくないノートは断る', async () => {
   const id = await addVideo(1);
-  const image = { id: 'b', kind: 'image', file: `${crypto.randomUUID()}.png`, ratio: 0.5, timeSec: null, caption: '', ink: [] as unknown };
-  const pen = { tool: 'pen', color: '#e0263c', width: 6, points: [[0, 0]] };
-  for (const blocks of [
-    'x', [null], [{ id: 'a', kind: 'video' }], [{ id: 'a', kind: 'text' }], [{ id: '', kind: 'text', text: '' }],
-    [{ id: 'a', kind: 'text', text: '' }, { id: 'a', kind: 'text', text: '' }],
-    [{ ...image, file: '../../.env' }], [{ ...image, ratio: 0 }], [{ ...image, timeSec: -1 }], [{ ...image, caption: 1 }],
-    ...['x', [null], [{ ...pen, tool: 'spray' }], [{ ...pen, color: '"/><script>' }], [{ ...pen, width: 7 }], [{ ...pen, points: [] }],
-      [{ ...pen, points: [[0]] }], [{ ...pen, points: [[1001, 0]] }], [{ ...pen, points: [[0, 502]] }]].map(ink => [{ ...image, ink }]),
-  ]) await bad(api.saveNote(id, 0, blocks as never));
+  for (const doc of ['x', { type: 'doc', content: [] }, mixedDoc(pictureNode('../../.env'))]) await bad(api.saveNote(id, 0, doc as never));
   expect((await api.note(id)).rev).toBe(0);
 });

@@ -88,7 +88,7 @@ export function createLocalApi({ db, yt, now }: LocalDeps): Api {
     }),
     deleteMemo: id => guard(() => memos.deleteMemo(db, id)),
     note: id => guard(async () => { await video(db, id); return notes.getNote(db, id); }),
-    saveNote: (id, baseRev, blocks) => guard(async () => notes.saveNote(db, id, read.rev(baseRev), read.blocks(blocks), now())),
+    saveNote: (id, baseRev, doc) => guard(async () => notes.saveNote(db, id, read.rev(baseRev), read.doc(doc), now())),
     search: (q, list) => guard(async () => searchVideos(db, list, read.text(q, '検索の語'), now())),
     image: file => guard(() => readImage(db, file)),
     uploadImage: image => guard(() => saveImage(db, image, now())),

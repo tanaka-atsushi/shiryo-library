@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { NOW, freshDb, images, vid } from '../testing.ts';
+import { NOW, freshDb, images, mixedDoc, pictureNode, textDoc, vid } from '../testing.ts';
 import type { LibraryDb } from './db.ts';
 import { cleanOrphans, detectImage, readImage, saveImage } from './images.ts';
 import { saveNote } from './notes.ts';
@@ -35,19 +35,19 @@ test('ない画像は、見つからないと伝える', async () =>
 test('使われていない画像は24時間後に消し、使っている画像は残す', async () => {
   const used = (await saveImage(db, blob(images.png()), NOW)).file;
   await saveImage(db, blob(images.jpg()), NOW);
-  await saveNote(db, 1, 0, [{ id: 'a', kind: 'image', file: used, ratio: 1, timeSec: null, caption: '', ink: [] }], NOW);
+  await saveNote(db, 1, 0, mixedDoc(pictureNode(used), ''), NOW);
   expect(await cleanOrphans(db, hoursLater(23), new Set())).toBe(0);
   expect(await cleanOrphans(db, hoursLater(25), new Set())).toBe(1);
   expect(await db.getAllKeys('images')).toEqual([used]);
 });
 test('長く使っていた画像も、外してから24時間は、元に戻せるように残す', async () => {
   const { file } = await saveImage(db, blob(images.png()), NOW);
-  const block = { id: 'a', kind: 'image' as const, file, ratio: 1, timeSec: null, caption: '', ink: [] };
-  await saveNote(db, 1, 0, [block], NOW);
-  await saveNote(db, 1, 1, [], hoursLater(1000));
+  const using = mixedDoc(pictureNode(file), ''), empty = textDoc('');
+  await saveNote(db, 1, 0, using, NOW);
+  await saveNote(db, 1, 1, empty, hoursLater(1000));
   expect(await cleanOrphans(db, hoursLater(1023), new Set())).toBe(0);
-  await saveNote(db, 1, 2, [block], hoursLater(1023)); // 元に戻す
-  await saveNote(db, 1, 3, [], hoursLater(2000));
+  await saveNote(db, 1, 2, using, hoursLater(1023)); // 元に戻す
+  await saveNote(db, 1, 3, empty, hoursLater(2000));
   expect(await cleanOrphans(db, hoursLater(2023), new Set())).toBe(0); // 前に外した日時は引き継がない
   expect(await cleanOrphans(db, hoursLater(2025), new Set())).toBe(1);
 });

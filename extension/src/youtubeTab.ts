@@ -65,6 +65,27 @@ export async function openVideo(youtubeId: string, sec: number): Promise<void> {
   await chrome.tabs.update(here.id!, { url: `https://www.youtube.com/watch?v=${youtubeId}${at ? `&t=${at}s` : ''}` });
 }
 
+/** ノートのリンクを、見ているタブのまま開く。元のページへは、Chromeの「戻る」で帰れる */
+export async function openLink(url: string): Promise<void> {
+  const [here] = await chrome.tabs.query({ active: true, currentWindow: true });
+  await chrome.tabs.update(here!.id!, { url });
+}
+
+/** ノートの画像を、横のパネルより大きい別の窓で開く。窓は1つだけを使い回し、増やさない */
+export async function openPicture(videoId: number, file: string, nth: number): Promise<void> {
+  const page = chrome.runtime.getURL('picture.html');
+  const url = `${page}?${new URLSearchParams({ video: String(videoId), file, nth: String(nth) })}`;
+  const [open] = await chrome.tabs.query({ url: `${page}*` });
+  if (open) {
+    await chrome.tabs.update(open.id!, { url });
+    await chrome.windows.update(open.windowId, { focused: true });
+    return;
+  }
+  const { availWidth: w, availHeight: h, availLeft = 0, availTop = 0 } = screen as Screen & { availLeft?: number; availTop?: number };
+  const part = (n: number, by: number) => Math.round(n * by);
+  await chrome.windows.create({ url, type: 'popup', width: part(w, .92), height: part(h, .92), left: availLeft + part(w, .04), top: availTop + part(h, .04) });
+}
+
 /**
  * 見ているタブのまま整理ページへ移る。タブは増やさない。
  * YouTubeのほかを見ていて、整理ページがすでに開いていれば、そのタブへ移る

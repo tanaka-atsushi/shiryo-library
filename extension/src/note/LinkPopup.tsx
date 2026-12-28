@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { getMarkRange, type Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { useEditorState } from '@tiptap/react';
+import { isWeb } from '../shared/look.ts';
 
-export const isWeb = (url: string) => /^https?:\/\//i.test(url);
 /** 入力されたリンク先を整える。開けない形ならnull */
 export function toLink(text: string): string | null {
   const t = text.trim();

@@ -1,11 +1,11 @@
 import { Extension, type Editor } from '@tiptap/core';
 import type { Node as Block, ResolvedPos } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, type Transaction } from '@tiptap/pm/state';
+import { MAX_INDENT } from '../shared/look.ts';
 
-const MAX = 8;
 const LISTS = ['bulletList', 'orderedList'];
 const isList = (n: Block) => LISTS.includes(n.type.name);
-const clamp = (n: number) => Math.min(MAX, Math.max(0, Math.trunc(n) || 0));
+const clamp = (n: number) => Math.min(MAX_INDENT, Math.max(0, Math.trunc(n) || 0));
 
 const shift = (tr: Transaction, pos: number, by: number) => {
   const n = tr.doc.nodeAt(pos)!, next = clamp(n.attrs.indent + by);

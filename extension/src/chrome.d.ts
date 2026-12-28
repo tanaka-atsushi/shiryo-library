@@ -21,6 +21,7 @@ declare namespace chrome {
   namespace windows {
     function getCurrent(): Promise<{ id?: number }>;
     function update(id: number, o: { focused: boolean }): Promise<unknown>;
+    function create(o: { url: string; type: 'popup'; width: number; height: number; left: number; top: number }): Promise<unknown>;
   }
   namespace scripting {
     function executeScript<A extends unknown[], R>(o: { target: { tabId: number }; func: (...args: A) => R; args: A }): Promise<{ result?: R }[]>;

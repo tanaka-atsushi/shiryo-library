@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import type { LibraryDb } from './db.ts';
-import { NOW, freshDb, daysAgo, metaAt, vid } from '../testing.ts';
+import { NOW, freshDb, daysAgo, metaAt, textDoc, vid } from '../testing.ts';
 import { createMemo } from './memos.ts';
 import { saveNote } from './notes.ts';
 import { addToTheme, createTheme } from './themes.ts';
@@ -80,7 +80,7 @@ test('タグは1本に100個まで。すでに超えている動画では、減�
 test('削除すると、ひも付く行も消える', async () => {
   await putMeta(db, 1, metaAt(NOW)); await setTags(db, 1, ['a']);
   const t = (await createTheme(db, '研究', null)).id; await addToTheme(db, t, [1]);
-  await createMemo(db, 1, { timeSec: 1, body: 'x' }, NOW); await saveNote(db, 1, 0, [], NOW);
+  await createMemo(db, 1, { timeSec: 1, body: 'x' }, NOW); await saveNote(db, 1, 0, textDoc(''), NOW);
   await deleteVideo(db, 1);
   expect(await getVideo(db, 1, NOW)).toBeNull();
   expect(await Promise.all((['meta', 'themeVideos', 'memos', 'notes'] as const).map(s => db.count(s)))).toEqual([0, 0, 0, 0]);

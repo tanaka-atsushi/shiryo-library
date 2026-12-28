@@ -44,7 +44,7 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await expect(youtube).toHaveURL(libraryUrl(chrome));
   await expect(youtube.locator('.item')).toContainText('視聴中');
   await youtube.locator('.item .open').click();
-  await expect(youtube.getByLabel('ノートの文章')).toHaveValue(/左右対称.*最後の一行。/);
+  await expect(youtube.getByLabel('ノートの文章')).toHaveText(/左右対称.*最後の一行。/);
   await youtube.screenshot({ path: 'test-results/ext-after-close.png' });
   await youtube.getByRole('button', { name: 'YouTubeで見る' }).click();
   // 閉じる間際の再生位置から続きを見られる
@@ -53,7 +53,7 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await expect.poll(again.text).toContain('ここが要点');
   await again.click('整理ページを開く');
   await expect.poll(again.isOpen).toBe(false);
-  await expect(youtube.getByLabel('ノートの文章')).toHaveValue(/最後の一行。/); // 選んでいた動画のまま
+  await expect(youtube.getByLabel('ノートの文章')).toHaveText(/最後の一行。/); // 選んでいた動画のまま
   expect(chrome.context.pages().length).toBe(pages);
 });
 test('タブを移ると、見ているタブに合わせて変わる。動画でないページからも、同じタブで整理ページへ移る', async () => {
@@ -75,31 +75,59 @@ test('YouTubeの情報を1日1回更新する予約が入る', async () => {
   const worker = chrome.context.serviceWorkers()[0] ?? await chrome.context.waitForEvent('serviceworker');
   await expect.poll(() => worker.evaluate(async () => (await (globalThis as any).chrome.alarms.get('refresh'))?.periodInMinutes)).toBe(1440);
 });
-test('狭いパネルでも、画像を貼って書き込める。書きかけのメモは、パネルが閉じても残る', async () => {
+test('パネルで押した画像は、別の窓で大きく開いて書き込める。書きかけのメモは、パネルが閉じても残る', async () => {
   const library = await enterKey(chrome);
   await library.close();
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(3)}`);
   const panel = await openPanel(chrome, youtube);
   await expect.poll(panel.text).toContain('ライブラリに追加');
   await panel.click('ライブラリに追加');
-  await expect.poll(() => panel.count('.note textarea')).toBe(1);
+  await expect.poll(() => panel.count('.rich')).toBe(1);
+  await panel.note('図の前の文');
   await panel.paste();
   await expect.poll(() => panel.count('.note figure')).toBe(1);
-  await expect.poll(panel.text).toContain('01:15');
-  await panel.click('書き込む');
-  await expect.poll(() => panel.count('.canvas')).toBe(1);
-  await panel.draw();
-  await panel.shoot('test-results/panel-ink.png');
+  for (const n of [2, 3]) { await panel.paste(); await expect.poll(() => panel.count('.note figure')).toBe(n); }
   expect(await panel.overflow()).toBe(0);
-  await panel.click('完了');
-  await expect.poll(() => panel.count('.pic .ink path')).toBe(1);
+  const pages = chrome.context.pages().length;
+  const opened = chrome.context.waitForEvent('page');
+  await panel.press('.pic');
+  const scrolled = await panel.scrolled();
+  expect(scrolled).toBeGreaterThan(0);
+  const big = await opened;
+  await expect(big.locator('.canvas img')).toBeVisible();
+  const kind = () => big.evaluate(async () => (await (globalThis as any).chrome.windows.getCurrent()).type);
+  expect(await kind()).toBe('popup');
+  await big.waitForTimeout(450); // 開いた直後の1回は、ダブルクリックの続きとして描かない
+  const r = (await big.locator('.canvas').boundingBox())!;
+  expect(r.width).toBeGreaterThan(700);
+  const draw = async (y: number) => {
+    await big.mouse.move(r.x + r.width * .2, r.y + r.height * y); await big.mouse.down();
+    await big.mouse.move(r.x + r.width * .8, r.y + r.height * y, { steps: 5 }); await big.mouse.up();
+  };
+  await draw(.3);
+  await expect.poll(() => panel.count('.pic .ink path')).toBe(1); // 閉じる前でも、パネルに出る
+  expect(await panel.scrolled()).toBe(scrolled); // 見ていた所は動かない
+  await big.screenshot({ path: 'test-results/picture-window.png' });
+  await panel.press('.pic'); // もう一度押しても、窓は増えない
+  await expect(big.locator('.canvas path')).toHaveCount(1);
+  expect(chrome.context.pages().length).toBe(pages + 1);
+  await big.waitForTimeout(500);
+  await draw(.6);
+  const closed = big.waitForEvent('close');
+  await big.getByRole('button', { name: '完了' }).click().catch(() => {}); // 押すと窓ごと閉じる
+  await closed;
+  await expect.poll(() => panel.count('.pic .ink path')).toBe(2);
+  expect(chrome.context.pages().length).toBe(pages);
+  await panel.note('図の後の文');
+  await expect.poll(panel.text).toContain('保存しました');
   await panel.write('途中のメモ');
   await panel.shoot('test-results/panel-image.png');
   await panel.click('整理ページを開く');
   await expect.poll(panel.isOpen).toBe(false);
   await youtube.goBack();
   const again = await openPanel(chrome, youtube);
-  await expect.poll(() => again.count('.pic .ink path')).toBe(1);
+  await expect.poll(() => again.count('.pic .ink path')).toBe(2);
+  expect(await again.noteText()).toMatch(/図の前の文[^]*図の後の文/);
   expect(await again.memo()).toBe('途中のメモ');
 });
 test('アイコンを押すと、動画ではパネルが開閉し、それ以外では同じタブで整理ページが出る', async () => {

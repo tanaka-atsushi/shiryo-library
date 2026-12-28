@@ -2,9 +2,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ImportResult, Video } from './shared/types.ts';
 import { ApiError, api } from './api.ts';
-import { picture } from './note/picture.ts';
+import { type, written } from './note/fieldTesting.ts';
 import { announceToAll } from './store/changes.ts';
 import { Panel } from './Panel.tsx';
+import { mixedDoc, pictureNode, textDoc } from './testing.ts';
 import type { Watching } from './youtubeTab.ts';
 
 const ID = 'M7lc1UVf-VE';
@@ -12,11 +13,11 @@ const saved = { id: 5, youtubeId: ID, customName: '自分の名前', meta: null,
 const done: ImportResult = { added: 1, existing: 0, unavailable: 0, videoIds: [5], stopped: null };
 let page: Watching | null, library: Video[];
 const youtube = { read: vi.fn(async () => page), seek: vi.fn(async () => {}) };
-const openLibraryPage = vi.fn();
+const openLibraryPage = vi.fn(), openPicture = vi.fn();
 let pressIcon = () => {};
 const onIcon = (fn: () => void) => { pressIcon = fn; return () => {}; };
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-const show = async () => { render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} onIcon={onIcon} />); await wait(600); };
+const show = async () => { render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} openLink={() => {}} openPicture={openPicture} onIcon={onIcon} />); await wait(600); };
 const click = async (name: string) => { fireEvent.click(screen.getByRole('button', { name })); await wait(600); };
 
 beforeEach(() => {
@@ -26,8 +27,8 @@ beforeEach(() => {
   vi.spyOn(api, 'videos').mockImplementation(async () => library);
   localStorage.clear();
   vi.spyOn(api, 'memos').mockResolvedValue([]);
-  vi.spyOn(api, 'note').mockImplementation(async videoId => ({ videoId, rev: 0, updatedAt: '', blocks: [{ id: 'a', kind: 'text', text: '' }] }));
-  vi.spyOn(api, 'saveNote').mockImplementation(async (videoId, rev, blocks) => ({ videoId, rev: rev + 1, blocks, updatedAt: '' }));
+  vi.spyOn(api, 'note').mockImplementation(async videoId => ({ videoId, rev: 0, updatedAt: '', doc: textDoc('') }));
+  vi.spyOn(api, 'saveNote').mockImplementation(async (videoId, rev, doc) => ({ videoId, rev: rev + 1, doc, updatedAt: '' }));
   vi.spyOn(api, 'addMemo').mockImplementation(async (videoId, m) => ({ id: 9, videoId, ...m, createdAt: '', updatedAt: '' }));
   vi.spyOn(api, 'importUrl').mockImplementation(async () => { library = [saved]; return done; });
 });
@@ -84,7 +85,7 @@ test('保存した内容を読めなければ知らせ、もう一度読める',
 });
 test('整理ページでの追加と削除に合わせて変わる', async () => {
   vi.useRealTimers(); library = [];
-  render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} onIcon={onIcon} />);
+  render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} openLink={() => {}} openPicture={openPicture} onIcon={onIcon} />);
   await screen.findByRole('button', { name: 'ライブラリに追加' });
   library = [saved]; announceToAll();
   expect(await screen.findByLabelText('メモ')).toBeInTheDocument();
@@ -134,35 +135,32 @@ test('「メモを追加」のすぐ下に、学びノートを書ける', async
   const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
   expect(after(screen.getByRole('button', { name: 'メモを追加' }), note)).toBe(true);
   expect(after(note, screen.getByText('前のメモ'))).toBe(true);
-  fireEvent.change(note, { target: { value: '学び' } }); await wait(1000);
-  expect(api.saveNote).toHaveBeenCalledWith(5, 0, [{ id: 'a', kind: 'text', text: '学び' }]);
+  type('学び'); await wait(1000);
+  expect(api.saveNote).toHaveBeenCalledWith(5, 0, textDoc('学び'));
 });
-test('貼った画像に、今の再生時刻が付く', async () => {
-  vi.spyOn(picture, 'ratio').mockResolvedValue(0.5);
-  vi.spyOn(api, 'uploadImage').mockResolvedValue({ file: 'x.png' });
+test('貼った画像を押すと、別の窓で大きく開く', async () => {
+  const file = '00000001-0000-4000-8000-000000000000.png';
+  vi.mocked(api.note).mockImplementation(async videoId => ({ videoId, rev: 1, updatedAt: '', doc: mixedDoc(pictureNode(file), '') }));
   vi.spyOn(api, 'image').mockReturnValue(new Promise(() => {}));
-  await show();
-  const e = new Event('paste', { bubbles: true, cancelable: true });
-  Object.assign(e, { clipboardData: { files: [new File(['x'], 'a.png', { type: 'image/png' })], getData: () => '' } });
-  await act(async () => { document.body.dispatchEvent(e); }); await wait(1000);
-  expect(vi.mocked(api.saveNote).mock.lastCall![2]).toContainEqual(expect.objectContaining({ kind: 'image', timeSec: 75 }));
+  await show(); fireEvent.click(document.querySelector('.pic')!); await wait(0);
+  expect(openPicture).toHaveBeenCalledExactlyOnceWith(5, file, 0);
 });
 test('書いてすぐ別の動画へ移っても、元の動画のノートに保存する', async () => {
   await show();
-  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '移る直前' } });
+  type('移る直前');
   page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: 1, playing: false, ended: false }; await wait(600);
-  expect(vi.mocked(api.saveNote).mock.calls).toEqual([[5, 0, [{ id: 'a', kind: 'text', text: '移る直前' }]]]);
-  expect(screen.getByLabelText('ノートの文章')).toHaveValue('');
+  expect(vi.mocked(api.saveNote).mock.calls).toEqual([[5, 0, textDoc('移る直前')]]);
+  expect(written()).toBe('');
 });
 test('整理ページへは、書きかけを保存し終えてから移る。保存できなければ、移らずに知らせる', async () => {
   await show(); openLibraryPage.mockClear();
   let done!: () => void;
-  vi.mocked(api.saveNote).mockImplementationOnce((videoId, rev, blocks) => new Promise(ok => { done = () => ok({ videoId, rev: rev + 1, blocks, updatedAt: '' }); }));
-  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '直前' } });
+  vi.mocked(api.saveNote).mockImplementationOnce((videoId, rev, doc) => new Promise(ok => { done = () => ok({ videoId, rev: rev + 1, doc, updatedAt: '' }); }));
+  type('直前');
   await click('整理ページを開く'); expect(openLibraryPage).not.toHaveBeenCalled();
   await act(async () => done()); expect(openLibraryPage).toHaveBeenCalledTimes(1);
   vi.mocked(api.saveNote).mockRejectedValue(new Error());
-  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '失敗' } });
+  type('失敗');
   await click('整理ページを開く'); expect(openLibraryPage).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/学びノートを保存できていない/)).toBeVisible();
 });
@@ -179,12 +177,12 @@ test('アイコンをもう一度押すと、書きかけを保存し終えて�
   const close = vi.spyOn(window, 'close').mockImplementation(() => {});
   await show();
   let done!: () => void;
-  vi.mocked(api.saveNote).mockImplementationOnce((videoId, rev, blocks) => new Promise(ok => { done = () => ok({ videoId, rev: rev + 1, blocks, updatedAt: '' }); }));
-  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '直前' } });
+  vi.mocked(api.saveNote).mockImplementationOnce((videoId, rev, doc) => new Promise(ok => { done = () => ok({ videoId, rev: rev + 1, doc, updatedAt: '' }); }));
+  type('直前');
   await act(async () => pressIcon()); expect(close).not.toHaveBeenCalled();
   await act(async () => done()); expect(close).toHaveBeenCalledTimes(1);
   vi.mocked(api.saveNote).mockRejectedValue(new Error());
-  fireEvent.change(screen.getByLabelText('ノートの文章'), { target: { value: '失敗' } });
+  type('失敗');
   await act(async () => pressIcon()); expect(close).toHaveBeenCalledTimes(1);
   expect(screen.getByText(/学びノートを保存できていない/)).toBeVisible();
 });

@@ -12,7 +12,8 @@ const POLL = 500;
 type Finish = RefObject<(() => Promise<void>) | null>;
 
 /** 見ているタブの動画を追いかける */
-export function Panel({ youtube, openLibraryPage, onIcon }: {
+type NoteLinks = { openLink: (url: string) => void; openPicture: (videoId: number, file: string, nth: number) => void };
+export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks & {
   youtube: YouTubeTab; openLibraryPage: () => void;
   /** パネルを開いたままアイコンが押されたら呼ぶ。返り値で取り消す */
   onIcon: (pressed: () => void) => () => void;
@@ -48,7 +49,7 @@ export function Panel({ youtube, openLibraryPage, onIcon }: {
   useEffect(() => onIcon(() => { leave(() => window.close()); }), []);
   return (
     <main className="panel">
-      {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} leaving={leaving} finish={finish} />
+      {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} leaving={leaving} finish={finish} {...links} />
         : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
       {stay && <p role="alert" className="problem stay">{stay}</p>}
       <button className="second to-library" onClick={() => leave(openLibraryPage)}>整理ページを開く</button>
@@ -62,7 +63,7 @@ function Record(p: { video: Video; page: Watching; onSaved: (patch: VideoPatch) 
   return null;
 }
 
-function OnVideo({ page, youtube, leaving, finish }: { page: Watching; youtube: YouTubeTab; leaving: Leaving; finish: Finish }) {
+function OnVideo({ page, youtube, leaving, finish, ...links }: NoteLinks & { page: Watching; youtube: YouTubeTab; leaving: Leaving; finish: Finish }) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
@@ -117,7 +118,7 @@ function OnVideo({ page, youtube, leaving, finish }: { page: Watching; youtube: 
       {video && (
         <MemoPanel key={video.id} videoId={video.id} getTime={getTime} goTo={goTo} onChanged={() => {}}>
           <h3>学びノート</h3>
-          <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} getTime={getTime} goTo={goTo}
+          <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} {...links}
             onChanged={look} onShow={() => {}} />
         </MemoPanel>
       )}
