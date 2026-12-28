@@ -6,7 +6,8 @@ declare namespace chrome {
     function search(o: { id: number }): Promise<{ state: 'in_progress' | 'interrupted' | 'complete'; error?: string; filename: string; exists: boolean }[]>;
     function erase(o: { id: number }): Promise<number[]>;
     function setUiOptions(o: { enabled: boolean }): Promise<void>;
-    const onChanged: Listen<[]> & { removeListener(fn: () => void): void };
+    type Change = { id: number; exists?: { current?: boolean } };
+    const onChanged: Listen<[Change]> & { removeListener(fn: (c: Change) => void): void };
   }
   namespace tabs {
     type Tab = { id?: number; url?: string; title?: string; windowId: number; active?: boolean };

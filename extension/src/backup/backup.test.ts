@@ -11,8 +11,10 @@ import { dump, fill } from './sampleLibrary.ts';
 import { backUp, backupState } from './write.ts';
 
 let db: LibraryDb, down: ReturnType<typeof fakeDownloads>;
-beforeEach(async () => { db = await freshDb(); down = fakeDownloads(); vi.stubGlobal('chrome', { downloads: down.downloads }); });
-afterEach(() => { db.close(); vi.unstubAllGlobals(); });
+beforeEach(async () => { db = await freshDb(); down = fakeDownloads(); vi.stubGlobal('chrome', { downloads: down.downloads });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }).setTimerTickMode('nextTimerAsync'); // 待つ時間を飛ばす
+});
+afterEach(() => { vi.useRealTimers(); db.close(); vi.unstubAllGlobals(); });
 
 const asFiles = () => down.files.map(f => new File([f.blob], f.name.split('/').at(-1)!));
 const dataFiles = () => down.names().filter(n => n.startsWith('data-'));
@@ -80,6 +82,13 @@ describe('控えを取る', () => {
     expect(down.names()).toEqual([`images/${file}`, name]);
     down.files.length = 0;
     expect(await backUp(db, NOW)).toBe('unchanged');
+  });
+  test('フォルダが消えた知らせが遅れても、ほかのダウンロードの知らせが先に来ても、画像を含めて書き直す', async () => {
+    const file = await fill(db); await backUp(db, NOW);
+    down.files.length = 0; down.removeFolder(); down.slow = 1500; await change();
+    setTimeout(down.other, 500);
+    expect(await backUp(db, NOW)).toBe('done');
+    expect(down.names()).toContain(`images/${file}`);
   });
   test('ダウンロード先が変わったら、新しい場所に控え済みの画像も書く', async () => {
     const file = await fill(db); await backUp(db, NOW);

@@ -114,7 +114,9 @@ test('パネルで押した画像は、別の窓で大きく開いて書き込�
   await big.waitForTimeout(700); // 作り直しが落ち着くまで
   expect(await panel.scrolled()).toBe(scrolled); // 見ていた所は動かない
   await big.screenshot({ path: 'test-results/picture-window.png' });
+  await big.evaluate(() => { (window as any).before = true; });
   await panel.press('.pic'); // もう一度押しても、窓は増えない
+  await expect.poll(() => big.evaluate(() => 'before' in window).catch(() => true)).toBe(false); // 同じ窓で開き直し終わるまで待つ
   await expect(big.locator('.canvas path')).toHaveCount(1);
   expect(chrome.context.pages().length).toBe(pages + 1);
   await big.waitForTimeout(500);
