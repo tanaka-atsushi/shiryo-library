@@ -57,6 +57,8 @@ test('5,000本でも、一覧が0.3秒以内、検索が0.2秒以内に出る', 
     await frame();
     return Math.round(performance.now() - from - 250);
   }, [q, count] as const);
+  // 検索欄を押してから、打ち始めるまでの間
+  await page.getByRole('searchbox').click(); await page.waitForTimeout(500);
   const searches: number[] = [];
   for (let i = 0; i < 4; i++) {
     searches.push(await search('偏差値', 100)); await page.waitForTimeout(400);

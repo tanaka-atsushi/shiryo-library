@@ -21,6 +21,12 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
+test('検索欄を押した時点で、探す用意を始める。失敗しても、まだ知らせない', async () => {
+  const prepare = vi.spyOn(api, 'prepareSearch').mockRejectedValue(new Error('だめ'));
+  render(<Host list={videos} />); expect(prepare).not.toHaveBeenCalled();
+  await act(async () => screen.getByRole('searchbox').focus());
+  expect(prepare).toHaveBeenCalledTimes(1); expect(onError).not.toHaveBeenCalled();
+});
 test('打ち終えて250ミリ秒たってから、1回だけ探す', async () => {
   render(<Host list={videos} />);
   type('統'); await wait(200); type('統計'); await wait(240);

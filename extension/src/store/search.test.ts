@@ -1,14 +1,15 @@
 import 'fake-indexeddb/auto';
 import type { LibraryDb } from './db.ts';
 import { NOW, daysAgo, freshDb, metaAt, mixedDoc, pictureNode, vid } from '../testing.ts';
-import { createMemo } from './memos.ts';
+import { createMemo, deleteMemo, updateMemo } from './memos.ts';
+import { announceToAll } from './changes.ts';
 import { saveNote } from './notes.ts';
-import { searchVideos } from './search.ts';
+import { prepareSearch, searchVideos } from './search.ts';
 import { insertVideo, listVideos, putMeta, setTags, updateVideo } from './videos.ts';
 
 let db: LibraryDb;
 beforeEach(async () => { db = await freshDb(); });
-afterEach(() => db.close());
+afterEach(() => { vi.restoreAllMocks(); db.close(); });
 async function add(n: number, title: string, at = NOW) {
   const { id } = await insertVideo(db, { youtubeId: vid(n), sourceUrl: '' }, NOW);
   await putMeta(db, id, metaAt(at, { title, channelTitle: '投稿者' }));
@@ -54,5 +55,34 @@ test('長い文章では、一致した行の前後だけを返す', async () =>
   const a = await add(1, 'x'); await note(a, `前の行\n${'あ'.repeat(200)}分散${'い'.repeat(200)}\n後の行`);
   const { text } = (await find('分散'))[0]!.hit!;
   expect(text).toMatch(/^…あ+分散い+…$/); expect(text.length).toBeLessThan(90);
+});
+test('変わりがなければ、メモとノートを読み直さない。先に読んでおくこともできる', async () => {
+  const a = await add(1, 'x'); await memo(a, '統計の実例', 80); await note(a, '偏差値とは');
+  const list = await listVideos(db, NOW), read = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+  await prepareSearch(db); expect(read).toHaveBeenCalledTimes(2);
+  expect(await searchVideos(db, list, '統計', NOW)).toHaveLength(1); expect(await searchVideos(db, list, '偏差値', NOW)).toHaveLength(1);
+  expect(read).toHaveBeenCalledTimes(2);
+});
+test('メモとノートの追加、直し、削除が、すぐ次の検索に出る', async () => {
+  const a = await add(1, 'x'); expect(await ids('統計')).toEqual([]);
+  const { id } = await memo(a, '統計'); expect(await ids('統計')).toEqual([a]);
+  await updateMemo(db, id, { body: '分散' }, NOW); expect(await ids('統計')).toEqual([]); expect(await ids('分散')).toEqual([a]);
+  await deleteMemo(db, id); expect(await ids('分散')).toEqual([]);
+  await note(a, '偏差値'); expect(await ids('偏差値')).toEqual([a]);
+});
+test('読んでいる間の変更も、次の検索に出る', async () => {
+  const a = await add(1, 'x'), reading = prepareSearch(db);
+  await memo(a, '統計'); await reading; expect(await ids('統計')).toEqual([a]);
+});
+test('ほかの画面で変わったら読み直す', async () => {
+  const a = await add(1, 'x'); expect(await ids('統計')).toEqual([]);
+  // 別の画面での書き込みの代わりに、この画面の知らせを通さずに書き、ほかの画面からの知らせだけを送る
+  await db.add('memos', { videoId: a, timeSec: null, body: '統計', createdAt: '', updatedAt: '' } as never);
+  announceToAll(); await vi.waitFor(async () => expect(await ids('統計')).toEqual([a]));
+});
+test('読めなかったら、次の検索で読み直す', async () => {
+  const a = await add(1, 'x'); await memo(a, '統計');
+  vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementationOnce(() => { throw new Error('だめ'); });
+  await expect(prepareSearch(db)).rejects.toThrow('だめ'); expect(await ids('統計')).toEqual([a]);
 });
 test('空なら何も返さない', async () => { await add(1, 'x'); expect(await find(' 　')).toEqual([]); });

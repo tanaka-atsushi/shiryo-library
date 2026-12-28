@@ -24,5 +24,6 @@ export function SearchBar({ q, videos, onQ, ...p }: {
     }, typed ? WAIT : 0);
     return () => { old = true; clearTimeout(timer); };
   }, [q, videos]);
-  return <input type="search" aria-label="検索" placeholder="題名、タグ、メモ、ノートを検索" maxLength={200} value={q} onChange={e => onQ(e.target.value)} />;
+  return <input type="search" aria-label="検索" placeholder="題名、タグ、メモ、ノートを検索" maxLength={200} value={q}
+    onFocus={() => { api.prepareSearch().catch(() => {}); }} onChange={e => onQ(e.target.value)} />; // 読めなければ、探すときに知らせる
 }

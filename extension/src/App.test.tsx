@@ -9,7 +9,7 @@ import { App } from './App.tsx';
 import { sampleVideo } from './sample.ts';
 import { announceToAll } from './store/changes.ts';
 
-const READS: (keyof Api)[] = ['status', 'videos', 'order', 'themes', 'memos', 'note', 'search', 'image'];
+const READS: (keyof Api)[] = ['status', 'videos', 'order', 'themes', 'memos', 'note', 'prepareSearch', 'search', 'image'];
 let videos: Video[], themes: Theme[], hasKey: boolean, sent: unknown[][];
 const user = userEvent.setup(), openVideo = vi.fn();
 const result = (over: Partial<ImportResult> = {}): ImportResult =>

@@ -21,6 +21,8 @@ export type Api = {
   setTags: (id: number, tags: string[]) => Promise<Video>;
   orderVideos: (ids: number[]) => Promise<unknown>;
   bulk: (ids: number[], change: { addThemeId?: number; removeThemeId?: number; addTags?: string[] }) => Promise<unknown>;
+  /** 探す前に、メモとノートを読んでおく */
+  prepareSearch: () => Promise<unknown>;
   search: (q: string, videos: Video[]) => Promise<Found[]>;
   memos: (videoId: number) => Promise<Memo[]>;
   addMemo: (videoId: number, memo: Pick<Memo, 'timeSec' | 'body'>) => Promise<Memo>;
@@ -40,7 +42,7 @@ const notReady = async (): Promise<never> => { throw new ApiError('internal', '�
 /** 中身は、画面を出す前にswitchToLocalが入れる */
 export const api: Api = {
   status: notReady, videos: notReady, order: notReady, themes: notReady, importUrl: notReady, patchVideo: notReady, deleteVideo: notReady,
-  refreshVideo: notReady, setTags: notReady, orderVideos: notReady, bulk: notReady, search: notReady, memos: notReady, addMemo: notReady,
+  refreshVideo: notReady, setTags: notReady, orderVideos: notReady, bulk: notReady, prepareSearch: notReady, search: notReady, memos: notReady, addMemo: notReady,
   patchMemo: notReady, deleteMemo: notReady, note: notReady, saveNote: notReady, image: notReady, uploadImage: notReady,
   createTheme: notReady, renameTheme: notReady, deleteTheme: notReady, orderTheme: notReady,
 };
