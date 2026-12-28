@@ -232,9 +232,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
         </section>
         {current ? (
           <VideoInfo key={current.id} openVideo={openVideo} openLink={openLink} leaving={leaving} video={current} themes={themes} allTags={allTags}
-            onSaved={patch => {
-              setAll(old => old.map(v => v.id === current.id ? { ...v, ...patch } : v));
-            }} onError={fail} onMemos={() => { load().catch(fail); }}
+            onError={fail} onMemos={() => { load().catch(fail); }}
             onPatch={patch => run(() => api.patchVideo(current.id, patch))} onTags={tags => run(() => api.setTags(current.id, tags))}
             onLeaveTheme={id => run(() => api.bulk([current.id], { removeThemeId: id }))}
             onRefresh={() => run(() => api.refreshVideo(current.id))} onDelete={() => setDialog({ kind: 'deleteVideo', video: current })} />

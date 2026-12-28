@@ -11,7 +11,7 @@ export async function fill(db: LibraryDb): Promise<string> {
   for (const n of [1, 2, 3]) await insertVideo(db, { youtubeId: vid(n), sourceUrl: `https://youtu.be/${vid(n)}` }, NOW);
   await reorderVideos(db, [2, 3, 1]);
   await putMeta(db, 1, metaAt(NOW, { title: 'YouTubeの題名' }));
-  await updateVideo(db, 1, { customName: '自分の名前', status: 'watching', positionSec: 75 });
+  await updateVideo(db, 1, { status: 'watching', positionSec: 75 });
   await setTags(db, 1, ['統計', '重要']);
   const parent = await createTheme(db, '統計', null);
   await createTheme(db, '分布', parent.id);

@@ -53,7 +53,6 @@ export function createLocalApi({ db, yt, now }: LocalDeps): Api {
       importUrl({ db, yt: await yt(), now }, { url: read.text(url, 'URL', 2000), themeId, choose })),
     patchVideo: (id, p) => guard(async () => {
       const patch = {
-        customName: read.opt(p.customName, v => read.orNull(v, x => read.text(x, '名前'))),
         status: read.opt(p.status, read.status), positionSec: read.opt(p.positionSec, read.seconds),
       };
       return write(db, async tx => { await videos.updateVideo(tx, id, patch); return video(tx, id); });

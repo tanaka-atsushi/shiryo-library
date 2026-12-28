@@ -4,8 +4,7 @@ import { displayName, formatTime } from '../format.ts';
 import { sampleVideo as v } from '../sample.ts';
 import { TimeRail } from './TimeRail.tsx';
 
-test('表示名は、自分用の名前、題名、URLの順に選ぶ', () => {
-  expect(displayName({ ...v, customName: '自分用' })).toBe('自分用');
+test('表示名は題名。題名がなければURL', () => {
   expect(displayName(v)).toBe(v.meta!.title);
   expect(displayName({ ...v, meta: null })).toBe(v.sourceUrl);
 });

@@ -43,7 +43,7 @@ describe('控えを取る', () => {
   test('YouTubeの情報は入らない', async () => {
     await fill(db); await backUp(db, NOW);
     const text = await dataText();
-    expect(text).toContain('自分の名前');
+    expect(text).toContain('時刻のあるメモ');
     expect(text).not.toContain('YouTubeの題名');
     expect(text).not.toContain('ytimg');
   });
@@ -113,6 +113,11 @@ describe('控えから戻す', () => {
     await db.put('videos', { ...(await db.get('videos', 1))!, tags });
     await backUp(db, NOW);
     expect((await check()).backup.videos.find(v => v.id === 1)!.tags).toEqual(tags);
+  });
+  test('動画に名前を付けられた頃の控えも戻せる。名前は戻さない', async () => {
+    await fill(db); await backUp(db, NOW);
+    await restore(db, await check(await withData(d => { d.videos[0].customName = '前に付けた名前'; })()), NOW);
+    expect(await db.count('videos')).toBe(3); expect((await db.getAll('videos')).some(v => 'customName' in v)).toBe(false);
   });
   test('書式のない頃の控えも戻せる。画像の説明は文章になる', async () => {
     const file = await fill(db); await backUp(db, NOW);

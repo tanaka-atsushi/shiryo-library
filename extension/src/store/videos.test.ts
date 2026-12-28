@@ -37,9 +37,9 @@ test('ない動画や重複が混じっても順番を壊さない', async () =>
 });
 test('利用不可でも自分のデータは残る', async () => {
   await putMeta(db, 1, metaAt(NOW));
-  await updateVideo(db, 1, { customName: '自分の名前', status: 'watching', positionSec: 12 });
+  await updateVideo(db, 1, { status: 'watching', positionSec: 12 });
   await markUnavailable(db, 1);
-  expect(await getVideo(db, 1, NOW)).toMatchObject({ meta: null, unavailable: true, customName: '自分の名前', status: 'watching', positionSec: 12 });
+  expect(await getVideo(db, 1, NOW)).toMatchObject({ meta: null, unavailable: true, status: 'watching', positionSec: 12 });
 });
 test('情報を取り直せたら利用不可を解く', async () => {
   await markUnavailable(db, 1); await putMeta(db, 1, metaAt(NOW));

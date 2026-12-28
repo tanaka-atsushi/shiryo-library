@@ -29,7 +29,7 @@ const published = (v: Video) => v.meta && Date.parse(v.meta.publishedAt);
 const duration = (v: Video) => v.meta?.durationSec;
 
 const ORDER: Record<Exclude<SortKey, 'manual'>, (a: Video, b: Video) => number> = {
-  title: by(v => v.customName ?? v.meta?.title),
+  title: by(v => v.meta?.title),
   // まとめて取り込んだ動画は日時が同じなので、登録の順でそろえる
   addedNew: (a, b) => by(added, -1)(a, b) || b.id - a.id,
   addedOld: (a, b) => by(added)(a, b) || a.id - b.id,

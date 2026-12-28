@@ -4,31 +4,17 @@ import type { VideoPatch } from '../api.ts';
 import { STATUS } from '../format.ts';
 import { MemoPanel } from '../memo/MemoPanel.tsx';
 import { NoteEditor, type Leaving } from '../note/NoteEditor.tsx';
-import { Title } from './Title.tsx';
 
 /** 動画の詳細を出す部品が受け取るもの */
 export type DetailProps = {
   video: Video; themes: Theme[]; allTags: string[];
   onPatch: (patch: VideoPatch) => void; onTags: (tags: string[]) => void;
-  onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; onMemos: () => void;
+  onError: (e: unknown) => void; onMemos: () => void;
   onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
   leaving: Leaving; openLink: (url: string) => void;
 };
 
-export const GONE = 'この動画は、非公開になったか削除されています。自分で付けた名前、タグ、メモは残ります。';
-
-/** 題名と投稿者 */
-export function Heading({ video: v, onSaved, onPatch }: Pick<DetailProps, 'video' | 'onSaved' | 'onPatch'>) {
-  return (
-    <>
-      <Title video={v} onRename={customName => { onSaved({ customName }); onPatch({ customName }); }} />
-      <p className="meta">
-        {v.customName && v.meta && <span>元の題名: {v.meta.title}</span>}
-        {v.meta && <span>{v.meta.channelTitle}</span>}
-      </p>
-    </>
-  );
-}
+export const GONE = 'この動画は、非公開になったか削除されています。自分で付けたタグ、メモ、学びノートは残ります。';
 
 /** 視聴状況、テーマ、タグ */
 export function Properties({ video: v, ...p }: DetailProps) {

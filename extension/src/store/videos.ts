@@ -77,7 +77,7 @@ export function insertVideo(db: LibraryDb | Tx, v: { youtubeId: string; sourceUr
     if (known !== undefined) return { id: known, created: false };
     const first = await videos.index('position').openKeyCursor();
     const id = await add(tx, 'videos', {
-      ...v, customName: null, status: 'unwatched', positionSec: 0, unavailable: false, createdAt: now.toISOString(),
+      ...v, status: 'unwatched', positionSec: 0, unavailable: false, createdAt: now.toISOString(),
       position: first ? first.key - 1 : 0, tags: [], hasNote: false,
     });
     return { id, created: true };
@@ -101,10 +101,9 @@ export const markUnavailable = (db: LibraryDb | Tx, id: number) => write(db, asy
 });
 
 export const updateVideo = (
-  db: LibraryDb | Tx, id: number, patch: Partial<Pick<Video, 'customName' | 'status' | 'positionSec'>>,
+  db: LibraryDb | Tx, id: number, patch: Partial<Pick<Video, 'status' | 'positionSec'>>,
 ) => write(db, async tx => {
   const row = await needVideo(tx, id);
-  if (patch.customName !== undefined) row.customName = patch.customName?.trim() || null;
   if (patch.status !== undefined) row.status = patch.status;
   if (patch.positionSec !== undefined) row.positionSec = patch.positionSec;
   await tx.objectStore('videos').put(row);

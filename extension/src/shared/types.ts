@@ -6,7 +6,7 @@ export type VideoMeta = {
   publishedAt: string; channelTitle: string; embeddable: boolean; fetchedAt: string;
 };
 export type Video = {
-  id: number; youtubeId: string; sourceUrl: string; customName: string | null;
+  id: number; youtubeId: string; sourceUrl: string;
   status: VideoStatus; positionSec: number; unavailable: boolean; createdAt: string;
   meta: VideoMeta | null; themeIds: number[]; tags: string[];
   memoTimes: number[]; memoCount: number; hasNote: boolean;

@@ -5,7 +5,7 @@ import { createMemo, deleteMemo, updateMemo } from './memos.ts';
 import { announceToAll } from './changes.ts';
 import { saveNote } from './notes.ts';
 import { prepareSearch, searchVideos } from './search.ts';
-import { insertVideo, listVideos, putMeta, setTags, updateVideo } from './videos.ts';
+import { insertVideo, listVideos, putMeta, setTags } from './videos.ts';
 
 let db: LibraryDb;
 beforeEach(async () => { db = await freshDb(); });
@@ -42,9 +42,9 @@ test('ノートは行ごとに探し、書式の途中で分かれた語も見�
   expect(await find('左右対称')).toEqual([{ videoId: a, hit: { kind: 'note', text: '左右対称の形', timeSec: null } }]);
   expect(await ids('概要 対称')).toEqual([a]);
 });
-test('自分用の名前、タグ、投稿者でも見つかる', async () => {
-  const a = await add(1, 'x'); await updateVideo(db, a, { customName: '復習用' }); await setTags(db, a, ['重要']);
-  for (const q of ['復習', '重要', '投稿者', 'x 重要']) expect(await find(q)).toEqual([{ videoId: a, hit: null }]);
+test('タグ、投稿者でも見つかる', async () => {
+  const a = await add(1, 'x'); await setTags(db, a, ['重要']);
+  for (const q of ['重要', '投稿者', 'x 重要']) expect(await find(q)).toEqual([{ videoId: a, hit: null }]);
 });
 test('期限切れの題名では見つからない', async () => { await add(1, '古い題名', daysAgo(31)); expect(await ids('古い題名')).toEqual([]); });
 test('画面を開いたまま期限を過ぎた題名でも、見つからない', async () => {

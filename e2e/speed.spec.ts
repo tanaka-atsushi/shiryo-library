@@ -13,7 +13,7 @@ test('5,000本でも、一覧が0.3秒以内、検索が0.2秒以内に出る', 
     tx.objectStore('themes').put({ id: 1, name: '研究', parentId: null, position: 0 });
     for (let i = 1; i <= 5000; i++) {
       const youtubeId = String(i).padStart(11, 'x');
-      tx.objectStore('videos').put({ id: i, youtubeId, sourceUrl: `https://www.youtube.com/watch?v=${youtubeId}`, customName: null, status: 'unwatched',
+      tx.objectStore('videos').put({ id: i, youtubeId, sourceUrl: `https://www.youtube.com/watch?v=${youtubeId}`, status: 'unwatched',
         positionSec: 0, unavailable: false, createdAt: now, tags: i % 5 ? [] : ['重要'], hasNote: false, position: i });
       tx.objectStore('meta').put({ videoId: i, title: `たくさんの動画 ${i}`, thumbnailUrl: '', durationSec: 600, publishedAt: now, channelTitle: '見本', embeddable: true, fetchedAt: now });
       tx.objectStore('themeVideos').put({ themeId: 1, videoId: i, position: i });

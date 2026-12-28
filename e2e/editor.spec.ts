@@ -306,6 +306,7 @@ test('書式のない頃のノートを、画像の説明や書き込みごと�
   }, vid(1));
   await page.goto(libraryUrl(chrome));
   await page.locator('.item .open').click();
+  await expect(page.locator('.detail h2')).toHaveText(/watch\?v=/); // 前に付けられた名前は、もう出さない
   const ed = page.getByLabel('ノートの文章');
   await expect(ed.locator('p')).toHaveText(['一行目', '二行目', '図の説明']);
   await expect(ed.locator('.ink path')).toHaveCount(1);

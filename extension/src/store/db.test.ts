@@ -6,7 +6,7 @@ import { openLibrary, write, type LibraryDb } from './db.ts';
 
 let name: string, db: LibraryDb;
 const row = (n: number) => ({
-  youtubeId: vid(n), sourceUrl: '', customName: null, status: 'unwatched' as const, positionSec: 0, unavailable: false,
+  youtubeId: vid(n), sourceUrl: '', status: 'unwatched' as const, positionSec: 0, unavailable: false,
   createdAt: NOW.toISOString(), position: 0, tags: [], hasNote: false,
 });
 const settled = () => new Promise(r => setTimeout(r, 30));

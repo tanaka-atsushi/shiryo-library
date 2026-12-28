@@ -52,7 +52,7 @@ export async function searchVideos(db: LibraryDb, videos: Video[], q: string, no
   const cutoff = metaCutoff(now);
   return videos.flatMap((v): Found[] => {
     const meta = v.meta && v.meta.fetchedAt > cutoff ? [v.meta.title, v.meta.channelTitle] : [];
-    const own = fold([v.customName ?? '', ...meta, ...v.tags].join('\n'));
+    const own = fold([...meta, ...v.tags].join('\n'));
     const missing = words.filter(w => !own.includes(w));
     if (!missing.length) return [{ videoId: v.id, hit: null }];
     let best: { hit: Hit; has: string[] } | undefined;

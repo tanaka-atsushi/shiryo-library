@@ -16,10 +16,11 @@ const result = (over: Partial<ImportResult> = {}): ImportResult =>
   ({ added: 3, existing: 1, unavailable: 1, videoIds: [1], stopped: null, ...over });
 const note = (videoId: number): Note => ({ videoId, rev: 0, doc: textDoc(''), updatedAt: '' });
 
+const named = (id: number, title: string): Video => ({ ...sampleVideo, id, meta: { ...sampleVideo.meta!, title } });
 beforeEach(() => {
   sessionStorage.clear(); openVideo.mockReset();
   themes = [{ id: 7, name: '研究', parentId: null, position: 0, videoCount: 1 }];
-  videos = [{ ...sampleVideo, themeIds: [7], tags: ['重要'] }, { ...sampleVideo, id: 2, customName: '二本目', status: 'watched' }];
+  videos = [{ ...sampleVideo, themeIds: [7], tags: ['重要'] }, { ...named(2, '二本目'), status: 'watched' }];
   hasKey = true; sent = [];
   const replies: Partial<Api> = {
     status: async () => ({ hasKey }), themes: async () => themes, videos: async () => videos, memos: async () => [], search: async () => [],
@@ -101,7 +102,7 @@ test('テーマを開くと、動画をすべて読み直すのを待たずに�
 });
 test('別の画面での変更が、読み直しなしで出る', async () => {
   await open();
-  videos = [...videos, { ...sampleVideo, id: 3, customName: 'パネルで足した動画' }];
+  videos = [...videos, named(3, 'パネルで足した動画')];
   announceToAll();
   expect(await screen.findByText('パネルで足した動画')).toBeInTheDocument();
 });
@@ -184,16 +185,13 @@ test('テーマの追加、改名、削除ができる', async () => {
   await user.click(screen.getByRole('button', { name: '削除する' }));
   expect(sent[2]).toEqual(['deleteTheme', 7]);
 });
-test('自分用の名前とタグを直せる', async () => {
+test('タグを直せる', async () => {
   await open();
   await user.click(screen.getByRole('button', { name: /統計学の基礎/ }));
-  await user.click(screen.getByRole('button', { name: '自分用の名前を付ける' }));
-  await user.type(screen.getByLabelText('自分用の名前'), 'ゼミ用{Enter}');
-  expect(sent[0]).toEqual(['patchVideo', 1, { customName: 'ゼミ用' }]);
   await user.type(screen.getByLabelText('タグを追加'), '入門{Enter}');
-  expect(sent[1]).toEqual(['setTags', 1, ['重要', '入門']]);
+  expect(sent[0]).toEqual(['setTags', 1, ['重要', '入門']]);
   await user.click(screen.getByRole('button', { name: 'タグ「重要」を外す' }));
-  expect(sent[2]).toEqual(['setTags', 1, []]);
+  expect(sent[1]).toEqual(['setTags', 1, []]);
 });
 test('利用不可の動画は、URLで示して再確認できる', async () => {
   videos = [{ ...sampleVideo, meta: null, unavailable: true }, videos[1]];

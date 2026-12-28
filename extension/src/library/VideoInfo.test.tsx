@@ -17,7 +17,7 @@ const ID = sampleVideo.youtubeId;
 const show = async (over: Partial<Video> = {}) => {
   await act(async () => { render(
     <VideoInfo video={{ ...sampleVideo, ...over }} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onLeaveTheme={() => {}}
-      onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}} onSaved={() => {}}
+      onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}}
       leaving={leaving} openVideo={openVideo} openLink={() => {}} />); });
 };
 beforeEach(() => {
@@ -43,10 +43,10 @@ test('時刻メモの時刻を押すと、その場面を開く', async () => {
   await user.click(screen.getByRole('button', { name: 'この場面を見る' }));
   expect(openVideo).toHaveBeenLastCalledWith(ID, 75);
 });
-test('自分用の名前を付けた動画では、元の題名も見える', async () => {
-  await show({ customName: 'ゼミ用' });
-  expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('ゼミ用');
-  expect(screen.getByText('元の題名: 統計学の基礎')).toBeVisible();
+test('題名はYouTubeのものだけを出し、名前を付けるボタンはない。前に付けた名前が保存に残っていても出さない', async () => {
+  await show({ customName: '前に付けた名前' } as object);
+  expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('統計学の基礎');
+  expect(screen.queryByRole('button', { name: /名前/ })).toBeNull(); expect(screen.queryByText(/前に付けた名前/)).toBeNull();
 });
 test('時刻メモを直している途中に画像を貼ると、ノートへ入る', async () => {
   vi.spyOn(picture, 'ratio').mockResolvedValue(0.5);

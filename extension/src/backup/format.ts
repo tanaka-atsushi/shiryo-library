@@ -49,7 +49,7 @@ export function parseBackup(text: string): Backup {
         need(/^[\w-]{11}$/.test(String(v.youtubeId)));
         return {
           id: id(v.id), youtubeId: v.youtubeId as string, sourceUrl: read.text(v.sourceUrl, 'URL', 2000),
-          customName: read.orNull(v.customName, x => read.text(x, '名前')), status: read.status(v.status), positionSec: read.seconds(v.positionSec),
+          status: read.status(v.status), positionSec: read.seconds(v.positionSec),
           createdAt: date(v.createdAt), position: int(v.position), tags: read.texts(v.tags, 'タグ'),
         };
       }),

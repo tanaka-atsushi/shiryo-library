@@ -9,7 +9,7 @@ import { mixedDoc, pictureNode, textDoc } from './testing.ts';
 import type { Watching } from './youtubeTab.ts';
 
 const ID = 'M7lc1UVf-VE';
-const saved = { id: 5, youtubeId: ID, customName: '自分の名前', meta: null, sourceUrl: '', status: 'unwatched', positionSec: 0 } as Video;
+const saved = { id: 5, youtubeId: ID, meta: null, sourceUrl: '登録した動画のURL', status: 'unwatched', positionSec: 0 } as Video;
 const done: ImportResult = { added: 1, existing: 0, unavailable: 0, videoIds: [5], stopped: null };
 let page: Watching | null, library: Video[];
 const youtube = { read: vi.fn(async () => page), seek: vi.fn(async (_id: string, sec: number) => { page!.time = sec; }) };
@@ -56,7 +56,7 @@ test('動画を開いていなければ、使い方を示す', async () => {
 });
 test('登録済みの動画では、今の時刻でメモを足し、押すとその場面へ移る', async () => {
   await show();
-  expect(screen.getByRole('heading', { name: '自分の名前' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: '登録した動画のURL' })).toBeInTheDocument();
   await memo('要点');
   expect(api.addMemo).toHaveBeenCalledWith(5, { timeSec: 75, body: '要点' });
   fireEvent.click(screen.getByRole('button', { name: /^01:15のメモ/ })); await click('この場面を見る');

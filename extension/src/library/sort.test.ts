@@ -14,8 +14,6 @@ const ids = (key: SortKey, videos = list) => sortVideos(videos, key).map(v => v.
 
 test('自分の順番では何も変えない', () => expect(ids('manual')).toEqual([1, 2, 3, 4]));
 test('題名順は数字を大きさで比べ、題名のない動画を最後に置く', () => expect(ids('title')).toEqual([3, 2, 1, 4]));
-test('題名順は自分用の名前を優先する', () =>
-  expect(ids('title', [list[0], { ...list[3], customName: 'あ' }])).toEqual([4, 1]));
 test('公開日順は、不明な動画をどちらでも最後に置く', () => {
   expect(ids('publishedNew')).toEqual([1, 3, 2, 4]);
   expect(ids('publishedOld')).toEqual([2, 3, 1, 4]);

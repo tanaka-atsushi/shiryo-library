@@ -50,7 +50,7 @@ export async function openNote(c: Chrome): Promise<Page> {
   await page.evaluate(async youtubeId => {
     const db = await new Promise<IDBDatabase>((ok, ng) => { const r = indexedDB.open('library'); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); });
     const tx = db.transaction('videos', 'readwrite');
-    tx.objectStore('videos').put({ id: 1, youtubeId, sourceUrl: `https://www.youtube.com/watch?v=${youtubeId}`, customName: '見本', status: 'unwatched',
+    tx.objectStore('videos').put({ id: 1, youtubeId, sourceUrl: `https://www.youtube.com/watch?v=${youtubeId}`, status: 'unwatched',
       positionSec: 0, unavailable: false, createdAt: new Date().toISOString(), tags: [], hasNote: false, position: 1 });
     await new Promise<void>((ok, ng) => { tx.oncomplete = () => ok(); tx.onerror = () => ng(tx.error); });
     db.close();

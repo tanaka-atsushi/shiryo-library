@@ -28,7 +28,7 @@ test('登録、テーマ、タグ、並べ替え、削除が通しで動く', as
   await api.bulk([a], { removeThemeId: theme.id });
   expect(await ids(theme.id)).toEqual([b]);
   expect(await api.order(theme.id)).toEqual([b]);
-  expect(await api.patchVideo(a, { customName: '名前', status: 'watched', positionSec: 3.5 })).toMatchObject({ customName: '名前', status: 'watched', positionSec: 3.5, tags: ['重要'] });
+  expect(await api.patchVideo(a, { status: 'watched', positionSec: 3.5 })).toMatchObject({ status: 'watched', positionSec: 3.5, tags: ['重要'] });
   expect((await api.setTags(a, ['x'])).tags).toEqual(['x']);
   expect((await api.renameTheme(theme.id, '調査')).name).toBe('調査');
   await api.deleteVideo(a);
@@ -49,7 +49,6 @@ test('誤った入力は断り、何も変えない', async () => {
   await bad(api.patchVideo(id, { status: 'x' as never }));
   await bad(api.patchVideo(id, { positionSec: -1 }));
   await bad(api.patchVideo(id, { positionSec: NaN }));
-  await bad(api.patchVideo(id, { customName: 'x'.repeat(501) }));
   await bad(api.setTags(id, ['x'.repeat(101)]));
   await bad(api.createTheme('x'.repeat(101), null));
   await bad(api.importUrl('x'.repeat(2001), null));

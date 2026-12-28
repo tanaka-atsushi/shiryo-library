@@ -89,9 +89,7 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .drag { background: var(--ink); color: #fff; border-radius: 6px; padding: 8px 14px; width: max-content; max-width: 300px; cursor: grabbing; }
 
 .detail { background: var(--sheet); overflow: auto; padding: 18px 22px 30px; }
-.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 2px; }
-.title input { width: 100%; font-size: 19px; font-weight: 700; }
-.detail h2 { font-size: 19px; line-height: 1.45; overflow-wrap: anywhere; }
+.detail h2 { font-size: 19px; line-height: 1.45; overflow-wrap: anywhere; margin-bottom: 2px; }
 .props { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 18px; }
 .tag { background: var(--wash); border-radius: 4px; padding: 4px 4px 4px 9px; }
 .tag button { padding: 0 6px; color: var(--soft); }

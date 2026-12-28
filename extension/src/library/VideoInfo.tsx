@@ -1,5 +1,6 @@
+import { displayName } from '../format.ts';
 import { whyStay } from '../note/NoteEditor.tsx';
-import { GONE, Heading, Properties, Writing, type DetailProps } from './detail.tsx';
+import { GONE, Properties, Writing, type DetailProps } from './detail.tsx';
 import type { OpenVideo } from './openVideo.ts';
 import { Thumb } from './VideoList.tsx';
 
@@ -20,7 +21,8 @@ export function VideoInfo({ openVideo, ...p }: DetailProps & { openVideo: OpenVi
         <div className="intro">
           <Thumb video={v} />
           <div>
-            <Heading {...p} />
+            <h2>{displayName(v)}</h2>
+            {v.meta && <p className="meta">{v.meta.channelTitle}</p>}
             <div className="row">
               <button className="primary" onClick={() => watch(v.positionSec)}>YouTubeで見る</button>
               <button className="quiet danger-text" onClick={p.onDelete}>この動画を削除</button>
