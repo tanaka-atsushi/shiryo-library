@@ -54,15 +54,11 @@ export async function restore(db: LibraryDb, checked: Checked, now: Date): Promi
       return !now || (now.rev === n.rev && now.updatedAt === n.updatedAt) ? n.rev : Math.max(n.rev, now.rev + 1);
     };
     for (const name of ['videos', 'meta', 'themes', 'themeVideos', 'memos', 'notes', 'images'] as const) await tx.objectStore(name).clear();
-    // 次の控えを新しい名前で書くため、印を捨てる。同じ名前だと、戻す直前の控えを上書きする
-    const state = tx.objectStore('state');
-    const { mark: _, hash: _h, ...rest } = await state.get('backup') as Record<string, unknown> | undefined ?? {};
-    await state.put(rest, 'backup');
     await Promise.all([
       ...videos.map(v => tx.objectStore('videos').add({ ...v, unavailable: false, hasNote: written.has(v.id) })),
       ...themes.map(t => tx.objectStore('themes').add(t)), ...themeVideos.map(l => tx.objectStore('themeVideos').add(l)),
       ...memos.map(m => tx.objectStore('memos').add(m)), ...notes.map(n => tx.objectStore('notes').add({ ...n, rev: revOf(n) })),
-      ...checked.images.map(i => tx.objectStore('images').add({ ...i, savedAt: now.toISOString(), backedUp: false })),
+      ...checked.images.map(i => tx.objectStore('images').add({ ...i, savedAt: now.toISOString() })),
     ]);
   });
   return countsOf(checked);

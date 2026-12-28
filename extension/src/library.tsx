@@ -12,7 +12,7 @@ import { openLink, openVideo } from './youtubeTab.ts';
 const db = await start(db => {
   const AllSettings = ({ onClose }: { onClose: () => void }) =>
     <Settings onClose={onClose} onKey={() => { refresh(db); }}><BackupSettings db={db} now={now} onRestored={() => { announceToAll(); refresh(db); }} /></Settings>;
-  return <App Settings={AllSettings} openVideo={openVideo} openLink={openLink} footer={<BackupTime db={db} now={now} />} />;
+  return <App Settings={AllSettings} openVideo={openVideo} openLink={openLink} footer={<BackupTime db={db} />} />;
 });
 // 片付けと取り直しは、画面を出した後に裏で行う
 if (db) {

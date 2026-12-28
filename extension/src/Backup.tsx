@@ -2,13 +2,11 @@ import { useEffect, useState } from 'react';
 import { FOLDER } from './backup/files.ts';
 import { isEmpty, readAll } from './backup/format.ts';
 import { backupsIn, checkBackup, countsOf, restore, type Checked, type Listed } from './backup/restore.ts';
-import { backUp, backupState, onBackup, type BackupState } from './backup/write.ts';
+import { backUp, lastBackup, onBackup } from './backup/write.ts';
 import { Modal } from './library/dialogs.tsx';
 import { dropAllDrafts } from './note/draft.ts';
 import type { LibraryDb } from './store/db.ts';
 
-type Props = { db: LibraryDb; now: () => Date };
-const LATE = 3 * 86_400_000;
 const when = (iso: string) => new Date(iso).toLocaleString('ja-JP', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 /** 選ぶ控えの名前。同じ分に取ったものが並ぶときだけ、ファイル名の印を添える */
 function labels(list: Listed[]): string[] {
@@ -18,36 +16,23 @@ function labels(list: Listed[]): string[] {
   return names.map((n, i) => names.indexOf(n) === names.lastIndexOf(n) ? n : `${n}（${list[i]!.mark}）`);
 }
 
-function useBackupState(db: LibraryDb): BackupState | undefined {
-  const [state, setState] = useState<BackupState>();
+function useLastBackup(db: LibraryDb): string | undefined {
+  const [at, setAt] = useState<string>();
   useEffect(() => {
-    const look = () => { backupState(db).then(setState).catch(() => {}); };
+    const look = () => { lastBackup(db).then(setAt).catch(() => {}); };
     look();
     return onBackup(look);
   }, [db]);
-  return state;
+  return at;
 }
 
-/** 控えが取れていないときだけ出る */
-export function BackupAlert({ db, now }: Props) {
-  const state = useBackupState(db);
-  const [busy, setBusy] = useState(false);
-  const late = !!state?.since && now().getTime() - Date.parse(state.since) >= LATE;
-  if (!state || (!state.problem && !late)) return null;
-  const again = async () => { setBusy(true); await backUp(db, now()).catch(() => {}); setBusy(false); };
-  return (
-    <p role="alert" className="banner">{state.problem ?? '3日以上、控えを取れていません。'}
-      <button className="second" disabled={busy} onClick={again}>もう一度控えを取る</button></p>
-  );
-}
-
-export function BackupTime({ db }: Props) {
-  const at = useBackupState(db)?.at;
+export function BackupTime({ db }: { db: LibraryDb }) {
+  const at = useLastBackup(db);
   return at ? <p className="hint">最後の控え: {when(at)}</p> : null;
 }
 
-export function BackupSettings({ db, now, onRestored }: Props & { onRestored: () => void }) {
-  const state = useBackupState(db);
+export function BackupSettings({ db, now, onRestored }: { db: LibraryDb; now: () => Date; onRestored: () => void }) {
+  const at = useLastBackup(db);
   const [busy, setBusy] = useState('');
   const [done, setDone] = useState('');
   const [problem, setProblem] = useState('');
@@ -61,7 +46,7 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
     try { setDone(await work()); } catch (e) { setProblem((e as Error).message); } finally { setBusy(''); }
   };
   const save = () => run('控えを取っています', async () =>
-    await backUp(db, now(), { all: true }) === 'empty' ? '控える動画がまだありません' : '控えを取りました');
+    await backUp(db, now()) === 'empty' ? '控える動画がまだありません' : '控えを取りました');
   const look = (all: File[], known: Listed[] | null, index: number) => {
     setPicked(index); setChecked(undefined);
     return run('控えを確かめています', async () => {
@@ -79,17 +64,14 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
     setChecked(undefined); setFiles([]); setBackups([]);
     return '控えから戻しました。題名などは、APIキーが設定済みなら自動で取り直します';
   });
-  const start = async () => {
-    if (isEmpty(await readAll(db, now()))) { await replace(); return; }
-    await run('今の内容の控えを取っています', async () => { await backUp(db, now(), { all: true, fresh: true }); setAsking(true); return ''; });
-  };
+  const start = async () => { if (isEmpty(await readAll(db, now()))) await replace(); else setAsking(true); };
 
   const names = labels(backups);
   const n = checked && countsOf(checked);
   return (
     <section className="backup">
       <h3>控え</h3>
-      <p>変更があると、Chromeのダウンロード先の「{FOLDER}」に自動で写しを残します。{state?.at ? `最後の控え: ${when(state.at)}` : 'まだ取っていません。'}</p>
+      <p>ボタンを押したときだけ、Chromeのダウンロード先の「{FOLDER}」に写しを残します。{at ? `最後の控え: ${when(at)}` : 'まだ取っていません。'}</p>
       <button type="button" className="second" disabled={!!busy} onClick={save}>今すぐ控えを取る</button>
       <h3>控えから戻す</h3>
       <label>控えのフォルダ（{FOLDER}）を選ぶ
@@ -116,7 +98,7 @@ export function BackupSettings({ db, now, onRestored }: Props & { onRestored: ()
       {problem && <p role="alert" className="problem">{problem}</p>}
       {asking && (
         <Modal title="控えから戻す" onClose={() => setAsking(false)}>
-          <p>今の動画、テーマ、メモ、ノートを、選んだ控えの内容に置き換えます。今の内容の控えは、たった今取りました。</p>
+          <p>今の動画、テーマ、メモ、ノートを、選んだ控えの内容に置き換えます。今の内容は消え、元に戻せません。残したいときは、キャンセルして、先に「今すぐ控えを取る」を押してください。</p>
           <div className="row end">
             <button type="button" className="second" autoFocus onClick={() => setAsking(false)}>キャンセル</button>
             <button type="button" className="danger" onClick={() => { setAsking(false); replace(); }}>置き換える</button>

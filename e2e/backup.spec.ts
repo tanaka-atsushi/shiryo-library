@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { FAKE_KEY, enterKey, launch, libraryUrl, profileWithDownloads, reinstall, vid } from './extensionChrome.ts';
@@ -25,39 +25,26 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   await page.getByRole('button', { name: '追加', exact: true }).click();
   await expect(page.getByRole('button', { name: /^02:05のメモ/ })).toBeVisible();
 
+  // ボタンを押すまでは、変更があっても、開き直しても、控えを取らない
+  await page.reload();
+  await expect(page.locator('.item')).toHaveCount(1);
+  await page.waitForTimeout(1500);
+  expect(existsSync(folder)).toBe(false);
   await page.getByRole('button', { name: '設定', exact: true }).click();
   await page.getByRole('button', { name: '今すぐ控えを取る' }).click();
   await expect(page.getByText('控えを取りました')).toBeVisible();
   await expect(page.getByRole('dialog').getByText(/最後の控え/)).toBeVisible();
   await page.screenshot({ path: 'test-results/ext-backup.png' });
-  // 2回目も同じ名前へ上書きし、写しを増やさない
+  // 2回目は、前の控えを残して新しいファイルにする。画像は同じ名前へ上書きし、写しを増やさない
   await page.getByRole('button', { name: '今すぐ控えを取る' }).click();
   await expect(page.getByText('控えを取りました')).toBeVisible();
   const data = readdirSync(folder).filter(f => f.startsWith('data-'));
-  expect(data).toHaveLength(1);
+  expect(data).toHaveLength(2);
   expect(readdirSync(path.join(folder, 'images'))).toEqual([expect.stringMatching(/^[0-9a-f-]{36}\.png$/)]);
   const text = readFileSync(path.join(folder, data[0]!), 'utf8');
   expect(text).toContain('左右対称の分布');
   expect(text).not.toContain(FAKE_KEY);
   expect(text).not.toContain('動画その1');
-
-  // フォルダが消えても、次に開いたときに、控え済みの画像も含めて書き直す
-  // Chromeは、ファイルがまだあるかを10秒に1回までしか調べない。普段の控えは1分以上あくので、ここでもあける
-  test.setTimeout(60_000);
-  rmSync(folder, { recursive: true });
-  await page.waitForTimeout(11_000);
-  await page.reload();
-  await expect.poll(() => existsSync(path.join(folder, data[0]!)), { timeout: 10_000 }).toBe(true);
-  expect(readdirSync(path.join(folder, 'images'))).toHaveLength(1);
-  // 変わりがなければ、開き直しても書かない。書いている途中で開き直すと書き直すので、終わるまで待つ
-  const busy = () => page.evaluate(async () => (await navigator.locks.query()).held!.some(l => l.name === 'library-backup'));
-  await expect.poll(busy, { timeout: 10_000 }).toBe(false);
-  const written = statSync(path.join(folder, data[0]!)).mtimeMs;
-  await page.reload();
-  await expect(page.locator('.item')).toHaveCount(1);
-  await expect.poll(busy).toBe(true); // フォルダがあるかを調べている
-  await expect.poll(busy, { timeout: 10_000 }).toBe(false);
-  expect(statSync(path.join(folder, data[0]!)).mtimeMs).toBe(written);
 
   await reinstall(chrome);
   page = await chrome.context.newPage();
@@ -88,6 +75,7 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   await page.screenshot({ path: 'test-results/ext-restore-list.png' });
   await list.selectOption({ index: await list.locator('option').count() - 1 }); // いちばん古い控え
   await page.getByRole('button', { name: 'この控えから戻す' }).click();
+  await page.screenshot({ path: 'test-results/ext-restore-ask.png' });
   await page.getByRole('button', { name: '置き換える' }).click();
   await expect(page.getByText(/控えから戻しました/)).toBeVisible();
   await page.getByRole('button', { name: '閉じる' }).click();

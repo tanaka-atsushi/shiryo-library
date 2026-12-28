@@ -4,22 +4,19 @@ import type { LibraryDb } from '../store/db.ts';
 import { saveImage } from '../store/images.ts';
 import { saveNote } from '../store/notes.ts';
 import { createTheme } from '../store/themes.ts';
-import { deleteVideo, insertVideo, putMeta, updateVideo } from '../store/videos.ts';
-import { metaAt } from '../testing.ts';
+import { deleteVideo, insertVideo } from '../store/videos.ts';
 import { backupsIn, checkBackup, restore } from './restore.ts';
 import { dump, fill } from './sampleLibrary.ts';
-import { backUp, backupState } from './write.ts';
+import { restoreDownloads } from './files.ts';
+import { backUp, lastBackup } from './write.ts';
 
 let db: LibraryDb, down: ReturnType<typeof fakeDownloads>;
-beforeEach(async () => { db = await freshDb(); down = fakeDownloads(); vi.stubGlobal('chrome', { downloads: down.downloads });
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }).setTimerTickMode('nextTimerAsync'); // 待つ時間を飛ばす
-});
-afterEach(() => { vi.useRealTimers(); db.close(); vi.unstubAllGlobals(); });
+beforeEach(async () => { db = await freshDb(); down = fakeDownloads(); vi.stubGlobal('chrome', { downloads: down.downloads }); });
+afterEach(() => { db.close(); vi.unstubAllGlobals(); });
 
 const asFiles = () => down.files.map(f => new File([f.blob], f.name.split('/').at(-1)!));
 const dataFiles = () => down.names().filter(n => n.startsWith('data-'));
 const dataText = () => down.files.findLast(f => f.name.includes('/data-'))!.blob.text();
-const change = () => updateVideo(db, 2, { customName: crypto.randomUUID() });
 const check = async (files = asFiles()) => checkBackup(files, (await backupsIn(files))[0]!.file);
 const withData = (edit: (d: any) => unknown) => async () => {
   const d = JSON.parse(await dataText());
@@ -28,15 +25,20 @@ const withData = (edit: (d: any) => unknown) => async () => {
 };
 
 describe('控えを取る', () => {
-  test('決まったフォルダに、日付と印の付いたデータと、画像を書く', async () => {
+  test('決まったフォルダに、日付と印の付いたデータと、画像を書く。Chromeのダウンロードの一覧には残さない', async () => {
     const file = await fill(db);
     expect(await backUp(db, NOW)).toBe('done');
     expect(down.files[0]!.name).toBe(`資料ライブラリの控え/images/${file}`); // 画像が先
     expect(down.files[1]!.name).toMatch(/^資料ライブラリの控え\/data-2026-12-27-[a-z0-9]{4}\.json$/);
-    expect(await backupState(db)).toMatchObject({ at: NOW.toISOString(), problem: undefined, since: undefined });
-    expect(down.erased).toHaveLength(1); // 一覧を埋めないよう、フォルダが残っているか確かめる1件だけにする
-    await change(); await backUp(db, NOW);
+    expect(await lastBackup(db)).toBe(NOW.toISOString());
     expect(down.erased).toHaveLength(2);
+  });
+  test('取るたびに、前の控えを残して新しいファイルにし、画像もそろえて書く', async () => {
+    const file = await fill(db); await backUp(db, NOW);
+    down.files.splice(0); await backUp(db, NOW);
+    expect(down.names()).toEqual([`images/${file}`, expect.stringMatching(/^data-/)]);
+    await backUp(db, NOW);
+    expect(new Set(dataFiles()).size).toBe(2);
   });
   test('YouTubeの情報は入らない', async () => {
     await fill(db); await backUp(db, NOW);
@@ -47,62 +49,7 @@ describe('控えを取る', () => {
   });
   test('空のライブラリでは控えを取らない', async () => {
     expect(await backUp(db, NOW)).toBe('empty');
-    expect(down.files).toEqual([]);
-  });
-  test('変更がなければ書かず、控え済みの画像は書き直さない', async () => {
-    await fill(db); await backUp(db, NOW);
-    const [name] = dataFiles();
-    down.files.length = 0;
-    expect(await backUp(db, NOW)).toBe('unchanged');
-    expect(down.files).toEqual([]);
-    await change();
-    expect(await backUp(db, NOW)).toBe('done');
-    expect(down.names()).toEqual([name]);
-  });
-  test('YouTubeの情報だけが変わったときは、書かない', async () => {
-    await fill(db); await backUp(db, NOW);
-    down.files.length = 0;
-    await putMeta(db, 1, metaAt(NOW, { title: '新しい題名' }));
-    expect(await backUp(db, NOW)).toBe('unchanged');
-    expect((await backupState(db)).since).toBeUndefined();
-  });
-  test('自分で取るときは、控え済みの画像も書き、欠けのない控えにする', async () => {
-    const file = await fill(db);
-    await backUp(db, NOW);
-    down.files.length = 0;
-    expect(await backUp(db, NOW, { all: true })).toBe('done');
-    expect(down.names()[0]).toBe(`images/${file}`);
-    expect(down.names()).toHaveLength(2);
-  });
-  test('控えのフォルダが消えていたら、変更がなくても、控え済みの画像を含めて書き直す', async () => {
-    const file = await fill(db); await backUp(db, NOW);
-    const [name] = dataFiles();
-    down.files.length = 0; down.removeFolder();
-    expect(await backUp(db, NOW)).toBe('done');
-    expect(down.names()).toEqual([`images/${file}`, name]);
-    down.files.length = 0;
-    expect(await backUp(db, NOW)).toBe('unchanged');
-  });
-  test('フォルダが消えた知らせが遅れても、ほかのダウンロードの知らせが先に来ても、画像を含めて書き直す', async () => {
-    const file = await fill(db); await backUp(db, NOW);
-    down.files.length = 0; down.removeFolder(); down.slow = 1500; await change();
-    setTimeout(down.other, 500);
-    expect(await backUp(db, NOW)).toBe('done');
-    expect(down.names()).toContain(`images/${file}`);
-  });
-  test('ダウンロード先が変わったら、新しい場所に控え済みの画像も書く', async () => {
-    const file = await fill(db); await backUp(db, NOW);
-    down.files.length = 0; down.folder = 'D:\\DL';
-    await change(); await backUp(db, NOW);
-    expect(down.names()).toContain(`images/${file}`);
-    down.files.length = 0; await change(); await backUp(db, NOW);
-    expect(down.names()).not.toContain(`images/${file}`);
-  });
-  test('失敗の知らせは、新しい変更がなくても、取り直すと消える', async () => {
-    await fill(db); await backUp(db, NOW);
-    down.fail = 'data-'; await backUp(db, NOW, { all: true }).catch(() => {}); down.fail = '';
-    await backUp(db, NOW);
-    expect((await backupState(db)).problem).toBeUndefined();
+    expect(down.files).toEqual([]); expect(await lastBackup(db)).toBeUndefined();
   });
   test('ノートで使っていない画像は書かない', async () => {
     await fill(db);
@@ -110,41 +57,20 @@ describe('控えを取る', () => {
     await backUp(db, NOW);
     expect(down.names()).not.toContain(`images/${file}`);
   });
-  test('日が変わると、新しいファイルにする', async () => {
-    await fill(db); await backUp(db, daysAgo(1));
-    await change(); await backUp(db, NOW);
-    expect(dataFiles().map(n => n.slice(5, 15))).toEqual(['2026-12-26', '2026-12-27']);
-  });
-  test('入れ直して1本足しても、同じ日の前の控えを上書きしない', async () => {
-    await fill(db); await backUp(db, NOW);
-    const again = await freshDb();
-    await insertVideo(again, { youtubeId: vid(9), sourceUrl: '' }, NOW);
-    await backUp(again, NOW);
-    again.close();
-    expect(new Set(dataFiles()).size).toBe(2);
-  });
-  test('2つの画面が同時に始めても、控えは1回だけ', async () => {
-    await fill(db);
-    expect((await Promise.all([backUp(db, NOW), backUp(db, NOW)])).sort()).toEqual(['done', 'unchanged']);
-    expect(dataFiles()).toHaveLength(1);
-  });
-  test('書いている間の変更は、まだ控えていない変更として残る', async () => {
-    await fill(db);
-    down.during = async () => { down.during = async () => {}; await change(); };
-    expect(await backUp(db, NOW)).toBe('done');
-    expect((await backupState(db)).since).toBeDefined();
-    expect(await backUp(db, NOW)).toBe('done');
-  });
-  test.each(['images/', 'data-'])('%sを書けなければ、控え済みにせず理由を残し、ダウンロードの表示も戻す', async fail => {
+  test.each(['images/', 'data-'])('%sを書けなければ、取れたことにせず理由を伝え、ダウンロードの表示も戻す', async fail => {
     await fill(db);
     down.fail = fail;
     await expect(backUp(db, NOW)).rejects.toThrow('空き容量');
-    expect(await backupState(db)).toMatchObject({ at: undefined, problem: expect.stringContaining('空き容量'), since: expect.any(String) });
+    expect(await lastBackup(db)).toBeUndefined();
     expect(down.ui.at(-1)).toEqual({ enabled: true });
-    if (fail === 'images/') expect((await db.getAll('images'))[0]!.backedUp).toBe(false);
     down.fail = '';
     expect(await backUp(db, NOW)).toBe('done');
-    expect((await backupState(db)).problem).toBeUndefined();
+  });
+  test('途中で画面が閉じて消えたままの表示を戻す。ほかの画面が書いている間は触らない', async () => {
+    await restoreDownloads(); expect(down.ui).toEqual([{ enabled: true }]);
+    await fill(db); down.ui.length = 0; down.during = async () => { await restoreDownloads(); };
+    await backUp(db, NOW);
+    expect(down.ui).toEqual([{ enabled: false }, { enabled: true }]);
   });
 });
 
@@ -167,12 +93,6 @@ describe('控えから戻す', () => {
     await restore(db, checked, NOW);
     expect(await dump(db)).toEqual(original);
     expect(await db.getAll('meta')).toEqual([]);
-  });
-  test('戻した後の控えは、戻す直前の控えを上書きしない', async () => {
-    await fill(db); await backUp(db, NOW);
-    await restore(db, await check(), NOW);
-    expect(await backUp(db, NOW)).toBe('done');
-    expect(new Set(dataFiles()).size).toBe(2);
   });
   test('画像が欠けていれば枚数が分かり、残りは戻せる', async () => {
     const file = await fill(db); await backUp(db, NOW);

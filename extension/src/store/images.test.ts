@@ -22,7 +22,7 @@ test('保存した画像を、そのまま読める', async () => {
   const got = await readImage(db, file);
   expect(got.type).toBe('image/png');
   expect(new Uint8Array(await got.arrayBuffer())).toEqual(images.png());
-  expect(await db.get('images', file)).toMatchObject({ savedAt: NOW.toISOString(), backedUp: false });
+  expect(await db.get('images', file)).toMatchObject({ savedAt: NOW.toISOString() });
 });
 test('画像でないものと、10MBを超える画像は断る', async () => {
   await expect(saveImage(db, blob(new TextEncoder().encode('<html>')), NOW)).rejects.toThrow('PNG、JPEG、WebP、GIFの画像を選んでください');

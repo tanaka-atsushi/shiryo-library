@@ -24,7 +24,7 @@ export async function saveImage(db: LibraryDb, image: Blob, now: Date): Promise<
   if (!kind) throw new ApiError('invalid', 'PNG、JPEG、WebP、GIFの画像を選んでください');
   const file = `${crypto.randomUUID()}.${kind}`;
   const blob = new Blob([bytes], { type: TYPES[kind] });
-  await write(db, tx => tx.objectStore('images').add({ file, blob, savedAt: now.toISOString(), backedUp: false }));
+  await write(db, tx => tx.objectStore('images').add({ file, blob, savedAt: now.toISOString() }));
   return { file };
 }
 

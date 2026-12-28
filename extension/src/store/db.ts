@@ -11,7 +11,7 @@ export type MetaRow = VideoMeta & { videoId: number };
 export type ThemeRow = Omit<Theme, 'videoCount'>;
 export type ThemeVideoRow = { themeId: number; videoId: number; position: number };
 /** unusedSinceは、ノートから外した日時。使っている間はない */
-export type ImageRow = { file: string; blob: Blob; savedAt: string; backedUp: boolean; unusedSince?: string };
+export type ImageRow = { file: string; blob: Blob; savedAt: string; unusedSince?: string };
 
 interface Schema extends DBSchema {
   videos: { key: number; value: VideoRow; indexes: { youtubeId: string; position: number } };
@@ -24,8 +24,6 @@ interface Schema extends DBSchema {
   images: { key: string; value: ImageRow };
   state: { key: string; value: unknown };
 }
-/** まだ控えていない変更。nは変更の回数、sinceはその始まり */
-export type Changes = { n: number; since: string };
 type Name = StoreNames<Schema>;
 export type LibraryDb = IDBPDatabase<Schema>;
 export type Tx = IDBPTransaction<Schema, Name[], 'readwrite'>;
@@ -51,9 +49,6 @@ async function toDocs(tx: IDBPTransaction<Schema, Name[], 'versionchange'>) {
     const { blocks, ...note } = c.value as unknown as Omit<Note, 'doc'> & { blocks: OldBlock[] };
     await c.update({ ...note, doc: fromBlocks(blocks) });
   }
-  // 変える前の控えを上書きしないよう、次の控えは新しい名前で書く
-  const state = tx.objectStore('state'), backup = await state.get('backup') as Record<string, unknown> | undefined;
-  if (backup) { const { mark: _, hash: _h, ...rest } = backup; await state.put(rest, 'backup'); }
 }
 
 /** onOutdatedは、アドオンの更新などでこの画面の接続が使えなくなったときに呼ぶ。画面の読み直しを促すこと */
@@ -84,8 +79,6 @@ export async function write<T>(db: LibraryDb | Tx, work: (tx: Tx) => Promise<T>)
   const tx = db.transaction(STORES, 'readwrite');
   try {
     const result = await work(tx);
-    const state = tx.objectStore('state'), old = await state.get('changes') as Changes | undefined;
-    await state.put({ n: (old?.n ?? 0) + 1, since: old?.since ?? new Date().toISOString() } satisfies Changes, 'changes');
     await tx.done;
     announce();
     return result;

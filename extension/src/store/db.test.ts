@@ -87,7 +87,6 @@ describe('前の版の保存を開く', () => {
     } });
     await old.add('videos', { ...row(1), hasNote: true });
     for (const n of notes) await old.add('notes', n);
-    await old.put('state', { mark: 'abcd', hash: 'x', at: NOW.toISOString() }, 'backup');
     old.close();
     return openLibrary({ name: `${name}-old` });
   }
@@ -101,11 +100,6 @@ describe('前の版の保存を開く', () => {
       { videoId: 1, ...at, doc: { type: 'doc', content: [p('一行目'), p('二行目'), { type: 'picture', attrs: { file: 'x.png', ratio: 0.5, ink } }, p('図の説明')] } },
       { videoId: 2, ...at, doc: { type: 'doc', content: [{ type: 'paragraph' }] } }]);
     expect(await next.get('videos', 1)).toEqual({ ...row(1), id: 1, hasNote: true });
-    next.close();
-  });
-  test('次の控えは新しい名前で書き、変える前の控えを上書きしない', async () => {
-    const next = await oldLibrary([]);
-    expect(await next.get('state', 'backup')).toEqual({ at: NOW.toISOString() });
     next.close();
   });
   test('変えられないノートがあれば、何も変えずに失敗し、前の版のまま残す', async () => {

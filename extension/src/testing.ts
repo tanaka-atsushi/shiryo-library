@@ -56,42 +56,31 @@ export const freshDb = () => openLibrary({ name: crypto.randomUUID() });
 export function fakeDownloads() {
   const files: { name: string; blob: Blob }[] = [];
   const ui: { enabled: boolean }[] = [];
-  const items = new Map<number, { id: number; state: string; error?: string; filename: string; exists: boolean }>();
-  type Change = { id: number; exists?: { current?: boolean } };
-  const listeners = new Set<(c: Change) => void>();
-  let gone = new Set<number>();
+  const items = new Map<number, { id: number; state: string; error?: string }>();
+  const listeners = new Set<() => void>();
+  let last = 0;
   const fake = {
-    files, ui, fail: '', folder: 'C:\\DL',
-    /** なくなったと分かるまでの時間（ミリ秒） */
-    slow: 1,
-    /** 書いたファイルを消す。本物と同じく、searchは調べ始めるだけで、次に聞くまで分からない */
-    removeFolder: () => { gone = new Set(items.keys()); }, during: async () => {}, erased: [] as number[],
-    /** 控えと関係のないダウンロードが動いた知らせ */
-    other: () => listeners.forEach(fn => fn({ id: 999 })),
+    files, ui, fail: '', during: async () => {}, erased: [] as number[],
     names: () => files.map(f => f.name.replace(/^.*?\//, '')),
     downloads: {
       async download(o: { url: string; filename: string; conflictAction: string; saveAs: boolean }) {
         const { resolveObjectURL } = await import('node:buffer');
-        const id = items.size + 1, blob = resolveObjectURL(o.url) as unknown as Blob;
-        items.set(id, { id, state: 'in_progress', filename: '', exists: false });
+        const id = ++last, blob = resolveObjectURL(o.url) as unknown as Blob;
+        items.set(id, { id, state: 'in_progress' });
         const bytes = await blob.arrayBuffer();
         await fake.during();
         setTimeout(() => {
           const bad = fake.fail && o.filename.includes(fake.fail);
-          items.set(id, { id, state: bad ? 'interrupted' : 'complete', error: bad ? 'FILE_NO_SPACE' : undefined, filename: `${fake.folder}\\${o.filename.replaceAll('/', '\\')}`, exists: !bad });
+          items.set(id, { id, state: bad ? 'interrupted' : 'complete', error: bad ? 'FILE_NO_SPACE' : undefined });
           if (!bad) files.push({ name: o.filename, blob: new Blob([bytes], { type: blob.type }) });
-          listeners.forEach(fn => fn({ id }));
+          listeners.forEach(fn => fn());
         }, 1);
         return id;
       },
-      search: async ({ id }: { id: number }) => {
-        const item = items.get(id);
-        if (item && gone.has(id)) setTimeout(() => { items.set(id, { ...item, exists: false }); listeners.forEach(fn => fn({ id, exists: { current: false } })); }, fake.slow);
-        return item ? [item] : [];
-      },
+      search: async ({ id }: { id: number }) => { const item = items.get(id); return item ? [item] : []; },
       erase: async ({ id }: { id: number }) => { fake.erased.push(id); items.delete(id); return [id]; },
       setUiOptions: async (o: { enabled: boolean }) => { ui.push(o); },
-      onChanged: { addListener: (fn: (c: Change) => void) => { listeners.add(fn); }, removeListener: (fn: (c: Change) => void) => { listeners.delete(fn); } },
+      onChanged: { addListener: (fn: () => void) => { listeners.add(fn); }, removeListener: (fn: () => void) => { listeners.delete(fn); } },
     },
   };
   return fake;
