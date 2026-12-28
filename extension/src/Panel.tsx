@@ -21,20 +21,20 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
   const finish = useRef<(() => Promise<void>) | null>(null);
   const [page, setPage] = useState<Watching | null>(null);
+  const busy = useRef(false);
+  async function look() {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const next = await youtube.read();
+      // 広告の間は位置が分からないので、直前の位置を使う
+      setPage(old => next && { ...next, time: next.time ?? (old?.youtubeId === next.youtubeId ? old.time : null) });
+    } finally { busy.current = false; }
+  }
   useEffect(() => {
-    let alive = true, busy = false;
-    const look = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const next = await youtube.read();
-        // 広告の間は位置が分からないので、直前の位置を使う
-        if (alive) setPage(old => next && { ...next, time: next.time ?? (old?.youtubeId === next.youtubeId ? old.time : null) });
-      } finally { busy = false; }
-    };
     look();
     const timer = setInterval(look, POLL);
-    return () => { alive = false; clearInterval(timer); };
+    return () => clearInterval(timer);
   }, []);
 
   const [stay, setStay] = useState('');
@@ -49,7 +49,8 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
   useEffect(() => onIcon(() => { leave(() => window.close()); }), []);
   return (
     <main className="panel">
-      {page ? <OnVideo key={page.youtubeId} page={page} youtube={youtube} leaving={leaving} finish={finish} {...links} />
+      {page ? <OnVideo key={page.youtubeId} page={page} leaving={leaving} finish={finish} {...links}
+        goTo={async sec => { await youtube.seek(page.youtubeId, sec); look(); }} />
         : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
       {stay && <p role="alert" className="problem stay">{stay}</p>}
       <button className="second to-library" onClick={() => leave(openLibraryPage)}>整理ページを開く</button>
@@ -63,14 +64,13 @@ function Record(p: { video: Video; page: Watching; onSaved: (patch: VideoPatch) 
   return null;
 }
 
-function OnVideo({ page, youtube, leaving, finish, ...links }: NoteLinks & { page: Watching; youtube: YouTubeTab; leaving: Leaving; finish: Finish }) {
+function OnVideo({ page, goTo, leaving, finish, ...links }: NoteLinks & { page: Watching; goTo: (sec: number) => void; leaving: Leaving; finish: Finish }) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
   const [memoList, setMemoList] = useState(false);
   const [problem, setProblem] = useState('');
-  const alive = useRef(true), time = useRef(page.time);
-  time.current = page.time;
+  const alive = useRef(true);
 
   async function look() {
     try {
@@ -101,8 +101,6 @@ function OnVideo({ page, youtube, leaving, finish, ...links }: NoteLinks & { pag
 
   /** 見ている間に整理ページで削除された動画は、失敗ではないので、未登録の表示に変える */
   const failed = (e: unknown) => { if (e instanceof ApiError && e.code === 'notFound') look(); else setProblem((e as Error).message); };
-  const getTime = () => time.current;
-  const goTo = (sec: number) => { youtube.seek(page.youtubeId, sec); };
   return (
     <>
       <h2>{video ? displayName(video) : page.title}</h2>
@@ -118,7 +116,7 @@ function OnVideo({ page, youtube, leaving, finish, ...links }: NoteLinks & { pag
         onSaved={patch => setVideo(v => v && { ...v, ...patch })} />}
       {video && (
         <Fragment key={video.id}>
-          <MemoPanel videoId={video.id} durationSec={video.meta?.durationSec} getTime={getTime} goTo={goTo} onChanged={() => {}}
+          <MemoPanel videoId={video.id} durationSec={video.meta?.durationSec} playingSec={page.time} goTo={goTo} onChanged={() => {}}
             list={memoList} onList={setMemoList} />
           <h3>学びノート</h3>
           <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} {...links} onChanged={look} />

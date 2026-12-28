@@ -10,24 +10,27 @@ import { parseTime } from './parseTime.ts';
 
 const memo = (id: number, timeSec: number | null, body: string): Memo => ({ id, videoId: 1, timeSec, body, createdAt: '', updatedAt: '' });
 const user = userEvent.setup();
-const player = { time: 0 as number | null };
 const goTo = vi.fn(), onChanged = vi.fn();
 let post: any, patch: any, del: any, list: any;
 const Host = ({ open, ...over }: { open: boolean } & Partial<Parameters<typeof MemoPanel>[0]>) => {
   const [list, setList] = useState(open);
-  return <><MemoPanel videoId={1} durationSec={600} getTime={() => player.time} goTo={goTo} onChanged={onChanged} list={list} onList={setList} {...over} />
+  return <><MemoPanel videoId={1} durationSec={600} goTo={goTo} onChanged={onChanged} list={list} onList={setList} {...over} />
     <p>外側</p></>;
 };
-/** 横のパネル。再生中の時刻が分かり、書く欄がいつも出る */
-const show = async () => { await act(async () => { render(<Host open />); }); };
-/** 整理ページ。書く欄は、線を押すと出る */
-const showPage = async (over = {}) => { await act(async () => { render(<Host open={false} getTime={undefined} {...over} />); }); };
+/** 横のパネル。再生中の時刻が分かり、書く欄がいつも出る。返り値で再生を進める */
+const show = async (playingSec: number | null = 0) => {
+  const shown = await act(async () => render(<Host open playingSec={playingSec} />));
+  return (sec: number) => shown.rerender(<Host open playingSec={sec} />);
+};
+/** 整理ページ。書く欄は、ボタンを押すと出る */
+const showPage = async (over = {}) => { await act(async () => { render(<Host open={false} {...over} />); }); };
 const input = () => screen.getByLabelText('メモ');
 const timeBox = () => screen.getByLabelText('メモの時刻');
-const addMemo = async (text: string) => { await user.type(input(), text); await user.click(screen.getByRole('button', { name: 'メモを追加' })); };
+const addMemo = (text: string) => user.type(input(), `${text}{Enter}`);
+const button = (name: RegExp) => screen.getByRole('button', { name });
 
 beforeEach(() => {
-  player.time = 0; goTo.mockClear(); onChanged.mockClear();
+  goTo.mockClear(); onChanged.mockClear();
   list = vi.spyOn(api, 'memos').mockResolvedValue([memo(1, null, '全体'), memo(2, 10, '定義'), memo(3, 90, '実例')]);
   post = vi.spyOn(api, 'addMemo').mockImplementation(async (_v, m) => memo(9, m.timeSec, m.body));
   patch = vi.spyOn(api, 'patchMemo').mockImplementation(async (id, m) => memo(id, m.timeSec ?? null, m.body ?? ''));
@@ -39,8 +42,7 @@ test.each([['3:12', 192], ['1:02:03', 3723], ['', null], ['3:72', null], ['1:72:
   '時刻入力 %s', (a, b) => expect(parseTime(a)).toBe(b));
 
 test('追加した時点の再生時刻が入り、時刻順の場所に並ぶ', async () => {
-  await show();
-  player.time = 50.7;
+  const play = await show(); play(50.7);
   await addMemo('途中');
   expect(post).toHaveBeenCalledWith(1, { timeSec: 50, body: '途中' });
   expect(within(screen.getByRole('list')).getAllByRole('listitem').map(li => li.textContent)).toEqual(
@@ -58,39 +60,12 @@ test('Enterで追加し、変換確定のEnterとShift+Enterでは追加しな�
   await user.type(input(), '{Enter}');
   expect(post).toHaveBeenCalledTimes(1);
 });
-test('手で直した時刻に固定し、追加後は再生に合わせる', async () => {
-  await show();
-  player.time = 5;
-  await waitFor(() => expect(timeBox()).toHaveValue('00:05'));
-  fireEvent.change(timeBox(), { target: { value: '3:12' } });
-  player.time = 6;
-  await addMemo('x');
-  expect(post).toHaveBeenCalledWith(1, { timeSec: 192, body: 'x' });
-  await waitFor(() => expect(timeBox()).toHaveValue('00:06'));
-});
-test('時刻を付けないことも選べる', async () => {
-  await show();
-  await user.click(screen.getByLabelText('時刻を付けない'));
+test('横のパネルには、書く欄だけを出す。時刻が分からなければ、時刻なしで残す', async () => {
+  await show(null);
+  expect(document.querySelectorAll('.compose input, .compose button')).toHaveLength(0);
+  expect(screen.queryByRole('button', { name: /^メモを追加/ })).toBeNull();
   await addMemo('x');
   expect(post).toHaveBeenCalledWith(1, { timeSec: null, body: 'x' });
-});
-test('読めない時刻では送らず、直し方を示す', async () => {
-  await show();
-  fireEvent.change(timeBox(), { target: { value: '3:72' } });
-  await addMemo('x');
-  expect(post).not.toHaveBeenCalled();
-  expect(screen.getByRole('alert')).toHaveTextContent('3:12');
-  expect(input()).toHaveValue('x');
-});
-test('再生できない動画でも、時刻を手で入れるか空のまま残せる', async () => {
-  player.time = null;
-  await show();
-  expect(timeBox()).toHaveValue('');
-  await addMemo('空');
-  expect(post).toHaveBeenLastCalledWith(1, { timeSec: null, body: '空' });
-  fireEvent.change(timeBox(), { target: { value: '1:00' } });
-  await addMemo('あり');
-  expect(post).toHaveBeenLastCalledWith(1, { timeSec: 60, body: 'あり' });
 });
 test('保存に失敗したら入力を残す', async () => {
   await show();
@@ -156,7 +131,7 @@ test('書きかけのメモは、画面ごと閉じても残り、追加する�
   await show(); await user.type(input(), '途中のメモ');
   expect(localStorage.getItem('memo-draft-1')).toBe('途中のメモ');
   cleanup(); await show(); expect(input()).toHaveValue('途中のメモ');
-  await user.click(screen.getByRole('button', { name: 'メモを追加' }));
+  await user.type(input(), '{Enter}');
   expect(input()).toHaveValue(''); expect(localStorage.getItem('memo-draft-1')).toBeNull();
 });
 test('直している途中の時刻と本文は、画面が消えても残る。保存かキャンセルで消える', async () => {
@@ -175,7 +150,7 @@ test('直している途中の時刻と本文は、画面が消えても残る�
   expect(screen.queryByLabelText('メモの本文')).toBeNull();
 });
 describe('タイムライン', () => {
-  const mark = (name: RegExp) => screen.getByRole('button', { name });
+  const mark = button, head = () => screen.queryByRole('img', { name: /^再生位置/ });
   const bubble = () => document.querySelector<HTMLElement>('.bubble');
   /** 幅600pxの線の、端からxの所を押す。長さは600秒なので、1pxが1秒 */
   const pressLine = (x: number) => {
@@ -230,31 +205,48 @@ describe('タイムライン', () => {
     expect(bubble()).toHaveTextContent('全体の話'); expect(bubble()).not.toHaveTextContent('一つ目');
     expect(within(bubble()!).queryByRole('button', { name: 'この場面を見る' })).toBeNull();
   });
-  test('線の空いた所を押すと、その時刻のメモを書ける', async () => {
-    await showPage();
-    pressLine(192);
-    expect(timeBox()).toHaveValue('03:12'); expect(input()).toHaveFocus();
-    await user.type(input(), 'ここ{Enter}');
-    expect(post).toHaveBeenCalledWith(1, { timeSec: 192, body: 'ここ' });
-    await waitFor(() => expect(bubble()).toBeNull());
-    expect(mark(/^03:12のメモ/)).toBeVisible();
-  });
-  test('ボタンからは、前回見た所の時刻で書き始める。見ていなければ空', async () => {
-    await showPage({ positionSec: 75 });
-    await user.click(mark(/^メモを追加/)); expect(timeBox()).toHaveValue('01:15');
+  test('線の空いた所を押すと、動画のその場面へ移る。メモは書き始めない', async () => {
+    await show(); pressLine(192);
+    expect(goTo).toHaveBeenCalledExactlyOnceWith(192); expect(input()).not.toHaveFocus(); expect(bubble()).toBeNull();
     cleanup(); await showPage();
-    await user.click(mark(/^メモを追加/)); expect(timeBox()).toHaveValue('');
+    await user.click(mark(/^01:30のメモ/)); expect(goTo).toHaveBeenCalledTimes(1); // 目印は、中身を出すだけ
+    pressLine(300);
+    expect(goTo).toHaveBeenLastCalledWith(300); expect(bubble()).toBeNull(); expect(screen.queryByLabelText('メモ')).toBeNull();
+  });
+  test('今の再生位置に印が付き、再生に合わせて動く。分からなければ出さない', async () => {
+    const play = await show(150);
+    expect(head()).toHaveStyle({ left: '25%' }); expect(head()).toHaveAccessibleName('再生位置 02:30');
+    play(300.4); expect(head()).toHaveAccessibleName('再生位置 05:00');
+    cleanup(); await show(0); expect(head()).toHaveStyle({ left: '0%' });
+    cleanup(); await show(null); expect(head()).toBeNull();
+  });
+  test('整理ページでは、前回見た所に印が付く。見ていなければ出さない', async () => {
+    await showPage({ positionSec: 150 }); expect(head()).toHaveStyle({ left: '25%' });
+    cleanup(); await showPage(); expect(head()).toBeNull();
+  });
+  test('整理ページではボタンから、前回見た所の時刻で書き始める。時刻は直せ、空にもできる', async () => {
+    await showPage({ positionSec: 75 });
+    await user.click(mark(/^メモを追加/)); expect(timeBox()).toHaveValue('01:15'); expect(input()).toHaveFocus();
+    fireEvent.change(timeBox(), { target: { value: '3:72' } }); await addMemo('ここ');
+    expect(post).not.toHaveBeenCalled(); expect(within(bubble()!).getByRole('alert')).toHaveTextContent('3:12'); expect(input()).toHaveValue('ここ');
+    fireEvent.change(timeBox(), { target: { value: '3:12' } }); await user.click(mark(/^追加$/));
+    expect(post).toHaveBeenLastCalledWith(1, { timeSec: 192, body: 'ここ' });
+    await waitFor(() => expect(bubble()).toBeNull()); expect(mark(/^03:12のメモ/)).toBeVisible();
+    await user.click(mark(/^メモを追加/)); fireEvent.change(timeBox(), { target: { value: '' } }); await addMemo('全部');
+    expect(post).toHaveBeenLastCalledWith(1, { timeSec: null, body: '全部' });
+    cleanup(); await showPage(); await user.click(mark(/^メモを追加/)); expect(timeBox()).toHaveValue('');
   });
   test('書きかけで閉じても文と時刻が残り、続きを書ける', async () => {
     await showPage({ positionSec: 75 });
-    pressLine(192); await user.type(input(), '途中'); await user.click(screen.getByText('外側'));
+    await user.click(mark(/^メモを追加/)); fireEvent.change(timeBox(), { target: { value: '3:12' } });
+    await user.type(input(), '途中'); await user.click(screen.getByText('外側'));
     expect(bubble()).toBeNull();
     await user.click(mark(/^メモの続きを書く/));
-    expect(input()).toHaveValue('途中'); expect(timeBox()).toHaveValue('03:12');
+    expect(input()).toHaveValue('途中'); expect(timeBox()).toHaveValue('3:12');
   });
   test('保存できなければ、枠を閉じずに知らせる', async () => {
     post.mockRejectedValue(new Error('だめ')); await showPage();
-    pressLine(192); await user.type(input(), 'x{Enter}');
+    await user.click(mark(/^メモを追加/)); await addMemo('x');
     expect(within(bubble()!).getByRole('alert')).toHaveTextContent('だめ'); expect(input()).toHaveValue('x');
   });
   test('直しかけのメモは目印で分かり、乗せただけではカーソルを奪わない', async () => {
@@ -273,21 +265,14 @@ describe('タイムライン', () => {
     expect(within(bubble()!).getByLabelText('メモの本文')).toHaveValue('一覧で直した');
     await user.click(mark(/^一覧 3件/)); expect(document.querySelector('.memos')).toBeNull();
   });
-  test('横のパネルで線を押すと、上の欄にその時刻が入る。再生に合わせ直せる', async () => {
-    player.time = 5; await show();
-    pressLine(192);
-    expect(bubble()).toBeNull(); expect(input()).toHaveFocus(); expect(timeBox()).toHaveValue('03:12');
-    await user.click(mark(/^再生に合わせる/)); expect(timeBox()).toHaveValue('00:05');
-  });
   test('見た所まで色が付く。長さが分からない動画でも、目印が出る', async () => {
     await showPage({ positionSec: 150 });
     expect(document.querySelector('.line > i')).toHaveStyle({ width: '25%' });
     cleanup(); await showPage({ durationSec: undefined });
     expect(mark(/^01:30のメモ/)).toBeVisible();
   });
-  test('メモがなければ、書き方を示す', async () => {
+  test('メモがなければ、一覧のボタンを出さない', async () => {
     list.mockResolvedValue([]); await showPage();
-    expect(screen.getByText(/線を押すと/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /^一覧/ })).toBeNull();
   });
 });

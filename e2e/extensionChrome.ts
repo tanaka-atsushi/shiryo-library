@@ -106,11 +106,13 @@ export async function attachPanel(cdp: CDPSession) {
     (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true })).result.value;
   return {
     text: () => run('document.body.innerText') as Promise<string>,
-    time: () => run(`document.querySelector('.compose .time')?.value`) as Promise<string>,
+    /** 再生位置の印 */
+    time: () => run(`document.querySelector('.playhead')?.ariaLabel.replace('再生位置 ', '')`) as Promise<string>,
     noteText: () => run(`document.querySelector('.rich')?.innerText`) as Promise<string>,
     memo: () => run(`document.querySelector('.compose textarea').value`) as Promise<string>,
     click: (name: string) => run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(name)}).click()`),
     write: async (text: string) => { await run(`document.querySelector('.compose textarea').focus()`); await send('Input.insertText', { text }); },
+    enter: async () => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...type === 'keyDown' && { text: '\r' } }); },
     /** ノートの続きに書く */
     note: async (text: string) => { await run(`{ const e = document.querySelector('.rich'); e.focus(); getSelection().selectAllChildren(e); getSelection().collapseToEnd(); }`); await send('Input.insertText', { text }); },
     /** 画像を貼る。図の代わりに、色を塗った絵を使う */

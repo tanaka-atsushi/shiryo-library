@@ -12,12 +12,17 @@ const ID = 'M7lc1UVf-VE';
 const saved = { id: 5, youtubeId: ID, customName: '自分の名前', meta: null, sourceUrl: '', status: 'unwatched', positionSec: 0 } as Video;
 const done: ImportResult = { added: 1, existing: 0, unavailable: 0, videoIds: [5], stopped: null };
 let page: Watching | null, library: Video[];
-const youtube = { read: vi.fn(async () => page), seek: vi.fn(async () => {}) };
+const youtube = { read: vi.fn(async () => page), seek: vi.fn(async (_id: string, sec: number) => { page!.time = sec; }) };
 const openLibraryPage = vi.fn(), openPicture = vi.fn();
 let pressIcon = () => {};
 const onIcon = (fn: () => void) => { pressIcon = fn; return () => {}; };
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const show = async () => { render(<Panel youtube={youtube} openLibraryPage={openLibraryPage} openLink={() => {}} openPicture={openPicture} onIcon={onIcon} />); await wait(600); };
+const memo = async (text: string) => {
+  fireEvent.change(screen.getByLabelText('メモ'), { target: { value: text } });
+  fireEvent.keyDown(screen.getByLabelText('メモ'), { key: 'Enter' }); await wait(600);
+};
+const head = () => screen.queryByRole('img', { name: /^再生位置/ });
 const click = async (name: string) => { fireEvent.click(screen.getByRole('button', { name })); await wait(600); };
 
 beforeEach(() => {
@@ -52,11 +57,18 @@ test('動画を開いていなければ、使い方を示す', async () => {
 test('登録済みの動画では、今の時刻でメモを足し、押すとその場面へ移る', async () => {
   await show();
   expect(screen.getByRole('heading', { name: '自分の名前' })).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('メモ'), { target: { value: '要点' } });
-  await click('メモを追加');
+  await memo('要点');
   expect(api.addMemo).toHaveBeenCalledWith(5, { timeSec: 75, body: '要点' });
   fireEvent.click(screen.getByRole('button', { name: /^01:15のメモ/ })); await click('この場面を見る');
   expect(youtube.seek).toHaveBeenCalledWith(ID, 75);
+});
+test('線を押すと動画のその場面へ移り、再生位置の印もすぐ動く', async () => {
+  await show(); expect(head()).toHaveAccessibleName('再生位置 01:15');
+  const line = document.querySelector<HTMLElement>('.line')!;
+  vi.spyOn(line, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 100 } as DOMRect);
+  fireEvent.click(line, { clientX: 0 }); await wait(0);
+  expect(youtube.seek).toHaveBeenCalledExactlyOnceWith(ID, 0);
+  expect(head()).toHaveAccessibleName('再生位置 00:00');
 });
 test('未登録の動画は、ボタンで追加するとメモを書ける', async () => {
   library = []; await show();
@@ -110,10 +122,9 @@ test('動画を開いていなくても、整理ページを開ける', async ()
 test('別の動画へ移ると切り替わり、前の動画の時刻を引き継がない', async () => {
   await show();
   page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: null, playing: false, ended: false }; await wait(1200);
-  expect(screen.getByLabelText('メモの時刻')).toHaveValue('');
+  expect(head()).toBeNull();
   page.time = 3; await wait(1200);
-  fireEvent.change(screen.getByLabelText('メモ'), { target: { value: '次の要点' } });
-  await click('メモを追加');
+  await memo('次の要点');
   expect(api.addMemo).toHaveBeenCalledWith(4, { timeSec: 3, body: '次の要点' });
 });
 test('遅れて届いた前の動画の結果で、今の動画を上書きしない', async () => {
@@ -126,14 +137,14 @@ test('遅れて届いた前の動画の結果で、今の動画を上書きし�
 });
 test('広告の間は、直前の時刻を使う', async () => {
   await show(); page = { ...page!, time: null }; await wait(1200);
-  expect(screen.getByLabelText('メモの時刻')).toHaveValue('01:15');
+  expect(head()).toHaveAccessibleName('再生位置 01:15');
 });
-test('「メモを追加」とタイムラインのすぐ下に、学びノートを書ける', async () => {
+test('メモの欄とタイムラインのすぐ下に、学びノートを書ける', async () => {
   vi.mocked(api.memos).mockResolvedValue([{ id: 1, videoId: 5, timeSec: 10, body: '前のメモ', createdAt: '', updatedAt: '' }]);
   await show();
   const note = screen.getByLabelText('ノートの文章');
   const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-  expect(after(screen.getByRole('button', { name: 'メモを追加' }), note)).toBe(true);
+  expect(after(screen.getByLabelText('メモ'), note)).toBe(true);
   expect(after(screen.getByRole('button', { name: /^00:10のメモ/ }), note)).toBe(true);
   type('学び'); await wait(1000);
   expect(api.saveNote).toHaveBeenCalledWith(5, 0, textDoc('学び'));

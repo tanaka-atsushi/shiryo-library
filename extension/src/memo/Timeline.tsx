@@ -6,7 +6,7 @@ import { marksOf } from './timeline.ts';
 type Props = {
   /** 時刻順のメモ */
   memos: Memo[]; length: number;
-  /** 見た所。分からなければnull */
+  /** 今の再生位置か、前回見た所。分からなければnull */
   position: number | null;
   /** 中身を出しているメモ */
   shown: number[];
@@ -14,7 +14,7 @@ type Props = {
   isDraft: (id: number) => boolean;
   /** xは、線を囲む枠の左端からの距離 */
   onHover: (ids: number[], x: number) => void; onLeave: () => void;
-  onPress: (ids: number[], x: number) => void; onWrite: (sec: number, x: number) => void;
+  onPress: (ids: number[], x: number) => void; onSeek: (sec: number) => void;
 };
 
 /** 動画の長さを表す線。メモのある時刻に目印を置く */
@@ -48,9 +48,12 @@ export function Timeline({ memos, length, position, shown, isDraft, ...p }: Prop
   return (
     <div className="timeline">
       {whole.length > 0 && <button className="whole-mark" {...mark(whole, () => 0)}>全体{whole.length > 1 && ` ${whole.length}`}</button>}
-      <div className="line" ref={line} onClick={e => p.onWrite(Math.floor(secOf(e)), left(secOf(e) / length))}
+      <div className="line" ref={line} onClick={e => p.onSeek(Math.floor(secOf(e)))}
         onMouseMove={e => setPointed(e.target instanceof Element && e.target.closest('.mark') ? null : secOf(e))} onMouseLeave={() => setPointed(null)}>
-        {position !== null && <i style={{ width: `${Math.min(1, position / length) * 100}%` }} />}
+        {position !== null && <>
+          <i style={{ width: `${position / length * 100}%` }} />
+          <span className="playhead" role="img" aria-label={`再生位置 ${formatTime(position)}`} style={{ left: `${position / length * 100}%` }} />
+        </>}
         {pointed !== null && <span className="pointed" style={{ left: `clamp(24px, ${pointed / length * 100}%, calc(100% - 24px))` }}>{formatTime(pointed)}</span>}
         {marksOf(memos, length, width).map(({ at, memos: list }) => (
           <button key={list[0]!.id} className={list.some(m => isDraft(m.id)) ? 'mark draft' : 'mark'} style={{ left: `${at * 100}%` }} {...mark(list, () => left(at))}

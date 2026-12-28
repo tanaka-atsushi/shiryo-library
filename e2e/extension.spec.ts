@@ -17,7 +17,7 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await expect.poll(panel.text).toContain('動画その1');
   await expect.poll(panel.time).toBe('01:15');
   await panel.write('ここが要点');
-  await panel.click('メモを追加');
+  await panel.enter();
   await expect.poll(() => panel.count('.mark')).toBe(1);
   await expect(library.locator('.item')).toContainText('動画その1');
   await library.locator('.item .open').click();
@@ -29,8 +29,9 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await panel.shoot('test-results/panel.png');
   expect(await panel.overflow()).toBe(0);
 
-  await youtube.evaluate(() => { document.querySelector('video')!.currentTime = 300; });
-  await expect.poll(panel.time).toBe('05:00');
+  await panel.press('.line'); // 線の真ん中。動画は10分
+  await expect.poll(panel.time).toMatch(/^0(5:00|4:59)$/);
+  expect(await youtube.evaluate(() => Math.round(document.querySelector('video')!.currentTime / 10))).toBe(30);
   await panel.press('.mark');
   await expect.poll(panel.text).toContain('ここが要点');
   await panel.shoot('test-results/panel-memo.png');

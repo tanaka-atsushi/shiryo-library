@@ -11,10 +11,10 @@ import { Timeline } from './Timeline.tsx';
 type Props = {
   videoId: number; goTo: (sec: number) => void; onChanged: () => void;
   durationSec: number | null | undefined;
-  /** 前回見た所。getTimeがあれば使わない */
+  /** 前回見た所。playingSecがあれば使わない */
   positionSec?: number;
-  /** 今の再生時刻。分からなければnull。渡すと書く欄をいつも出し、渡さなければ線を押したときに出す */
-  getTime?: () => number | null;
+  /** 今の再生時刻。分からなければnull。渡すと、その時刻でメモを書く欄をいつも出す。渡さなければ、ボタンから時刻を入れて書く */
+  playingSec?: number | null;
   /** 一覧を開いているか */
   list: boolean; onList: (open: boolean) => void;
 };
@@ -39,30 +39,21 @@ function readEdit(memoId: number): Edit | null {
 /** 線の下に出す枠。idsがあればそのメモを、なければ新しいメモを書く欄を出す。pinnedなら、マウスが離れても消さない */
 type Bubble = { ids?: number[]; x: number; pinned: boolean };
 
-export function MemoPanel({ videoId, durationSec, positionSec = 0, getTime, goTo, onChanged, list, onList }: Props) {
+export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, goTo, onChanged, list, onList }: Props) {
   const [memos, setMemos] = useState<Memo[] | null>(null);
   const [edits, setEdits] = useState<Record<number, Edit | null>>({}); // 一覧と枠に同じメモが出ても、食い違わない
-  const [now, setNow] = useState(() => getTime?.() ?? null);
   const [body, setBody] = useState(() => localStorage.getItem(draftOf(videoId)) ?? '');
-  const [fixed, setFixed] = useState<string | null>(null); // nullなら再生に合わせる
-  const [noTime, setNoTime] = useState(false);
+  const [when, setWhen] = useState(''); // 整理ページで入れる時刻
   const [problem, setProblem] = useState('');
   const [deleting, setDeleting] = useState<Memo | null>(null);
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const busy = useRef(false);
-  const input = useRef<HTMLTextAreaElement>(null), track = useRef<HTMLDivElement>(null);
-  const time = useRef(getTime);
-  time.current = getTime;
+  const track = useRef<HTMLDivElement>(null);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const load = () => api.memos(videoId).then(found => { setMemos(found); setProblem(''); }, e => setProblem(e.message));
   useEffect(() => { load(); }, []);
   useLibraryChange(() => { api.memos(videoId).then(setMemos, () => {}); }); // 読めなければ、今の表示を残す
-  useEffect(() => {
-    if (!time.current) return;
-    const timer = setInterval(() => { const t = time.current?.() ?? null; setNow(t === null ? null : Math.floor(t)); }, 500);
-    return () => clearInterval(timer);
-  }, []);
   useEffect(() => {
     if (!bubble) return;
     const away = (e: PointerEvent) => { if (!track.current?.contains(e.target as Node)) setBubble(null); };
@@ -71,7 +62,9 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, getTime, goTo
   }, [!bubble]);
   useEffect(() => () => clearTimeout(leaving.current), []);
 
-  const length = lengthOf(durationSec, [positionSec, now ?? 0, ...(memos ?? []).map(m => m.timeSec ?? 0)]);
+  const live = playingSec !== undefined;
+  const position = live ? playingSec : positionSec || null;
+  const length = lengthOf(durationSec, [position ?? 0, ...(memos ?? []).map(m => m.timeSec ?? 0)]);
   const inBubble = bubble?.ids && (memos ?? []).filter(m => bubble.ids!.includes(m.id));
 
   const stay = () => clearTimeout(leaving.current);
@@ -81,13 +74,8 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, getTime, goTo
     stay(); setBubble(b => b?.pinned && b.ids?.[0] === ids[0] ? null : { ids, x, pinned: true });
   };
   const pin = () => { stay(); setBubble(b => b && !b.pinned ? { ...b, pinned: true } : b); };
-  /** その時刻のメモを書き始める */
-  const startAt = (sec: number, x: number) => {
-    stay(); setFixed(formatTime(sec)); setNoTime(false); setProblem('');
-    if (getTime) { setBubble(null); input.current?.focus(); } else setBubble({ x, pinned: true });
-  };
   const start = () => {
-    if (fixed === null && !body && positionSec) setFixed(formatTime(positionSec));
+    if (!when && !body && positionSec) setWhen(formatTime(positionSec));
     setProblem(''); setBubble({ x: 0, pinned: true });
   };
 
@@ -96,15 +84,14 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, getTime, goTo
   const edit = (id: number, next: Edit | null) => { setEdits(old => ({ ...old, [id]: next })); keep(editOf(id), next && JSON.stringify(next)); };
   async function add() {
     if (!body.trim() || busy.current) return;
-    const playing = getTime?.() ?? null;
-    const timeSec = noTime ? null : fixed !== null ? readTime(fixed) : playing === null ? null : Math.floor(playing);
+    const timeSec = !live ? readTime(when) : playingSec === null ? null : Math.floor(playingSec);
     if (timeSec === undefined) { setProblem(BAD_TIME); return; }
     busy.current = true;
     try {
       const memo = await api.addMemo(videoId, { timeSec, body: body.trim() });
       setMemos(old => inOrder([...old ?? [], memo]));
-      write(''); setFixed(null); setProblem('');
-      if (getTime) input.current?.focus(); else { setNoTime(false); setBubble(null); }
+      write(''); setWhen(''); setProblem('');
+      if (!live) setBubble(null);
       onChanged();
     } catch (e) {
       setProblem((e as Error).message);
@@ -120,7 +107,7 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, getTime, goTo
       onChanged();
     } catch (e) { setProblem((e as Error).message); }
   }
-  const reached = now === null ? undefined : memos?.findLast(m => m.timeSec !== null && m.timeSec <= now)?.id;
+  const reached = live && playingSec !== null ? memos?.findLast(m => m.timeSec !== null && m.timeSec <= playingSec)?.id : undefined;
 
   const row = (m: Memo) => (
     <MemoRow key={m.id} memo={m} edit={editing(m.id)} onEdit={next => edit(m.id, next)} reached={m.id === reached} goTo={goTo}
@@ -133,32 +120,24 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, getTime, goTo
   );
   const writing = !!bubble && !bubble.ids;
   const compose = (
-    <form className="compose" onSubmit={e => { e.preventDefault(); add(); }}>
-      <div className="row">
-        <input className="time" aria-label="メモの時刻" placeholder="3:12" disabled={noTime}
-          value={noTime ? '' : fixed ?? (now === null ? '' : formatTime(now))} onChange={e => setFixed(e.target.value)} />
-        {fixed !== null && now !== null && !noTime && (
-          <button type="button" className="quiet" onClick={() => setFixed(null)}>再生に合わせる</button>
-        )}
-        <label className="check"><input type="checkbox" checked={noTime} onChange={e => setNoTime(e.target.checked)} />時刻を付けない</label>
-      </div>
-      <div className="row">
-        <textarea ref={input} autoFocus={!getTime} aria-label="メモ" rows={1} maxLength={MAX} value={body} placeholder="メモを書いてEnterで追加"
-          onChange={e => write(e.target.value)} onKeyDown={onEnter(add)} />
-        <button className="primary">{getTime ? 'メモを追加' : '追加'}</button>
-      </div>
+    <form className="compose row" onSubmit={e => { e.preventDefault(); add(); }}>
+      {!live && <input className="time" aria-label="メモの時刻" placeholder="なし" value={when} onChange={e => setWhen(e.target.value)} />}
+      <textarea autoFocus={!live} aria-label="メモ" rows={1} maxLength={MAX} value={body} placeholder="メモを書いてEnterで追加"
+        onChange={e => write(e.target.value)} onKeyDown={onEnter(add)} />
+      {!live && <button className="primary">追加</button>}
     </form>
   );
 
   return (
     <section className="memo" aria-label="時刻メモ">
-      {getTime && compose}
+      {live && compose}
       {!writing && trouble}
       <div className="track" ref={track}
         onKeyDown={e => { if (e.key === 'Escape' && bubble && !e.nativeEvent.isComposing) { e.stopPropagation(); setBubble(null); } }}
         onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !bubble?.pinned) setBubble(null); }}>
-        <Timeline memos={memos ?? []} length={length} position={getTime ? now : positionSec} shown={bubble?.ids ?? []} isDraft={id => !!editing(id)}
-          onHover={hover} onLeave={leave} onPress={press} onWrite={startAt} />
+        <Timeline memos={memos ?? []} length={length} position={position} shown={bubble?.ids ?? []} isDraft={id => !!editing(id)}
+          onHover={hover} onLeave={leave} onPress={press}
+          onSeek={sec => { stay(); setBubble(null); goTo(sec); }} />
         {(writing || !!inBubble?.length) && (
           <div className="bubble" style={{ '--x': `${bubble!.x}px` } as CSSProperties}
             onMouseEnter={stay} onMouseLeave={leave} onPointerDown={pin} onFocus={pin}>
@@ -168,9 +147,8 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, getTime, goTo
       </div>
       <div className="foot">
         <span>{formatTime(0)}</span>
-        {!getTime && <button className="second" onClick={start}>{body ? 'メモの続きを書く' : 'メモを追加'}</button>}
+        {!live && <button className="second" onClick={start}>{body ? 'メモの続きを書く' : 'メモを追加'}</button>}
         {!!memos?.length && <button className="second" aria-expanded={list} onClick={() => onList(!list)}>一覧 {memos.length}件</button>}
-        {memos?.length === 0 && <span className="hint">線を押すと、その時刻にメモを書けます</span>}
         <span className="end">{durationSec ? formatTime(durationSec) : ''}</span>
       </div>
       {list && !!memos?.length && <ul className="memos">{memos.map(row)}</ul>}
