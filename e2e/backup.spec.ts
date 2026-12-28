@@ -49,7 +49,8 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   await page.reload();
   await expect.poll(() => existsSync(path.join(folder, data[0]!)), { timeout: 10_000 }).toBe(true);
   expect(readdirSync(path.join(folder, 'images'))).toHaveLength(1);
-  // 変わりがなければ、開き直しても書かない
+  // 変わりがなければ、開き直しても書かない。書いている途中で開き直すと書き直すので、終わるまで待つ
+  await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).held!.some(l => l.name === 'library-backup'))).toBe(false);
   const written = statSync(path.join(folder, data[0]!)).mtimeMs;
   await page.reload();
   await expect(page.locator('.item')).toHaveCount(1);
