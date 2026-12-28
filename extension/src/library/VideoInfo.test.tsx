@@ -33,6 +33,10 @@ test('YouTubeで見るを押すと、前回の位置から開く', async () => {
   await user.click(screen.getByRole('button', { name: 'YouTubeで見る' }));
   expect(openVideo).toHaveBeenCalledWith(ID, 548.7);
 });
+test('「この動画を削除」は、「YouTubeで見る」のすぐ右にある', async () => {
+  await show();
+  expect(screen.getByRole('button', { name: 'YouTubeで見る' }).nextElementSibling).toBe(screen.getByRole('button', { name: 'この動画を削除' }));
+});
 test('時刻メモの時刻を押すと、その場面を開く', async () => {
   await show();
   await user.click(screen.getByRole('button', { name: /^01:15のメモ/ }));

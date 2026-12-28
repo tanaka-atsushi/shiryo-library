@@ -21,7 +21,10 @@ export function VideoInfo({ openVideo, ...p }: DetailProps & { openVideo: OpenVi
           <Thumb video={v} />
           <div>
             <Heading {...p} />
-            <button className="primary" onClick={() => watch(v.positionSec)}>YouTubeで見る</button>
+            <div className="row">
+              <button className="primary" onClick={() => watch(v.positionSec)}>YouTubeで見る</button>
+              <button className="quiet danger-text" onClick={p.onDelete}>この動画を削除</button>
+            </div>
           </div>
         </div>
         <Properties {...p} />

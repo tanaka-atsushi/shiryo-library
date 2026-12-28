@@ -28,7 +28,7 @@ a { color: var(--blue); }
 .danger { background: var(--red); color: #fff; border-radius: 6px; padding: 8px 14px; font-weight: 700; }
 .quiet { color: var(--soft); font-size: 12px; padding: 3px 6px; border-radius: 4px; }
 .quiet:hover { background: var(--wash); color: var(--ink); }
-.danger-text { color: var(--red); margin-top: 26px; }
+.danger-text { color: var(--red); }
 [hidden] { display: none !important; }
 input:not([type=checkbox]), select, textarea {
   background: var(--wash); border: 1px solid transparent; border-radius: 6px; padding: 7px 10px; min-width: 0;
@@ -237,7 +237,7 @@ dialog p { margin-bottom: 16px; }
 
 .intro { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 16px; align-items: start; }
 .intro .thumb { height: auto; aspect-ratio: 16/9; }
-.intro .primary { margin-top: 10px; }
+.intro .row { flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; }
 .banner .second { background: #fff; margin-left: 8px; }
 dialog details { margin-bottom: 16px; }
 dialog summary { cursor: pointer; color: var(--blue); }

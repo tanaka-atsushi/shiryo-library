@@ -15,6 +15,8 @@ test('学びノートの上の線で、時刻メモを乗せて読み、直し�
   const line = page.locator('.line'), marks = page.locator('.mark'), bubble = page.locator('.bubble');
   await expect(line).toBeVisible();
   const box = (await line.boundingBox())!;
+  const watch = (await page.getByRole('button', { name: 'YouTubeで見る' }).boundingBox())!, remove = (await page.getByRole('button', { name: 'この動画を削除' }).boundingBox())!;
+  expect(remove.x).toBeGreaterThan(watch.x + watch.width); expect(Math.abs(remove.y + remove.height / 2 - watch.y - watch.height / 2)).toBeLessThan(2); // 右に並ぶ
   await page.mouse.move(box.x + box.width / 2, box.y + 26);
   await expect(page.locator('.pointed')).toHaveText(/^0(5:00|4:59)$/);
   await putMemos(page, [12, '始まり'], [300, '真ん中の要点。長めの文も、枠の中で折り返して読めるかを確かめるための文章です。'], [318, 'すぐ後の補足'], [588, '終わり'], [null, '動画全体の感想']);

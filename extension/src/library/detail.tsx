@@ -62,7 +62,6 @@ export function Writing({ video: v, goTo, ...p }: DetailProps & { goTo: (sec: nu
       <MemoPanel videoId={v.id} durationSec={v.meta?.durationSec} positionSec={v.positionSec} goTo={goTo} onChanged={p.onMemos} />
       <h3>学びノート</h3>
       <NoteEditor videoId={v.id} hasNote={v.hasNote} leaving={p.leaving} openLink={p.openLink} onChanged={p.onMemos} />
-      <button className="quiet danger-text" onClick={p.onDelete}>この動画を削除</button>
     </div>
   );
 }
