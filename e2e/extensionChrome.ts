@@ -128,6 +128,8 @@ export async function attachPanel(cdp: CDPSession) {
       const at = await run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
       for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, button: 'left', clickCount: 1, ...at });
     },
+    /** 画面の中に見えていて、ほかのものに隠れていないか */
+    reachable: (selector: string) => run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()`) as Promise<boolean>,
     count: (selector: string) => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`) as Promise<number>,
     scrolled: () => run(`document.querySelector('.panel').scrollTop`) as Promise<number>,
     isOpen: async () => !!await find(),

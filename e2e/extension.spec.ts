@@ -44,7 +44,7 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await library.close();
   const pages = chrome.context.pages().length;
   await panel.note('最後の一行。');
-  await panel.click('整理ページを開く');
+  await panel.click('整理ページ');
   await expect.poll(panel.isOpen).toBe(false);
   await expect(youtube).toHaveURL(libraryUrl(chrome));
   await expect(youtube.locator('.item')).toContainText('視聴中');
@@ -56,7 +56,7 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await expect(youtube).toHaveURL(`https://www.youtube.com/watch?v=${vid(1)}&t=75s`);
   const again = await attachPanel(chrome.cdp);
   await expect.poll(() => again.count('.mark')).toBe(1);
-  await again.click('整理ページを開く');
+  await again.click('整理ページ');
   await expect.poll(again.isOpen).toBe(false);
   await expect(youtube.getByLabel('ノートの文章')).toHaveText(/最後の一行。/); // 選んでいた動画のまま
   expect(chrome.context.pages().length).toBe(pages);
@@ -71,7 +71,7 @@ test('タブを移ると、見ているタブに合わせて変わる。動画�
   await expect.poll(panel.text).toContain('模擬の動画');
   await youtube.goto('https://www.youtube.com/watch');
   await expect.poll(panel.text).toContain('YouTubeで動画を開くと');
-  await panel.click('整理ページを開く');
+  await panel.click('整理ページ');
   await expect(youtube.getByRole('heading', { name: '資料ライブラリ' })).toBeVisible();
   await expect.poll(panel.isOpen).toBe(false);
   expect(chrome.context.pages()).toHaveLength(1);
@@ -98,6 +98,8 @@ test('パネルで押した画像は、別の窓で大きく開いて書き込�
   await panel.press('.pic');
   const scrolled = await panel.scrolled();
   expect(scrolled).toBeGreaterThan(0);
+  expect(await panel.reachable('.to-library')).toBe(true); // 下へスクロールしても、上に残る
+  await panel.shoot('test-results/panel-scrolled.png');
   const big = await opened;
   await expect(big.locator('.canvas img')).toBeVisible();
   const kind = () => big.evaluate(async () => (await (globalThis as any).chrome.windows.getCurrent()).type);
@@ -130,7 +132,7 @@ test('パネルで押した画像は、別の窓で大きく開いて書き込�
   await expect.poll(panel.text).toContain('保存しました');
   await panel.write('途中のメモ');
   await panel.shoot('test-results/panel-image.png');
-  await panel.click('整理ページを開く');
+  await panel.click('整理ページ');
   await expect.poll(panel.isOpen).toBe(false);
   await youtube.goBack();
   const again = await openPanel(chrome, youtube);

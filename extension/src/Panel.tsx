@@ -48,13 +48,15 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
   };
   useEffect(() => onIcon(() => { leave(() => window.close()); }), []);
   return (
-    <main className="panel">
+    <div className="panel">
+      <header>
+        <button className="quiet to-library" onClick={() => leave(openLibraryPage)}>整理ページ</button>
+        {stay && <p role="alert" className="problem">{stay}</p>}
+      </header>
       {page ? <OnVideo key={page.youtubeId} page={page} leaving={leaving} finish={finish} {...links}
         goTo={async sec => { await youtube.seek(page.youtubeId, sec); look(); }} />
         : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
-      {stay && <p role="alert" className="problem stay">{stay}</p>}
-      <button className="second to-library" onClick={() => leave(openLibraryPage)}>整理ページを開く</button>
-    </main>
+    </div>
   );
 }
 
