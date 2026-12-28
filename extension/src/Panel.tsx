@@ -70,7 +70,6 @@ function OnVideo({ page, goTo, leaving, finish, ...links }: NoteLinks & { page: 
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
-  const [memoList, setMemoList] = useState(false);
   const [problem, setProblem] = useState('');
   const alive = useRef(true);
 
@@ -118,8 +117,7 @@ function OnVideo({ page, goTo, leaving, finish, ...links }: NoteLinks & { page: 
         onSaved={patch => setVideo(v => v && { ...v, ...patch })} />}
       {video && (
         <Fragment key={video.id}>
-          <MemoPanel videoId={video.id} durationSec={video.meta?.durationSec} playingSec={page.time} goTo={goTo} onChanged={() => {}}
-            list={memoList} onList={setMemoList} />
+          <MemoPanel videoId={video.id} durationSec={video.meta?.durationSec} playingSec={page.time} goTo={goTo} onChanged={() => {}} />
           <h3>学びノート</h3>
           <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} {...links} onChanged={look} />
         </Fragment>

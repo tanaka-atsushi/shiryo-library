@@ -12,8 +12,7 @@ export type DetailProps = {
   onPatch: (patch: VideoPatch) => void; onTags: (tags: string[]) => void;
   onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; onMemos: () => void;
   onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
-  /** 時刻メモの一覧を開いているか */
-  memoList: boolean; onMemoList: (open: boolean) => void; leaving: Leaving; openLink: (url: string) => void;
+  leaving: Leaving; openLink: (url: string) => void;
 };
 
 export const GONE = 'この動画は、非公開になったか削除されています。自分で付けた名前、タグ、メモは残ります。';
@@ -60,8 +59,7 @@ export function Properties({ video: v, ...p }: DetailProps) {
 export function Writing({ video: v, goTo, ...p }: DetailProps & { goTo: (sec: number) => void }) {
   return (
     <div>
-      <MemoPanel videoId={v.id} durationSec={v.meta?.durationSec} positionSec={v.positionSec} goTo={goTo} onChanged={p.onMemos}
-        list={p.memoList} onList={p.onMemoList} />
+      <MemoPanel videoId={v.id} durationSec={v.meta?.durationSec} positionSec={v.positionSec} goTo={goTo} onChanged={p.onMemos} />
       <h3>学びノート</h3>
       <NoteEditor videoId={v.id} hasNote={v.hasNote} leaving={p.leaving} openLink={p.openLink} onChanged={p.onMemos} />
       <button className="quiet danger-text" onClick={p.onDelete}>この動画を削除</button>

@@ -239,20 +239,19 @@ test('開いているテーマをもう一度押しても、一覧が消えな�
 const memo = { id: 1, videoId: 2, timeSec: null, body: '要点', createdAt: '', updatedAt: '' };
 describe('同じタブで離れて戻ったとき', () => {
   const visit = async () => { cleanup(); show(); await screen.findByRole('button', { name: /^研究/ }); };
-  test('見ていた一覧、絞り込み、選んだ動画、開いていたメモの一覧に戻る', async () => {
+  test('見ていた一覧、絞り込み、選んだ動画に戻る', async () => {
     vi.mocked(api.memos).mockResolvedValue([memo]);
     await visit();
     await user.click(screen.getByRole('button', { name: /^研究/ }));
     await user.selectOptions(screen.getByLabelText('タグで絞り込む'), '重要');
     await user.click(document.querySelector<HTMLElement>('.item .open')!);
-    await user.click(await screen.findByRole('button', { name: /^一覧 1件/ }));
     await visit();
     expect(await screen.findByRole('heading', { name: '研究' })).toBeVisible();
-    expect(await screen.findByRole('button', { name: /^一覧 1件/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('button', { name: '全体' })).toBeVisible(); // 選んだ動画のメモ
     expect(screen.getByLabelText('タグで絞り込む')).toHaveValue('重要');
   });
   test('その間にテーマが消えていたら、すべての動画を出す', async () => {
-    sessionStorage.setItem('place', JSON.stringify({ view: 99, status: '', tag: '', selected: null, memoList: false }));
+    sessionStorage.setItem('place', JSON.stringify({ view: 99, status: '', tag: '', selected: null }));
     await visit(); expect(await screen.findByRole('heading', { name: 'すべての動画' })).toBeVisible();
   });
   test('壊れた記録は使わない', async () => {
@@ -288,11 +287,11 @@ describe('検索', () => {
     expect(screen.getByRole('searchbox')).toHaveValue('実例');
     expect(await screen.findByRole('button', { name: /実例の話/ })).toBeVisible();
   });
-  test('時刻のないメモなら、詳細でメモの一覧を開く', async () => {
+  test('時刻のないメモなら、YouTubeへは移らず、その動画の詳細を出す', async () => {
     vi.mocked(api.memos).mockResolvedValue([memo]);
     await open(); await find('要点');
     await user.click(await screen.findByRole('button', { name: /^メモ.*要点/ }));
-    expect(await screen.findByRole('button', { name: /^一覧 1件/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('button', { name: '全体' })).toBeVisible();
     expect(openVideo).not.toHaveBeenCalled();
   });
   test('見つからなければ、そう出す', async () => {

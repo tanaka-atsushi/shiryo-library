@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
 import type { Video } from '../shared/types.ts';
 import { api } from '../api.ts';
 import { type, written } from '../note/fieldTesting.ts';
@@ -15,16 +14,11 @@ const onError = vi.fn(), leaving = { current: null as null | (() => Promise<bool
 const openVideo = vi.fn(), onRefresh = vi.fn(), onPatch = vi.fn();
 const FILE = '00000001-0000-4000-8000-000000000000.png';
 const ID = sampleVideo.youtubeId;
-const show = async (over: Partial<Video> = {}, open = false) => {
-  const Host = () => {
-    const [memoList, setMemoList] = useState(open);
-    return (
-      <VideoInfo video={{ ...sampleVideo, ...over }} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onLeaveTheme={() => {}}
-        onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}} onSaved={() => {}} memoList={memoList} onMemoList={setMemoList}
-        leaving={leaving} openVideo={openVideo} openLink={() => {}} />
-    );
-  };
-  await act(async () => { render(<Host />); });
+const show = async (over: Partial<Video> = {}) => {
+  await act(async () => { render(
+    <VideoInfo video={{ ...sampleVideo, ...over }} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onLeaveTheme={() => {}}
+      onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}} onSaved={() => {}}
+      leaving={leaving} openVideo={openVideo} openLink={() => {}} />); });
 };
 beforeEach(() => {
   vi.spyOn(api, 'image').mockReturnValue(new Promise(() => {}));
@@ -95,7 +89,7 @@ describe('同じタブで移るので、書きかけを先に守る', () => {
     expect(onError.mock.lastCall![0].message).toContain('学びノートを保存できていない');
   });
   test('メモを直している途中でも移れる。直した文は残っている', async () => {
-    await show({}, true); await user.click(screen.getByRole('button', { name: '直す' }));
+    await show(); await user.click(screen.getByRole('button', { name: /^01:15のメモ/ })); await user.click(screen.getByRole('button', { name: '直す' }));
     await user.type(screen.getByLabelText('メモの本文'), '直した文'); await watch();
     expect(openVideo).toHaveBeenCalled();
     expect(JSON.stringify(localStorage)).toContain('直した文');

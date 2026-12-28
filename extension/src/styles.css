@@ -219,15 +219,10 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 10px; font-size: 12px; color: var(--soft); }
 .foot .second { padding: 4px 10px; font-size: 12px; }
 .foot .end { margin-left: auto; }
-.memos { max-height: 45vh; overflow: auto; margin-top: 10px; border-top: 1px solid var(--line); }
-.memos .see { display: none; }
 .memo textarea { flex: 1; resize: none; field-sizing: content; min-height: 38px; max-height: 240px; }
 .memo .time { width: 84px; }
 .compose { align-items: flex-start; margin-bottom: 10px; }
 .compose .primary { flex: none; }
-.memos li { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; gap: 8px; padding: 9px 6px; border-bottom: 1px solid var(--line); align-items: start; }
-.memos li.now { background: #fff9da; }
-.memos li.editing { display: block; }
 .editing form { display: grid; gap: 8px; }
 .editing .row { align-items: flex-start; }
 .memo .body { white-space: pre-wrap; overflow-wrap: anywhere; }

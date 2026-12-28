@@ -144,7 +144,6 @@ function Editor({ note, held, cursor, where, onReload, ...p }: Props & {
       <Field first={now.current} onChange={setDoc} cursor={cursor} where={where} uploads={uploads}
         openLink={url => go(() => p.openLink(url))} openLarge={p.openPicture ? (file, nth) => go(() => p.openPicture!(p.videoId, file, nth)) : null} />
       {problem && <p role="alert" className="problem">{problem}</p>}
-      <p className="hint">Windows + Shift + S で画面を切り取り、Ctrl + V で貼り付け</p>
       <p className="hint" role="status">{state === 'saving' ? '保存しています…' : state === 'saved' && doc !== first ? '保存しました' : ''}</p>
     </div>
   );

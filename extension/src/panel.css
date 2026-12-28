@@ -8,9 +8,5 @@ body { background: var(--sheet); }
 .panel h2 { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; margin-bottom: 12px; }
 .panel .problem { margin-bottom: 12px; }
 .panel .unsaved { display: grid; gap: 10px; justify-items: start; }
-/* 幅が狭いので、入力欄とボタンを縦に並べる */
-.panel .compose .row { flex-wrap: wrap; }
-.panel .compose textarea { flex: 1 1 100%; min-height: 62px; }
-.panel .memos li { grid-template-columns: auto minmax(0, 1fr); }
-.panel .memos li > :last-child { grid-column: 2; }
+.panel .compose textarea { min-height: 62px; }
 .panel h3:not(.rich h3) { font-size: 13px; margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }

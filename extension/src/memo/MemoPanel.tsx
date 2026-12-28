@@ -15,8 +15,6 @@ type Props = {
   positionSec?: number;
   /** 今の再生時刻。分からなければnull。渡すと、その時刻でメモを書く欄をいつも出す。渡さなければ、ボタンから時刻を入れて書く */
   playingSec?: number | null;
-  /** 一覧を開いているか */
-  list: boolean; onList: (open: boolean) => void;
 };
 const LEAVE = 250; // 目印から枠へマウスを移す間は、消さない
 const inOrder = (list: Memo[]) => [...list].sort((a, b) => (a.timeSec ?? -1) - (b.timeSec ?? -1) || a.id - b.id);
@@ -39,9 +37,9 @@ function readEdit(memoId: number): Edit | null {
 /** 線の下に出す枠。idsがあればそのメモを、なければ新しいメモを書く欄を出す。pinnedなら、マウスが離れても消さない */
 type Bubble = { ids?: number[]; x: number; pinned: boolean };
 
-export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, goTo, onChanged, list, onList }: Props) {
+export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, goTo, onChanged }: Props) {
   const [memos, setMemos] = useState<Memo[] | null>(null);
-  const [edits, setEdits] = useState<Record<number, Edit | null>>({}); // 一覧と枠に同じメモが出ても、食い違わない
+  const [edits, setEdits] = useState<Record<number, Edit | null>>({}); // 枠を閉じても、直しかけを目印で示す
   const [body, setBody] = useState(() => localStorage.getItem(draftOf(videoId)) ?? '');
   const [when, setWhen] = useState(''); // 整理ページで入れる時刻
   const [problem, setProblem] = useState('');
@@ -107,10 +105,9 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
       onChanged();
     } catch (e) { setProblem((e as Error).message); }
   }
-  const reached = live && playingSec !== null ? memos?.findLast(m => m.timeSec !== null && m.timeSec <= playingSec)?.id : undefined;
 
   const row = (m: Memo) => (
-    <MemoRow key={m.id} memo={m} edit={editing(m.id)} onEdit={next => edit(m.id, next)} reached={m.id === reached} goTo={goTo}
+    <MemoRow key={m.id} memo={m} edit={editing(m.id)} onEdit={next => edit(m.id, next)} goTo={goTo}
       onDelete={() => setDeleting(m)}
       onSaved={next => { setMemos(old => old && inOrder(old.map(x => x.id === next.id ? next : x))); onChanged(); }} />
   );
@@ -148,10 +145,8 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
       <div className="foot">
         <span>{formatTime(0)}</span>
         {!live && <button className="second" onClick={start}>{body ? 'メモの続きを書く' : 'メモを追加'}</button>}
-        {!!memos?.length && <button className="second" aria-expanded={list} onClick={() => onList(!list)}>一覧 {memos.length}件</button>}
         <span className="end">{durationSec ? formatTime(durationSec) : ''}</span>
       </div>
-      {list && !!memos?.length && <ul className="memos">{memos.map(row)}</ul>}
       {deleting && (
         <ConfirmDialog title="メモを削除" message="このメモを削除します。元に戻せません。" onClose={() => setDeleting(null)} onOk={() => remove(deleting)} />
       )}

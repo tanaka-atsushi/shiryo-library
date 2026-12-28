@@ -57,12 +57,9 @@ test('学びノートの上の線で、時刻メモを書き、乗せて読み�
   await page.getByLabel('時刻', { exact: true }).fill('7:30'); await page.getByRole('button', { name: '保存' }).click();
   await expect(page.getByRole('button', { name: /^07:30のメモ/ })).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: '一覧 5件' }).click();
-  await expect(page.locator('.memos li')).toHaveCount(5);
-  await page.screenshot({ path: 'test-results/timeline-list.png' });
+  await page.screenshot({ path: 'test-results/timeline-edited.png' });
   await page.reload();
   await expect(marks).toHaveCount(3);
-  await expect(page.locator('.memos li')).toHaveCount(5); // 開いていた一覧も戻る
 
   // 線の空いた所を押すと、同じタブで動画のその場面が開く
   const now = (await line.boundingBox())!, tabs = chrome.context.pages().length;

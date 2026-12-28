@@ -23,12 +23,10 @@ type Props = {
   memo: Memo;
   /** 直している途中の中身。直していなければnull */
   edit: Edit | null; onEdit: (edit: Edit | null) => void;
-  /** 再生が、このメモの所まで来ているか */
-  reached?: boolean;
   goTo: (sec: number) => void; onDelete: () => void; onSaved: (m: Memo) => void;
 };
 
-/** メモ1件。一覧と、目印から出る枠で使う */
+/** 目印から出る枠の中の、メモ1件 */
 export function MemoRow({ memo: m, edit, onEdit, ...p }: Props) {
   const [problem, setProblem] = useState('');
   const busy = useRef(false);
@@ -66,12 +64,12 @@ export function MemoRow({ memo: m, edit, onEdit, ...p }: Props) {
     </li>
   );
   return (
-    <li className={p.reached ? 'now' : ''}>
+    <li>
       {m.timeSec === null ? <span className="whole">全体</span>
         : <button className="stamp" title="この場面を見る" onClick={() => p.goTo(m.timeSec!)}>{formatTime(m.timeSec)}</button>}
       <span className="body">{m.body}</span>
       <span className="acts">
-        {m.timeSec !== null && <button className="quiet see" onClick={() => p.goTo(m.timeSec!)}>この場面を見る</button>}
+        {m.timeSec !== null && <button className="quiet" onClick={() => p.goTo(m.timeSec!)}>この場面を見る</button>}
         <button className="quiet" onClick={() => { pressed.current = true; onEdit({ time: m.timeSec === null ? '' : formatTime(m.timeSec), body: m.body }); }}>直す</button>
         <button className="quiet" onClick={p.onDelete}>削除</button>
       </span>
