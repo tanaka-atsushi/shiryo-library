@@ -61,6 +61,18 @@ export async function openNote(c: Chrome): Promise<Page> {
   return page;
 }
 
+/** 整理ページで選んでいる、最初に入れた動画に、横のパネルで書いたのと同じ形のメモを入れて、読み直す */
+export async function putMemos(page: Page, ...memos: [timeSec: number | null, body: string][]) {
+  await page.evaluate(async memos => {
+    const db = await new Promise<IDBDatabase>((ok, ng) => { const r = indexedDB.open('library'); r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error); });
+    const tx = db.transaction('memos', 'readwrite'), at = new Date().toISOString();
+    for (const [timeSec, body] of memos) tx.objectStore('memos').add({ videoId: 1, timeSec, body, createdAt: at, updatedAt: at });
+    await new Promise<void>((ok, ng) => { tx.oncomplete = () => ok(); tx.onerror = () => ng(tx.error); });
+    db.close();
+  }, memos);
+  await page.reload();
+}
+
 /** 設定の画面からキーを入れる。値はテスト用で、本物ではない */
 export const FAKE_KEY = 'test-key-for-the-fake-api-0001';
 export async function enterKey(c: Chrome) {
@@ -109,9 +121,9 @@ export async function attachPanel(cdp: CDPSession) {
     /** 再生位置の印 */
     time: () => run(`document.querySelector('.playhead')?.ariaLabel.replace('再生位置 ', '')`) as Promise<string>,
     noteText: () => run(`document.querySelector('.rich')?.innerText`) as Promise<string>,
-    memo: () => run(`document.querySelector('.compose textarea').value`) as Promise<string>,
+    memo: () => run(`document.querySelector('.compose').value`) as Promise<string>,
     click: (name: string) => run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(name)}).click()`),
-    write: async (text: string) => { await run(`document.querySelector('.compose textarea').focus()`); await send('Input.insertText', { text }); },
+    write: async (text: string) => { await run(`document.querySelector('.compose').focus()`); await send('Input.insertText', { text }); },
     enter: async () => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...type === 'keyDown' && { text: '\r' } }); },
     /** ノートの続きに書く */
     note: async (text: string) => { await run(`{ const e = document.querySelector('.rich'); e.focus(); getSelection().selectAllChildren(e); getSelection().collapseToEnd(); }`); await send('Input.insertText', { text }); },

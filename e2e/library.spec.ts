@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { FAKE_KEY, attachPanel, enterKey, launch, libraryUrl, vid, type Chrome } from './extensionChrome.ts';
+import { FAKE_KEY, attachPanel, enterKey, launch, putMemos, libraryUrl, vid, type Chrome } from './extensionChrome.ts';
 import { paste } from './paste.ts';
 
 let chrome: Chrome;
@@ -101,10 +101,7 @@ test.describe('整理ページ', () => {
     await page.getByRole('dialog').press('Escape');
     await addVideo(page, 1);
     await choose(page, 1);
-    await page.getByRole('button', { name: 'メモを追加' }).click();
-    await page.getByLabel('メモの時刻').fill('2:05');
-    await page.getByLabel('メモ', { exact: true }).fill('実例');
-    await page.getByRole('button', { name: '追加', exact: true }).click();
+    await putMemos(page, [125, '実例']);
     await expect(page.locator('.mark')).toHaveCount(1);
     const tabs = chrome.context.pages().length;
     await page.getByLabel('ノートの文章').fill('最後の一行');

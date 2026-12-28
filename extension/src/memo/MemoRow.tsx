@@ -4,7 +4,7 @@ import { api } from '../api.ts';
 import { formatTime } from '../format.ts';
 import { parseTime } from './parseTime.ts';
 
-export const BAD_TIME = '時刻は「3:12」のように入力してください。空にすると、時刻なしのメモになります';
+const BAD_TIME = '時刻は「3:12」のように入力してください。空にすると、時刻なしのメモになります';
 export const MAX = 5000;
 
 /** Enterで送る。変換を確定するEnterと、改行のShift+Enterでは送らない */
@@ -14,7 +14,7 @@ export const onEnter = (send: () => void) => (e: KeyboardEvent) => {
   send();
 };
 /** 時刻欄の文字を読む。読めなければundefined */
-export function readTime(text: string): number | null | undefined {
+function readTime(text: string): number | null | undefined {
   return text.trim() ? parseTime(text) ?? undefined : null;
 }
 

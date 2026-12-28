@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { FAKE_KEY, enterKey, launch, libraryUrl, profileWithDownloads, reinstall, vid } from './extensionChrome.ts';
+import { FAKE_KEY, enterKey, launch, libraryUrl, putMemos, profileWithDownloads, reinstall, vid } from './extensionChrome.ts';
 import { paste } from './paste.ts';
 
 test('控えを取り、アドオンを削除して入れ直しても、控えから元に戻せる', async () => {
@@ -19,10 +19,7 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   await expect(page.locator('.pic')).toBeVisible();
   await page.keyboard.type('正規分布の図');
   await expect(page.getByText('保存しました')).toBeVisible();
-  await page.getByRole('button', { name: 'メモを追加' }).click();
-  await page.getByLabel('メモの時刻').fill('2:05');
-  await page.getByLabel('メモ', { exact: true }).fill('実例');
-  await page.getByRole('button', { name: '追加', exact: true }).click();
+  await putMemos(page, [125, '実例']);
   await expect(page.getByRole('button', { name: /^02:05のメモ/ })).toBeVisible();
 
   // ボタンを押すまでは、変更があっても、開き直しても、控えを取らない

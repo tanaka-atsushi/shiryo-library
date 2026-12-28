@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { enterKey, launch, vid, type Chrome } from './extensionChrome.ts';
+import { enterKey, launch, putMemos, vid, type Chrome } from './extensionChrome.ts';
 
 let chrome: Chrome;
 test.beforeEach(async () => { chrome = await launch(); });
 test.afterEach(() => chrome.context.close());
 
-test('学びノートの上の線で、時刻メモを書き、乗せて読み、直し、その場面へ移れる', async () => {
+test('学びノートの上の線で、時刻メモを乗せて読み、直し、その場面へ移れる', async () => {
   const page = await enterKey(chrome);
   await page.getByRole('dialog').press('Escape');
   await page.getByRole('button', { name: 'URLを追加' }).click();
@@ -15,22 +15,10 @@ test('学びノートの上の線で、時刻メモを書き、乗せて読み�
   const line = page.locator('.line'), marks = page.locator('.mark'), bubble = page.locator('.bubble');
   await expect(line).toBeVisible();
   const box = (await line.boundingBox())!;
-  const write = async (time: string, text: string) => {
-    await page.getByRole('button', { name: 'メモを追加' }).click();
-    await expect(page.getByLabel('メモ', { exact: true })).toBeFocused();
-    await page.getByLabel('メモの時刻').fill(time);
-    if (!time) await page.screenshot({ path: 'test-results/timeline-write.png' });
-    await page.getByLabel('メモ', { exact: true }).fill(text); await page.keyboard.press('Enter');
-    await expect(bubble).toBeHidden();
-  };
   await page.mouse.move(box.x + box.width / 2, box.y + 26);
   await expect(page.locator('.pointed')).toHaveText(/^0(5:00|4:59)$/);
-  await write('0:12', '始まり');
-  await write('5:00', '真ん中の要点。長めの文も、枠の中で折り返して読めるかを確かめるための文章です。');
-  await write('5:18', 'すぐ後の補足');
-  await write('9:48', '終わり');
+  await putMemos(page, [12, '始まり'], [300, '真ん中の要点。長めの文も、枠の中で折り返して読めるかを確かめるための文章です。'], [318, 'すぐ後の補足'], [588, '終わり'], [null, '動画全体の感想']);
   await expect(marks).toHaveCount(3); // 近い2件は1つにまとまる
-  await write('', '動画全体の感想');
   await expect(page.locator('.whole-mark')).toBeVisible();
 
   // 端の目印でも、枠が画面からはみ出さない。書いている学びノートからカーソルを奪わない

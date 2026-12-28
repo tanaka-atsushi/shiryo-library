@@ -18,10 +18,9 @@ const show = async (playingSec: number | null = 0) => {
   const shown = await act(async () => render(<Host playingSec={playingSec} />));
   return (sec: number) => shown.rerender(<Host playingSec={sec} />);
 };
-/** 整理ページ。書く欄は、ボタンを押すと出る */
+/** 整理ページ。読む、直す、消すだけで、新しく書く欄はない */
 const showPage = async (over = {}) => { await act(async () => { render(<Host {...over} />); }); };
 const input = () => screen.getByLabelText('メモ');
-const timeBox = () => screen.getByLabelText('メモの時刻');
 const addMemo = (text: string) => user.type(input(), `${text}{Enter}`);
 const button = (name: RegExp) => screen.getByRole('button', { name });
 /** 目印を押して、中身を出す */
@@ -60,8 +59,7 @@ test('Enterで追加し、変換確定のEnterとShift+Enterでは追加しな�
 });
 test('横のパネルには、書く欄だけを出す。時刻が分からなければ、時刻なしで残す', async () => {
   await show(null);
-  expect(document.querySelectorAll('.compose input, .compose button')).toHaveLength(0);
-  expect(screen.queryByRole('button', { name: /^メモを追加/ })).toBeNull();
+  expect(screen.getAllByRole('textbox')).toEqual([input()]);
   await addMemo('x');
   expect(post).toHaveBeenCalledWith(1, { timeSec: null, body: 'x' });
 });
@@ -98,6 +96,12 @@ test('本文と時刻を直せ、失敗しても入力が残る', async () => {
   await user.click(within(row()).getByRole('button', { name: '保存' }));
   expect(patch).toHaveBeenLastCalledWith(2, { timeSec: 20, body: '定義2' });
   expect(row()).toHaveTextContent('00:20');
+});
+test('読めない時刻では保存せず、直し方を示す', async () => {
+  await show(); await openMemo(/^00:10のメモ/); await user.click(screen.getByRole('button', { name: '直す' }));
+  fireEvent.change(screen.getByLabelText('時刻'), { target: { value: '3:72' } });
+  await user.click(screen.getByRole('button', { name: '保存' }));
+  expect(patch).not.toHaveBeenCalled(); expect(screen.getByRole('alert')).toHaveTextContent('3:12');
 });
 test('確認してから削除する', async () => {
   await show();
@@ -223,30 +227,9 @@ describe('タイムライン', () => {
     await showPage({ positionSec: 150 }); expect(head()).toHaveStyle({ left: '25%' });
     cleanup(); await showPage(); expect(head()).toBeNull();
   });
-  test('整理ページではボタンから、前回見た所の時刻で書き始める。時刻は直せ、空にもできる', async () => {
-    await showPage({ positionSec: 75 });
-    await user.click(mark(/^メモを追加/)); expect(timeBox()).toHaveValue('01:15'); expect(input()).toHaveFocus();
-    fireEvent.change(timeBox(), { target: { value: '3:72' } }); await addMemo('ここ');
-    expect(post).not.toHaveBeenCalled(); expect(within(bubble()!).getByRole('alert')).toHaveTextContent('3:12'); expect(input()).toHaveValue('ここ');
-    fireEvent.change(timeBox(), { target: { value: '3:12' } }); await user.click(mark(/^追加$/));
-    expect(post).toHaveBeenLastCalledWith(1, { timeSec: 192, body: 'ここ' });
-    await waitFor(() => expect(bubble()).toBeNull()); expect(mark(/^03:12のメモ/)).toBeVisible();
-    await user.click(mark(/^メモを追加/)); fireEvent.change(timeBox(), { target: { value: '' } }); await addMemo('全部');
-    expect(post).toHaveBeenLastCalledWith(1, { timeSec: null, body: '全部' });
-    cleanup(); await showPage(); await user.click(mark(/^メモを追加/)); expect(timeBox()).toHaveValue('');
-  });
-  test('書きかけで閉じても文と時刻が残り、続きを書ける', async () => {
-    await showPage({ positionSec: 75 });
-    await user.click(mark(/^メモを追加/)); fireEvent.change(timeBox(), { target: { value: '3:12' } });
-    await user.type(input(), '途中'); await user.click(screen.getByText('外側'));
-    expect(bubble()).toBeNull();
-    await user.click(mark(/^メモの続きを書く/));
-    expect(input()).toHaveValue('途中'); expect(timeBox()).toHaveValue('3:12');
-  });
-  test('保存できなければ、枠を閉じずに知らせる', async () => {
-    post.mockRejectedValue(new Error('だめ')); await showPage();
-    await user.click(mark(/^メモを追加/)); await addMemo('x');
-    expect(within(bubble()!).getByRole('alert')).toHaveTextContent('だめ'); expect(input()).toHaveValue('x');
+  test('整理ページには、メモを新しく書く欄もボタンもない。パネルでの書きかけがあっても出さない', async () => {
+    localStorage.setItem('memo-draft-1', '書きかけ'); await showPage({ positionSec: 75 });
+    expect(screen.queryByLabelText('メモ')).toBeNull(); expect(document.querySelectorAll('.foot button')).toHaveLength(0);
   });
   test('直しかけのメモは目印で分かり、乗せただけではカーソルを奪わない', async () => {
     localStorage.setItem('memo-draft-edit-3', JSON.stringify({ time: '1:30', body: '直しかけの文' }));

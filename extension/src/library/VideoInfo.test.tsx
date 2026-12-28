@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Video } from '../shared/types.ts';
 import { api } from '../api.ts';
-import { type, written } from '../note/fieldTesting.ts';
+import { type } from '../note/fieldTesting.ts';
 import { picture } from '../note/picture.ts';
 import { sampleVideo } from '../sample.ts';
 import { mixedDoc, pictureNode } from '../testing.ts';
@@ -21,6 +21,7 @@ const show = async (over: Partial<Video> = {}) => {
       leaving={leaving} openVideo={openVideo} openLink={() => {}} />); });
 };
 beforeEach(() => {
+  localStorage.clear();
   vi.spyOn(api, 'image').mockReturnValue(new Promise(() => {}));
   vi.spyOn(api, 'note').mockResolvedValue({ videoId: 1, rev: 1, updatedAt: '', doc: mixedDoc(pictureNode(FILE), '') });
   vi.spyOn(api, 'memos').mockResolvedValue([{ id: 1, videoId: 1, timeSec: 75, body: '定義', createdAt: '', updatedAt: '' }]);
@@ -43,23 +44,10 @@ test('自分用の名前を付けた動画では、元の題名も見える', as
   expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('ゼミ用');
   expect(screen.getByText('元の題名: 統計学の基礎')).toBeVisible();
 });
-test('時刻メモを書いている間も、学びノートが見え、書きかけが残る', async () => {
-  await show();
-  type('学び');
-  await user.click(screen.getByRole('button', { name: 'メモを追加' }));
-  fireEvent.change(screen.getByLabelText('メモ'), { target: { value: '書きかけ' } });
-  expect(screen.getByLabelText('ノートの文章')).toBeVisible();
-  expect(written()).toBe('学び');
-  await user.click(screen.getByRole('heading', { name: '学びノート' }));
-  expect(screen.queryByLabelText('メモ')).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'メモの続きを書く' }));
-  expect(screen.getByLabelText('メモ')).toHaveValue('書きかけ');
-  localStorage.clear();
-});
-test('時刻メモを書いている途中に画像を貼ると、ノートへ入る', async () => {
+test('時刻メモを直している途中に画像を貼ると、ノートへ入る', async () => {
   vi.spyOn(picture, 'ratio').mockResolvedValue(0.5);
   vi.spyOn(api, 'uploadImage').mockResolvedValue({ file: FILE.replace('1', '2') });
-  await show(); await user.click(screen.getByRole('button', { name: 'メモを追加' }));
+  await show(); await user.click(screen.getByRole('button', { name: /^01:15のメモ/ })); await user.click(screen.getByRole('button', { name: '直す' }));
   const e = Object.assign(new Event('paste', { bubbles: true, cancelable: true }),
     { clipboardData: { files: [new File(['x'], 'a.png', { type: 'image/png' })], getData: () => '' } });
   await act(async () => { document.body.dispatchEvent(e); });
@@ -93,6 +81,5 @@ describe('同じタブで移るので、書きかけを先に守る', () => {
     await user.type(screen.getByLabelText('メモの本文'), '直した文'); await watch();
     expect(openVideo).toHaveBeenCalled();
     expect(JSON.stringify(localStorage)).toContain('直した文');
-    localStorage.clear();
   });
 });

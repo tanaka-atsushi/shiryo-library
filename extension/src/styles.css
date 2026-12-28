@@ -210,19 +210,14 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .mark[aria-expanded=true], .whole-mark[aria-expanded=true] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--blue); }
 .mark.draft { border: 2px dashed var(--red); }
 .bubble { position: absolute; top: calc(100% + 2px); left: clamp(0px, calc(var(--x) - 190px), calc(100% - min(380px, 100%))); width: min(380px, 100%); max-height: 320px; overflow: auto; z-index: 5; background: #fff; border: 1px solid #b8c2ca; border-radius: 8px; box-shadow: 0 4px 16px #1b2c3f40; padding: 4px 12px; }
-.bubble .compose { margin: 8px 0; }
 .bubble li { padding: 8px 0; }
 .bubble li + li { border-top: 1px solid var(--line); }
 .bubble li > * { vertical-align: top; }
 .bubble .stamp, .bubble .whole { padding-left: 0; margin-right: 6px; }
 .bubble .acts { display: block; margin: 4px 0 0 -8px; }
-.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 10px; font-size: 12px; color: var(--soft); }
-.foot .second { padding: 4px 10px; font-size: 12px; }
-.foot .end { margin-left: auto; }
+.foot { display: flex; justify-content: space-between; padding: 0 10px; font-size: 12px; color: var(--soft); }
 .memo textarea { flex: 1; resize: none; field-sizing: content; min-height: 38px; max-height: 240px; }
 .memo .time { width: 84px; }
-.compose { align-items: flex-start; margin-bottom: 10px; }
-.compose .primary { flex: none; }
 .editing form { display: grid; gap: 8px; }
 .editing .row { align-items: flex-start; }
 .memo .body { white-space: pre-wrap; overflow-wrap: anywhere; }
