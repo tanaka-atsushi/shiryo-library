@@ -20,8 +20,6 @@ type Props = {
   openLink: (url: string) => void | Promise<void>;
   /** 画像を別の窓で大きく開く。なければ、この画面の中で開く。nthは、同じ画像のうちの何枚目か（0から） */
   openPicture?: (videoId: number, file: string, nth: number) => void | Promise<void>;
-  /** 画像が入るので、ノートを表示してほしい */
-  onShow: () => void;
   /** 保存が終わるまで下書きを残す。閉じるときに引き止められない、横のパネルで使う */
   keepDraft?: boolean;
 };
@@ -41,6 +39,13 @@ export function NoteEditor(props: Props) {
   const where = useRef<() => Cursor | null>(() => null), cursor = useRef<Cursor>(null);
   const later = useRef<ReturnType<typeof setTimeout>>(undefined), alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; clearTimeout(later.current); }; }, []);
+  const box = useRef<HTMLDivElement>(null);
+  /** 作り直す間に高さが縮み、見ていた所が動くのを防ぐ */
+  const holdHeight = () => {
+    const { style, offsetHeight } = box.current!;
+    style.minHeight = `${offsetHeight}px`;
+    setTimeout(() => { style.minHeight = ''; }, 500);
+  };
   /** 別の画面で変わった内容に入れ替える */
   async function follow(): Promise<void> {
     clearTimeout(later.current);
@@ -53,6 +58,7 @@ export function NoteEditor(props: Props) {
     if (held.current() !== before || inDialog()) return follow(); // 読んでいる間に書き始めた
     if (latest.rev === before) return;
     cursor.current = where.current();
+    holdHeight();
     setNote(latest); setRound(r => r + 1); setProblem('');
   }
   useLibraryChange(follow);
@@ -60,7 +66,7 @@ export function NoteEditor(props: Props) {
   const failed = problem && (
     <p role="alert" className="problem">{problem} <button className="second" onClick={load}>もう一度読み込む</button></p>
   );
-  return <>{failed}{note && <Editor key={round} note={note} held={held} cursor={cursor.current} where={where} onReload={reload} {...props} />}</>;
+  return <div ref={box}>{failed}{note && <Editor key={round} note={note} held={held} cursor={cursor.current} where={where} onReload={reload} {...props} />}</div>;
 }
 
 /** 残っていた下書き。閉じる間際の保存が間に合っていれば使わない */
@@ -135,7 +141,7 @@ function Editor({ note, held, cursor, where, onReload, ...p }: Props & {
           <button className="second" onClick={flush}>もう一度保存する</button>
         </div>
       )}
-      <Field first={now.current} onChange={setDoc} cursor={cursor} where={where} uploads={uploads} onImage={() => latest.current.onShow()}
+      <Field first={now.current} onChange={setDoc} cursor={cursor} where={where} uploads={uploads}
         openLink={url => go(() => p.openLink(url))} openLarge={p.openPicture ? (file, nth) => go(() => p.openPicture!(p.videoId, file, nth)) : null} />
       {problem && <p role="alert" className="problem">{problem}</p>}
       <p className="hint">Windows + Shift + S で画面を切り取り、Ctrl + V で貼り付け</p>

@@ -101,18 +101,18 @@ test.describe('整理ページ', () => {
     await page.getByRole('dialog').press('Escape');
     await addVideo(page, 1);
     await choose(page, 1);
-    await page.getByRole('tab', { name: /時刻メモ/ }).click();
+    await page.getByRole('button', { name: 'メモを追加' }).click();
     await page.getByLabel('メモの時刻').fill('2:05');
     await page.getByLabel('メモ', { exact: true }).fill('実例');
-    await page.getByRole('button', { name: 'メモを追加' }).click();
-    await page.getByRole('tab', { name: '学びノート' }).click();
+    await page.getByRole('button', { name: '追加', exact: true }).click();
+    await expect(page.locator('.mark')).toHaveCount(1);
     const tabs = chrome.context.pages().length;
     await page.getByLabel('ノートの文章').fill('最後の一行');
     await page.getByRole('button', { name: 'YouTubeで見る' }).click();
     await expect(page).toHaveURL(`https://www.youtube.com/watch?v=${vid(1)}`);
     expect(chrome.context.pages().length).toBe(tabs);
     const panel = await attachPanel(chrome.cdp);
-    await expect.poll(panel.text).toContain('実例');
+    await expect.poll(() => panel.count('.mark')).toBe(1);
     expect(await panel.noteText()).toBe('最後の一行');
 
     // メモにだけある語で探し、見つけた場面を同じタブで開く。戻ると、検索した一覧に帰る
@@ -129,10 +129,9 @@ test.describe('整理ページ', () => {
     await page.goBack();
     await expect(hit).toBeVisible();
     await page.getByRole('searchbox', { name: '検索' }).fill('');
-    await page.getByRole('tab', { name: '学びノート' }).click();
     await expect(page.getByLabel('ノートの文章')).toHaveText('最後の一行');
-    await page.getByRole('tab', { name: /時刻メモ/ }).click();
-    await page.getByRole('button', { name: '02:05' }).click();
+    await page.locator('.mark').click();
+    await page.getByRole('button', { name: 'この場面を見る' }).click();
     await expect(page).toHaveURL(`https://www.youtube.com/watch?v=${vid(1)}&t=125s`);
     expect(chrome.context.pages().length).toBe(tabs);
   });

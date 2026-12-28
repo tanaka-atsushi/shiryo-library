@@ -10,13 +10,13 @@ import { NoteEditor } from './NoteEditor.tsx';
 import { picture } from './picture.ts';
 
 const realTimeout = globalThis.setTimeout;
-const openLink = vi.fn(), openPicture = vi.fn(), onChanged = vi.fn(), onShow = vi.fn();
+const openLink = vi.fn(), openPicture = vi.fn(), onChanged = vi.fn();
 const leaving = { current: null as null | (() => Promise<boolean>) };
 let ui: ReturnType<typeof render>, put: any, get: any, upload: any, rev = 0;
 const file = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000.png`;
 const NEW = file(9), pic = (n = 1) => pictureNode(file(n));
 const given = (doc: NoteDoc, r = 3) => { rev = r; get.mockResolvedValue({ videoId: 1, rev: r, doc, updatedAt: '' }); };
-const note = (over = {}) => <NoteEditor videoId={1} hasNote leaving={leaving} openLink={openLink} onChanged={onChanged} onShow={onShow} {...over} />;
+const note = (over = {}) => <NoteEditor videoId={1} hasNote leaving={leaving} openLink={openLink} onChanged={onChanged} {...over} />;
 const show = async (hasNote = false, over = {}) => { await act(async () => { ui = render(note({ hasNote, ...over })); }); };
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 /** 別の画面の知らせは、時計を止めていても本物の時間で届く */
@@ -32,7 +32,7 @@ const last = () => (put.mock.lastCall[2] as NoteDoc).content.map(n => n.type ===
 const click = (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
 
 beforeEach(() => {
-  vi.useFakeTimers(); [openLink, openPicture, onChanged, onShow].forEach(f => f.mockClear());
+  vi.useFakeTimers(); [openLink, openPicture, onChanged].forEach(f => f.mockClear());
   get = vi.spyOn(api, 'note'); given(text(''), 0);
   put = vi.spyOn(api, 'saveNote').mockImplementation(async (videoId, base, doc) => {
     if (base !== rev) throw new ApiError('conflict', '');
@@ -54,7 +54,6 @@ test('開いただけでは保存しない', async () => {
 });
 test('貼った画像はカーソルの所に入り、続きを書ける', async () => {
   given(text('12')); await show(true); cursorAt(2); await paste([upFile()]);
-  expect(onShow).toHaveBeenCalled();
   act(() => { editor().commands.insertContent('続き'); }); await advance(800);
   expect(last()).toEqual(['1', NEW, '続き2']);
   expect(put.mock.lastCall[2].content[1]).toEqual(pictureNode(NEW));

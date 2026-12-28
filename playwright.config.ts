@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
-const FEATURES = ['extension', 'library', 'backup', 'acceptance', 'editor', 'libraryOrganize'];
+const FEATURES = ['extension', 'library', 'backup', 'acceptance', 'editor', 'timeline', 'libraryOrganize'];
 process.env.E2E_EXTENSION ??= mkdtempSync(path.join(tmpdir(), 'ytlib-extension-'));
 
 export default defineConfig({

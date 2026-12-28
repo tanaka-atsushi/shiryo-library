@@ -50,7 +50,6 @@ type Props = {
   /** 送っている途中の画像 */
   uploads: RefObject<Promise<void>>;
   /** 画像が入る */
-  onImage: () => void;
   openLink: (url: string) => void;
   /** なければ、画像をこの画面の中で大きく開く */
   openLarge: OpenLarge | null;
@@ -91,7 +90,6 @@ export function Field(props: Props) {
   }
   function addImages(files: File[], at: number | null = null) {
     setProblem('');
-    p.current.onImage();
     // 2枚目からは、前の画像の後ろに移ったカーソルの所へ入れる
     files.forEach((f, i) => { p.current.uploads.current = p.current.uploads.current.then(() => addImage(editor, f, i ? null : at)); });
   }

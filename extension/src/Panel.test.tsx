@@ -55,7 +55,7 @@ test('登録済みの動画では、今の時刻でメモを足し、押すと�
   fireEvent.change(screen.getByLabelText('メモ'), { target: { value: '要点' } });
   await click('メモを追加');
   expect(api.addMemo).toHaveBeenCalledWith(5, { timeSec: 75, body: '要点' });
-  await click('01:15');
+  fireEvent.click(screen.getByRole('button', { name: /^01:15のメモ/ })); await click('この場面を見る');
   expect(youtube.seek).toHaveBeenCalledWith(ID, 75);
 });
 test('未登録の動画は、ボタンで追加するとメモを書ける', async () => {
@@ -128,13 +128,13 @@ test('広告の間は、直前の時刻を使う', async () => {
   await show(); page = { ...page!, time: null }; await wait(1200);
   expect(screen.getByLabelText('メモの時刻')).toHaveValue('01:15');
 });
-test('「メモを追加」のすぐ下に、学びノートを書ける', async () => {
+test('「メモを追加」とタイムラインのすぐ下に、学びノートを書ける', async () => {
   vi.mocked(api.memos).mockResolvedValue([{ id: 1, videoId: 5, timeSec: 10, body: '前のメモ', createdAt: '', updatedAt: '' }]);
   await show();
   const note = screen.getByLabelText('ノートの文章');
   const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
   expect(after(screen.getByRole('button', { name: 'メモを追加' }), note)).toBe(true);
-  expect(after(note, screen.getByText('前のメモ'))).toBe(true);
+  expect(after(screen.getByRole('button', { name: /^00:10のメモ/ }), note)).toBe(true);
   type('学び'); await wait(1000);
   expect(api.saveNote).toHaveBeenCalledWith(5, 0, textDoc('学び'));
 });
@@ -166,10 +166,12 @@ test('整理ページへは、書きかけを保存し終えてから移る。�
 });
 test('直している途中のメモは、別の動画や整理ページへ移っても残る', async () => {
   vi.mocked(api.memos).mockResolvedValue([{ id: 1, videoId: 5, timeSec: 10, body: '前のメモ', createdAt: '', updatedAt: '' }]);
-  await show(); openLibraryPage.mockClear(); await click('直す');
+  await show(); openLibraryPage.mockClear();
+  const openMemo = () => fireEvent.click(screen.getByRole('button', { name: /^00:10のメモ/ }));
+  openMemo(); await click('直す');
   fireEvent.change(screen.getByLabelText('メモの本文'), { target: { value: '直した文' } });
   page = null; await wait(600); expect(screen.queryByLabelText('メモの本文')).toBeNull();
-  page = { youtubeId: ID, title: '元の題名', time: 75, playing: false, ended: false }; await wait(1200);
+  page = { youtubeId: ID, title: '元の題名', time: 75, playing: false, ended: false }; await wait(1200); openMemo();
   expect(screen.getByLabelText('メモの本文')).toHaveValue('直した文');
   await click('整理ページを開く'); expect(openLibraryPage).toHaveBeenCalledTimes(1);
 });

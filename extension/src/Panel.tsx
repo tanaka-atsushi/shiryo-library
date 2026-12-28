@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Video } from './shared/types.ts';
 import { ApiError, api, type VideoPatch } from './api.ts';
 import { displayName, stopMessage } from './format.ts';
@@ -67,6 +67,7 @@ function OnVideo({ page, youtube, leaving, finish, ...links }: NoteLinks & { pag
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
+  const [memoList, setMemoList] = useState(false);
   const [problem, setProblem] = useState('');
   const alive = useRef(true), time = useRef(page.time);
   time.current = page.time;
@@ -116,11 +117,12 @@ function OnVideo({ page, youtube, leaving, finish, ...links }: NoteLinks & { pag
       {video && <Record key={`record-${video.id}`} video={video} page={page} finish={finish} onError={failed}
         onSaved={patch => setVideo(v => v && { ...v, ...patch })} />}
       {video && (
-        <MemoPanel key={video.id} videoId={video.id} getTime={getTime} goTo={goTo} onChanged={() => {}}>
+        <Fragment key={video.id}>
+          <MemoPanel videoId={video.id} durationSec={video.meta?.durationSec} getTime={getTime} goTo={goTo} onChanged={() => {}}
+            list={memoList} onList={setMemoList} />
           <h3>学びノート</h3>
-          <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} {...links}
-            onChanged={look} onShow={() => {}} />
-        </MemoPanel>
+          <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} {...links} onChanged={look} />
+        </Fragment>
       )}
     </>
   );

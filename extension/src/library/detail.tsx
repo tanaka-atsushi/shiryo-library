@@ -6,14 +6,14 @@ import { MemoPanel } from '../memo/MemoPanel.tsx';
 import { NoteEditor, type Leaving } from '../note/NoteEditor.tsx';
 import { Title } from './Title.tsx';
 
-export type Tab = 'note' | 'memo';
 /** 動画の詳細を出す部品が受け取るもの */
 export type DetailProps = {
   video: Video; themes: Theme[]; allTags: string[];
   onPatch: (patch: VideoPatch) => void; onTags: (tags: string[]) => void;
   onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; onMemos: () => void;
   onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
-  tab: Tab; onTab: (tab: Tab) => void; leaving: Leaving; openLink: (url: string) => void;
+  /** 時刻メモの一覧を開いているか */
+  memoList: boolean; onMemoList: (open: boolean) => void; leaving: Leaving; openLink: (url: string) => void;
 };
 
 export const GONE = 'この動画は、非公開になったか削除されています。自分で付けた名前、タグ、メモは残ります。';
@@ -56,23 +56,14 @@ export function Properties({ video: v, ...p }: DetailProps) {
   );
 }
 
-/** ここでは動画を再生しないので、今の再生時刻はない */
-const getTime = () => null;
-
-/** 学びノートと時刻メモ */
+/** 時刻メモと学びノート */
 export function Writing({ video: v, goTo, ...p }: DetailProps & { goTo: (sec: number) => void }) {
   return (
     <div>
-      <div className="tabs" role="tablist" aria-label="書く場所">
-        <button role="tab" aria-selected={p.tab === 'note'} onClick={() => p.onTab('note')}>学びノート</button>
-        <button role="tab" aria-selected={p.tab === 'memo'} onClick={() => p.onTab('memo')}>時刻メモ{v.memoCount > 0 && ` ${v.memoCount}件`}</button>
-      </div>
-      {/* 書きかけを残すため、隠すだけにする */}
-      <div hidden={p.tab !== 'note'}>
-        <NoteEditor videoId={v.id} hasNote={v.hasNote} leaving={p.leaving} openLink={p.openLink} onChanged={p.onMemos}
-          onShow={() => p.onTab('note')} />
-      </div>
-      <div hidden={p.tab !== 'memo'}><MemoPanel videoId={v.id} goTo={goTo} onChanged={p.onMemos} getTime={getTime} /></div>
+      <MemoPanel videoId={v.id} durationSec={v.meta?.durationSec} positionSec={v.positionSec} goTo={goTo} onChanged={p.onMemos}
+        list={p.memoList} onList={p.onMemoList} />
+      <h3>学びノート</h3>
+      <NoteEditor videoId={v.id} hasNote={v.hasNote} leaving={p.leaving} openLink={p.openLink} onChanged={p.onMemos} />
       <button className="quiet danger-text" onClick={p.onDelete}>この動画を削除</button>
     </div>
   );

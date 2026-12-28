@@ -62,7 +62,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
   const [dialog, setDialog] = useState<Open>(null);
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
-  const [tab, setTab] = useState(from.tab);
+  const [memoList, setMemoList] = useState(from.memoList);
   const [q, setQ] = useState(from.q);
   const [found, setFound] = useState<Found[] | null>(null);
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
@@ -88,7 +88,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
     await load().catch(fail);
   };
   useEffect(() => { load().catch(fail); }, [view]);
-  useEffect(() => { savePlace({ view, status, tag, selected, tab, q }); }, [view, status, tag, selected, tab, q]);
+  useEffect(() => { savePlace({ view, status, tag, selected, memoList, q }); }, [view, status, tag, selected, memoList, q]);
   useLibraryChange(() => { load().catch(fail); });
   const checkKey = () => { api.status().then(s => setHasKey(s.hasKey)).catch(fail); };
   useEffect(checkKey, []);
@@ -129,11 +129,10 @@ export function App({ Settings, footer, openVideo, openLink }: {
     setSelected(id);
     return true;
   };
-  /** 検索で見つけた場所を開く。時刻があればその場面を、なければ詳細のメモかノートを出す */
+  /** 検索で見つけた場所を開く。時刻があればその場面を、なければ詳細を出す */
   const openHit = async (id: number, hit: Hit) => {
     if (!await select(id)) return;
-    setTab(hit.kind);
-    if (hit.timeSec === null) return;
+    if (hit.timeSec === null) { if (hit.kind === 'memo') setMemoList(true); return; }
     const why = await whyStay(leaving);
     if (why) fail(new Error(why)); else openVideo(all.find(v => v.id === id)!.youtubeId, hit.timeSec);
   };
@@ -233,7 +232,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
           </SortableContext>
         </section>
         {current ? (
-          <VideoInfo key={current.id} openVideo={openVideo} openLink={openLink} tab={tab} onTab={setTab} leaving={leaving} video={current} themes={themes} allTags={allTags}
+          <VideoInfo key={current.id} openVideo={openVideo} openLink={openLink} memoList={memoList} onMemoList={setMemoList} leaving={leaving} video={current} themes={themes} allTags={allTags}
             onSaved={patch => {
               setAll(old => old.map(v => v.id === current.id ? { ...v, ...patch } : v));
             }} onError={fail} onMemos={() => { load().catch(fail); }}

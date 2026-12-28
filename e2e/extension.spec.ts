@@ -18,11 +18,11 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await expect.poll(panel.time).toBe('01:15');
   await panel.write('ここが要点');
   await panel.click('メモを追加');
-  await expect.poll(panel.text).toContain('ここが要点');
+  await expect.poll(() => panel.count('.mark')).toBe(1);
   await expect(library.locator('.item')).toContainText('動画その1');
   await library.locator('.item .open').click();
-  await library.getByRole('tab', { name: /時刻メモ/ }).click();
-  await expect(library.locator('.memos li')).toHaveText(/01:15.*ここが要点/);
+  await library.locator('.mark').hover();
+  await expect(library.locator('.bubble')).toHaveText(/01:15.*ここが要点/);
   mkdirSync('test-results', { recursive: true });
   await panel.note('左右対称の分布。平均と中央値が一致する。');
   await expect.poll(panel.text).toContain('保存しました');
@@ -31,7 +31,11 @@ test('横のパネルから追加と時刻メモができ、開いている整�
 
   await youtube.evaluate(() => { document.querySelector('video')!.currentTime = 300; });
   await expect.poll(panel.time).toBe('05:00');
-  await panel.click('01:15');
+  await panel.press('.mark');
+  await expect.poll(panel.text).toContain('ここが要点');
+  await panel.shoot('test-results/panel-memo.png');
+  expect(await panel.overflow()).toBe(0);
+  await panel.click('この場面を見る');
   await expect.poll(panel.time).toBe('01:15');
   expect(await youtube.evaluate(() => document.querySelector('video')!.paused)).toBe(false);
 
@@ -50,7 +54,7 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   // 閉じる間際の再生位置から続きを見られる
   await expect(youtube).toHaveURL(`https://www.youtube.com/watch?v=${vid(1)}&t=75s`);
   const again = await attachPanel(chrome.cdp);
-  await expect.poll(again.text).toContain('ここが要点');
+  await expect.poll(() => again.count('.mark')).toBe(1);
   await again.click('整理ページを開く');
   await expect.poll(again.isOpen).toBe(false);
   await expect(youtube.getByLabel('ノートの文章')).toHaveText(/最後の一行。/); // 選んでいた動画のまま
@@ -106,6 +110,7 @@ test('パネルで押した画像は、別の窓で大きく開いて書き込�
   };
   await draw(.3);
   await expect.poll(() => panel.count('.pic .ink path')).toBe(1); // 閉じる前でも、パネルに出る
+  await big.waitForTimeout(700); // 作り直しが落ち着くまで
   expect(await panel.scrolled()).toBe(scrolled); // 見ていた所は動かない
   await big.screenshot({ path: 'test-results/picture-window.png' });
   await panel.press('.pic'); // もう一度押しても、窓は増えない
