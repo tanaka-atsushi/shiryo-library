@@ -16,7 +16,7 @@ const FILE = '00000001-0000-4000-8000-000000000000.png';
 const ID = sampleVideo.youtubeId;
 const show = async (over: Partial<Video> = {}) => {
   await act(async () => { render(
-    <VideoInfo video={{ ...sampleVideo, ...over }} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onLeaveTheme={() => {}}
+    <VideoInfo video={{ ...sampleVideo, ...over }} themes={[]} allTags={[]} onPatch={onPatch} onTags={() => {}} onJoinTheme={() => {}} onLeaveTheme={() => {}}
       onRefresh={onRefresh} onDelete={() => {}} onError={onError} onMemos={() => {}}
       leaving={leaving} openVideo={openVideo} openLink={() => {}} />); });
 };

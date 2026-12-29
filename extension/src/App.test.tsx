@@ -53,6 +53,13 @@ test('結果の件数を示して閉じる', async () => {
   expect(await screen.findByText('追加3件、登録済み1件、取得不可1件')).toHaveAttribute('role', 'status');
   expect(screen.queryByLabelText(/プレイリストのURL/)).toBeNull();
 });
+test('詳細から、まだ入れていないテーマに入れられる', async () => {
+  await open();
+  await user.click(screen.getByRole('button', { name: /二本目/ }));
+  await user.selectOptions(screen.getByLabelText('テーマに入れる'), '研究');
+  expect(sent).toContainEqual(['bulk', [2], { addThemeId: 7 }]);
+  expect(await screen.findByText('1本を「研究」に入れました')).toBeVisible();
+});
 test('開いているテーマを追加先にする', async () => {
   await open();
   await user.click(screen.getByRole('button', { name: /^研究/ }));

@@ -61,6 +61,39 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await expect(youtube.getByLabel('ノートの文章')).toHaveText(/最後の一行。/); // 選んでいた動画のまま
   expect(chrome.context.pages().length).toBe(pages);
 });
+test('横のパネルで追加した動画を、その場でテーマに入れてタグを付けると、整理ページにも出る', async () => {
+  const library = await enterKey(chrome);
+  await library.getByRole('dialog').press('Escape');
+  await library.getByRole('button', { name: 'テーマを追加' }).click();
+  await library.getByLabel('テーマの名前').fill('研究');
+  await library.keyboard.press('Enter');
+  await expect(library.getByRole('button', { name: /^研究 *0$/ })).toBeVisible();
+  await youtube.bringToFront();
+  await youtube.goto(`https://www.youtube.com/watch?v=${vid(1)}`);
+  const panel = await openPanel(chrome, youtube);
+  await expect.poll(panel.text).toContain('ライブラリに追加');
+  await panel.click('ライブラリに追加');
+  await expect.poll(() => panel.count('.tag-input')).toBe(1);
+  await panel.shoot('test-results/panel-added.png');
+  await panel.choose('テーマに入れる', '研究');
+  await expect.poll(() => panel.count('.tag')).toBe(1);
+  for (const [i, tag] of ['重要', '授業で使う'].entries()) {
+    await panel.tag(tag); await panel.enter();
+    await expect.poll(() => panel.count('.tag')).toBe(i + 2);
+  }
+  await panel.shoot('test-results/panel-labels.png');
+  expect(await panel.overflow()).toBe(0);
+  await expect(library.getByRole('button', { name: /^研究 *1$/ })).toBeVisible();
+  await expect(library.locator('.item')).toContainText('#重要');
+  // 整理ページの詳細でも、外して入れ直せる
+  await library.bringToFront();
+  await library.locator('.item .open').click();
+  await library.getByRole('button', { name: 'テーマ「研究」から外す' }).click();
+  await expect(library.getByRole('button', { name: /^研究 *0$/ })).toBeVisible();
+  await library.screenshot({ path: 'test-results/ext-join-theme.png' });
+  await library.getByLabel('テーマに入れる').selectOption('研究');
+  await expect(library.getByRole('button', { name: /^研究 *1$/ })).toBeVisible();
+});
 test('タブを移ると、見ているタブに合わせて変わる。動画でないページからも、同じタブで整理ページへ移る', async () => {
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(2)}`);
   const panel = await openPanel(chrome, youtube);

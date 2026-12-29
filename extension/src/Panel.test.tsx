@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ImportResult, Video } from './shared/types.ts';
+import type { ImportResult, Theme, Video } from './shared/types.ts';
 import { ApiError, api } from './api.ts';
 import { type, written } from './note/fieldTesting.ts';
 import { announceToAll } from './store/changes.ts';
@@ -9,9 +9,9 @@ import { mixedDoc, pictureNode, textDoc } from './testing.ts';
 import type { Watching } from './youtubeTab.ts';
 
 const ID = 'M7lc1UVf-VE';
-const saved = { id: 5, youtubeId: ID, meta: null, sourceUrl: '登録した動画のURL', status: 'unwatched', positionSec: 0 } as Video;
+const saved = { id: 5, youtubeId: ID, meta: null, sourceUrl: '登録した動画のURL', status: 'unwatched', positionSec: 0, themeIds: [] as number[], tags: [] as string[] } as Video;
 const done: ImportResult = { added: 1, existing: 0, unavailable: 0, videoIds: [5], stopped: null };
-let page: Watching | null, library: Video[];
+let page: Watching | null, library: Video[], themes: Theme[];
 const youtube = { read: vi.fn(async () => page), seek: vi.fn(async (_id: string, sec: number) => { page!.time = sec; }), setCaptions: vi.fn(async () => {}) };
 const openLibraryPage = vi.fn(), openPicture = vi.fn();
 let pressIcon = () => {};
@@ -30,6 +30,8 @@ beforeEach(() => {
   page = { youtubeId: ID, title: '元の題名', time: 75.5, playing: false, ended: false, captions: null, picked: false };
   library = [{ ...saved, id: 4, youtubeId: 'aaaaaaaaaaa' }, saved];
   vi.spyOn(api, 'videos').mockImplementation(async () => library);
+  themes = [{ id: 7, name: '研究', parentId: null, position: 0, videoCount: 0 }, { id: 8, name: '統計', parentId: null, position: 1, videoCount: 0 }];
+  vi.spyOn(api, 'themes').mockImplementation(async () => themes);
   localStorage.clear();
   vi.spyOn(api, 'memos').mockResolvedValue([]);
   vi.spyOn(api, 'note').mockImplementation(async videoId => ({ videoId, rev: 0, updatedAt: '', doc: textDoc('') }));
@@ -84,6 +86,30 @@ test('未登録の動画は、ボタンで追加するとメモを書ける', as
   await click('ライブラリに追加');
   expect(api.importUrl).toHaveBeenCalledWith(`https://www.youtube.com/watch?v=${ID}`, null, 'video');
   expect(screen.getByLabelText('メモ')).toBeInTheDocument();
+});
+test('追加した動画を、その場でテーマに入れ、タグを付け、外せる', async () => {
+  const change = (patch: Partial<Video>) => { library = [{ ...library[0]!, ...patch }]; return library[0]!; };
+  const bulk = vi.spyOn(api, 'bulk').mockImplementation(async (_ids, c) => change({ themeIds: c.addThemeId ? [c.addThemeId] : [] }));
+  const setTags = vi.spyOn(api, 'setTags').mockImplementation(async (_id, tags) => change({ tags }));
+  library = []; await show();
+  expect(screen.queryByLabelText('テーマに入れる')).toBeNull();
+  await click('ライブラリに追加');
+  fireEvent.change(screen.getByLabelText('テーマに入れる'), { target: { value: '7' } }); await wait(0);
+  expect(bulk).toHaveBeenLastCalledWith([5], { addThemeId: 7 });
+  expect([...screen.getByLabelText<HTMLSelectElement>('テーマに入れる').options].map(o => o.text)).toEqual(['テーマに入れる', '統計']); // 入れたテーマは候補から消える
+  fireEvent.change(screen.getByLabelText('タグを追加'), { target: { value: '重要' } });
+  fireEvent.submit(screen.getByLabelText('タグを追加')); await wait(0);
+  expect(setTags).toHaveBeenLastCalledWith(5, ['重要']);
+  await click('テーマ「研究」から外す'); expect(bulk).toHaveBeenLastCalledWith([5], { removeThemeId: 7 });
+  await click('タグ「重要」を外す'); expect(setTags).toHaveBeenLastCalledWith(5, []);
+  setTags.mockRejectedValue(new ApiError('full', '空きがありません'));
+  fireEvent.change(screen.getByLabelText('タグを追加'), { target: { value: 'x' } });
+  fireEvent.submit(screen.getByLabelText('タグを追加')); await wait(0);
+  expect(screen.getByRole('alert')).toHaveTextContent('空きがありません');
+});
+test('テーマが1つもなければ、テーマの欄は出さない', async () => {
+  themes = []; await show();
+  expect(screen.queryByLabelText('テーマに入れる')).toBeNull(); expect(screen.getByLabelText('タグを追加')).toBeInTheDocument();
 });
 test('追加できなかった理由を示す', async () => {
   library = []; await show();

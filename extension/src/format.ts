@@ -2,6 +2,8 @@ import type { ImportResult, StopReason, Video, VideoStatus } from './shared/type
 
 export const STATUS: Record<VideoStatus, string> = { unwatched: '未視聴', watching: '視聴中', watched: '視聴済み' };
 
+export const tagsOf = (videos: Video[]) => [...new Set(videos.flatMap(v => v.tags))].sort((a, b) => a.localeCompare(b, 'ja'));
+
 export const displayName = (v: Video) => v.meta?.title ?? v.sourceUrl;
 
 export function formatTime(sec: number): string {

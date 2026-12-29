@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, 
 import type { Found, Hit, ImportResult, Theme, Video, VideoStatus } from './shared/types.ts';
 import { reorderWithin } from './shared/order.ts';
 import { api } from './api.ts';
-import { STATUS, displayName, importSummary } from './format.ts';
+import { STATUS, displayName, importSummary, tagsOf } from './format.ts';
 import { BulkBar } from './library/BulkBar.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
 import { loadPlace, savePlace } from './library/place.ts';
@@ -99,7 +99,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const allTags = useMemo(() => [...new Set(all.flatMap(v => v.tags))].sort((a, b) => a.localeCompare(b, 'ja')), [all]);
+  const allTags = useMemo(() => tagsOf(all), [all]);
   const activeTag = allTags.includes(tag) ? tag : '';
   const themed = useMemo(() => {
     const byId = new Map(all.map(v => [v.id, v]));
@@ -236,7 +236,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
           <VideoInfo key={current.id} openVideo={openVideo} openLink={openLink} leaving={leaving} video={current} themes={themes} allTags={allTags}
             onError={fail} onMemos={() => { load().catch(fail); }}
             onPatch={patch => run(() => api.patchVideo(current.id, patch))} onTags={tags => run(() => api.setTags(current.id, tags))}
-            onLeaveTheme={id => run(() => api.bulk([current.id], { removeThemeId: id }))}
+            onJoinTheme={id => intoTheme(id, [current.id])} onLeaveTheme={id => run(() => api.bulk([current.id], { removeThemeId: id }))}
             onRefresh={() => run(() => api.refreshVideo(current.id))} onDelete={() => setDialog({ kind: 'deleteVideo', video: current })} />
         ) : <main className="detail"><p className="empty">一覧から動画を選ぶと、ここに詳細が出ます。</p></main>}
       </div>

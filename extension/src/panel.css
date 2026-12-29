@@ -7,6 +7,7 @@ body { background: var(--sheet); }
 .panel .to-library::before { content: '‹' / ''; margin-right: 6px; }
 .panel h2 { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; margin-bottom: 12px; }
 .panel .problem { margin-bottom: 12px; }
+.panel .props { margin: 0 0 12px; gap: 6px; font-size: 13px; }
 .panel .unsaved { display: grid; gap: 10px; justify-items: start; }
 .panel .compose { display: block; width: 100%; min-height: 62px; margin-bottom: 6px; }
 .panel h3:not(.rich h3) { font-size: 13px; margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }

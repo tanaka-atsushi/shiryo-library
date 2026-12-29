@@ -140,6 +140,8 @@ export async function attachPanel(cdp: CDPSession) {
     memo: () => run(`document.querySelector('.compose').value`) as Promise<string>,
     click: (name: string) => run(`[...document.querySelectorAll('button')].find(b => b.textContent === ${JSON.stringify(name)}).click()`),
     write: async (text: string) => { await run(`document.querySelector('.compose').focus()`); await send('Input.insertText', { text }); },
+    choose: (label: string, option: string) => run(`{ const s = document.querySelector('select[aria-label="${label}"]'); s.value = [...s.options].find(o => o.text === ${JSON.stringify(option)}).value; s.dispatchEvent(new Event('change', { bubbles: true })); }`),
+    tag: async (text: string) => { await run(`document.querySelector('.tag-input').focus()`); await send('Input.insertText', { text }); },
     enter: async () => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...type === 'keyDown' && { text: '\r' } }); },
     /** ノートの続きに書く */
     note: async (text: string) => { await run(`{ const e = document.querySelector('.rich'); e.focus(); getSelection().selectAllChildren(e); getSelection().collapseToEnd(); }`); await send('Input.insertText', { text }); },

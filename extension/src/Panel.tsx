@@ -1,7 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
-import type { Video } from './shared/types.ts';
+import type { Theme, Video } from './shared/types.ts';
 import { ApiError, api, type VideoPatch } from './api.ts';
-import { displayName, stopMessage } from './format.ts';
+import { displayName, stopMessage, tagsOf } from './format.ts';
+import { Labels } from './library/detail.tsx';
 import { MemoPanel } from './memo/MemoPanel.tsx';
 import { NoteEditor, whyStay, type Leaving } from './note/NoteEditor.tsx';
 import { useLibraryChange } from './store/useLibraryChange.ts';
@@ -73,6 +74,7 @@ function OnVideo({ page, goTo, setCaptions, leaving, finish, openSettings, ...li
   page: Watching; goTo: (sec: number) => void; setCaptions: (captions: string) => void; leaving: Leaving; finish: Finish; openSettings: () => void;
 }) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
+  const [choices, setChoices] = useState<{ themes: Theme[]; allTags: string[] }>({ themes: [], allTags: [] });
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState('');
@@ -81,8 +83,10 @@ function OnVideo({ page, goTo, setCaptions, leaving, finish, openSettings, ...li
 
   async function look() {
     try {
-      const found = (await api.videos()).find(v => v.youtubeId === page.youtubeId) ?? null;
-      if (alive.current) { setVideo(found); setUnread(''); }
+      const [all, themes] = await Promise.all([api.videos(), api.themes()]);
+      if (!alive.current) return;
+      setVideo(all.find(v => v.youtubeId === page.youtubeId) ?? null);
+      setChoices({ themes, allTags: tagsOf(all) }); setUnread('');
     } catch (e) {
       if (alive.current) setUnread((e as Error).message);
     }
@@ -108,6 +112,11 @@ function OnVideo({ page, goTo, setCaptions, leaving, finish, openSettings, ...li
 
   /** 見ている間に整理ページで削除された動画は、失敗ではないので、未登録の表示に変える */
   const failed = (e: unknown) => { if (e instanceof ApiError && e.code === 'notFound') look(); else setProblem((e as Error).message); };
+  /** テーマやタグを変えてから読み直す */
+  const run = async (change: () => Promise<unknown>) => {
+    setProblem('');
+    try { await change(); await look(); } catch (e) { failed(e); }
+  };
   return (
     <>
       <h2>{video ? displayName(video) : page.title}</h2>
@@ -123,6 +132,10 @@ function OnVideo({ page, goTo, setCaptions, leaving, finish, openSettings, ...li
         onSaved={patch => setVideo(v => v && { ...v, ...patch })} />}
       {video && (
         <Fragment key={video.id}>
+          <div className="props">
+            <Labels video={video} {...choices} onTags={tags => run(() => api.setTags(video.id, tags))}
+              onJoinTheme={id => run(() => api.bulk([video.id], { addThemeId: id }))} onLeaveTheme={id => run(() => api.bulk([video.id], { removeThemeId: id }))} />
+          </div>
           <MemoPanel videoId={video.id} durationSec={video.meta?.durationSec} playingSec={page.time} goTo={goTo} onChanged={() => {}} />
           <h3>学びノート</h3>
           <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} {...links} onChanged={look} />
