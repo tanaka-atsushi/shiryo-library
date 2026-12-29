@@ -52,7 +52,7 @@ test('太字、箇条書き、見出し、日本語の変換、取り消し', as
   await page.keyboard.press('Enter'); await page.keyboard.type('- one'); await page.keyboard.press('Enter'); await page.keyboard.type('two');
   ok('「- 」で箇条書き', /<ul.*one.*two/.test(await html()), await html());
   await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
-  await ui.getByRole('button', { name: '文字の大きさ' }).click(); await ui.getByRole('button', { name: '見出し' }).click(); await page.keyboard.type('head');
+  await ui.getByRole('button', { name: '見出し' }).click(); await page.keyboard.type('head');
   ok('見出し', /<h3>head<\/h3>/.test(await html()), await html());
   await page.keyboard.press('Enter');
   // 日本語の変換
@@ -213,7 +213,7 @@ test('Tabの字下げ。リストの中でも下がる', async () => {
   await k('Shift+Tab'); await is('変えた後も戻せる', 'x:24');
   await wipe(page, ed); await type('x'); await k('Home');
   await ui.getByRole('button', { name: '字下げ', exact: true }).click(); await is('字下げのボタン', 'x:30');
-  await ui.getByRole('button', { name: '文字の大きさ' }).click(); await ui.getByRole('button', { name: '見出し' }).click(); await is('見出しにしても字下げが残る', 'x:30');
+  await ui.getByRole('button', { name: '見出し' }).click(); await is('見出しにしても字下げが残る', 'x:30');
   await ui.getByRole('button', { name: '字下げを戻す' }).click(); await is('戻すボタン', 'x:0');
   await k('Escape', 'Tab'); ok('EscのあとのTabは次へ移る', await ed.evaluate(e => e !== document.activeElement));
   expect(errors).toEqual([]);
@@ -234,8 +234,12 @@ test('文字の色、大きさ、書体、そろえ方、引用', async () => {
   ok('文字の色', await css('two', 'color') === 'rgb(204, 0, 0)' && await css('one', 'color') !== 'rgb(204, 0, 0)', await html());
   await b('文字の色').click(); await group('背景の色').getByRole('button', { name: 'うすい黄' }).click();
   ok('背景の色を足しても、文字の色が残る', await css('two', 'backgroundColor') === 'rgb(255, 242, 204)' && await css('two', 'color') === 'rgb(204, 0, 0)', await html());
-  await b('文字の大きさ').click(); await page.screenshot({ path: 'test-results/editor-sizes.png' }); await b('特大').click();
-  ok('文字の大きさ', parseFloat(await css('two', 'fontSize')) > 25, await html());
+  const size = async () => parseFloat(await css('two', 'fontSize')), normal = await size();
+  await b('文字を小さく').click(); ok('1回押すだけで小さくなる', await size() < normal, await html());
+  await b('文字を大きく').click(); ok('押した分だけ戻る', await size() === normal, await html());
+  await b('文字を大きく').click(); const large = await size(); await b('文字を大きく').click(); ok('押すたびに大きくなる', large > normal && await size() > large, await html());
+  const up = await boxOf(b('文字を大きく')); for (let i = 0; i < 20; i++) await page.mouse.click(up.x + up.width / 2, up.y + up.height / 2);
+  ok('一番大きいところで押しても、選んだ文字とカーソルを失わない', await size() === normal * 3 && await ed.evaluate(e => e === document.activeElement && getSelection()!.toString() === 'two'), await html());
   await b('書体').click(); await page.screenshot({ path: 'test-results/editor-fonts.png' }); await b('明朝').click();
   ok('書体', /Mincho/.test(await css('two', 'fontFamily')), await html());
   ok('ボタンに今の書体が出る', await b('書体').innerText() === '明朝');
@@ -251,14 +255,14 @@ test('文字の色、大きさ、書体、そろえ方、引用', async () => {
   await wipe(page, ed); await b('文字の色').click(); await group('文字の色').last().getByRole('button', { name: '中くらいの青' }).click();
   await page.keyboard.type('blue'); await page.keyboard.press('Enter'); await page.keyboard.type('next');
   ok('これから打つ文字の色。次の行にも続く', await css('blue', 'color') === 'rgb(61, 133, 198)' && await css('next', 'color') === 'rgb(61, 133, 198)', await html());
-  await b('文字の大きさ').click(); await page.keyboard.press('Escape'); ok('Escで一覧を閉じる', await b('特大').count() === 0);
+  await b('書体').click(); await page.keyboard.press('Escape'); ok('Escで一覧を閉じる', await b('明朝').count() === 0);
   await b('文字をそろえる').click(); await b('中央にそろえる').click(); ok('中央にそろえる', await css('next', 'textAlign') === 'center' && await css('blue', 'textAlign') !== 'center', await html());
   await page.keyboard.press('Control+Shift+e'); await page.keyboard.press('Control+Shift+l'); ok('左に戻す', !/data-align/.test(await html()), await html());
   await b('引用').click(); ok('引用', /<blockquote><p[^>]*>.*next/.test(await html()), await html());
   await page.keyboard.press('Home'); await page.keyboard.press('Tab'); ok('引用の中でも字下げ', /<blockquote><p[^>]*data-indent="1"/.test(await html()), await html());
   await b('引用').click(); ok('引用をやめる', !/blockquote/.test(await html()), await html());
   // 狭い幅
-  await narrow(true); ok('狭い幅では絞る', !await b('引用').isVisible() && await b('太字').isVisible()); await page.screenshot({ path: 'test-results/editor-narrow2.png' });
+  await narrow(true); ok('狭い幅では絞る', !await b('引用').isVisible() && await b('太字').isVisible()); ok('大きさのボタンは、狭い幅でもすぐ押せる', await b('文字を大きく').isVisible() && await b('文字を小さく').isVisible()); await page.screenshot({ path: 'test-results/editor-narrow2.png' });
   await b('ほかの書式').click(); ok('押すと全部出る', await b('引用').isVisible() && await b('書体').isVisible());
   await b('文字の色').click();
   const e = await boxOf(page.locator('.editor')), m = await boxOf(page.locator('.panel-menu'));

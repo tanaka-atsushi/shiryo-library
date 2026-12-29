@@ -1,5 +1,6 @@
 import { Extension, Mark, type Editor } from '@tiptap/core';
-import { FONTS, isLook, LOOKS, SIDES, SIZES, type LookAttrs } from '../shared/look.ts';
+import type { EditorState } from '@tiptap/pm/state';
+import { FONTS, isLook, LOOKS, nextSize, SIDES, SIZES, type LookAttrs } from '../shared/look.ts';
 
 const NAMES = Object.keys(LOOKS) as (keyof LookAttrs)[];
 
@@ -15,7 +16,7 @@ export const Look = Mark.create({
   renderHTML({ mark, HTMLAttributes }) {
     const a = mark.attrs as LookAttrs;
     const style = [
-      a.font && `font-family: ${FONTS[a.font]!.css}`, a.size && `font-size: ${SIZES[a.size]!.css}`,
+      a.font && `font-family: ${FONTS[a.font]!.css}`, a.size && `font-size: ${SIZES[a.size]}em`,
       a.color && `color: ${a.color}`, a.back && `background-color: ${a.back}`,
     ].filter(Boolean).join('; ');
     return ['span', { 'data-look': '', ...HTMLAttributes, style }, 0];
@@ -33,6 +34,31 @@ export const setLook = (editor: Editor, patch: Partial<LookAttrs>) => editor.cha
   });
   return true;
 }).run();
+
+const lookOf = (marks: readonly { type: { name: string }; attrs: object }[]): LookAttrs =>
+  ({ font: null, size: null, color: null, back: null, ...marks.find(m => m.type.name === 'look')?.attrs });
+/** 選んだ文字それぞれの大きさ。選んでいなければ、これから打つ文字の大きさ */
+function sizesIn({ selection, storedMarks, doc }: EditorState) {
+  if (selection.empty) return [lookOf(storedMarks ?? selection.$from.marks()).size];
+  const sizes: (string | null)[] = [];
+  doc.nodesBetween(selection.from, selection.to, n => { if (n.isText) sizes.push(lookOf(n.marks).size); });
+  return sizes;
+}
+export const canResize = (state: EditorState, by: 1 | -1) => sizesIn(state).some(size => nextSize(size, by) !== size);
+/** 文字を0.1倍だけ大きく、または小さくする。大きさの違う文字をまとめて選んでいれば、それぞれを変える */
+export const resize = (editor: Editor, by: 1 | -1) => {
+  if (editor.state.selection.empty) return setLook(editor, { size: nextSize(sizesIn(editor.state)[0]!, by) });
+  return editor.chain().focus().command(({ tr }) => {
+    const { from, to } = tr.selection, look = editor.schema.marks.look!;
+    tr.doc.nodesBetween(from, to, (n, pos) => {
+      if (!n.isText) return;
+      const old = lookOf(n.marks), attrs = { ...old, size: nextSize(old.size, by) };
+      const range = [Math.max(from, pos), Math.min(to, pos + n.nodeSize)] as const;
+      if (Object.values(attrs).some(v => v !== null)) tr.addMark(...range, look.create(attrs)); else tr.removeMark(...range, look);
+    });
+    return true;
+  }).run();
+};
 
 export type Side = 'center' | 'right' | null;
 export const setAlign = (editor: Editor, align: Side) =>

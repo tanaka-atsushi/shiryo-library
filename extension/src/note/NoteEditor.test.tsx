@@ -102,6 +102,46 @@ test('ファイルを置いても入り、ブラウザがそのファイルを�
   await act(async () => { document.body.dispatchEvent(drop); });
   expect(drop.defaultPrevented).toBe(true); expect(upload).toHaveBeenCalled();
 });
+describe('文字の大きさ', () => {
+  const bigger = '文字を大きく', smaller = '文字を小さく';
+  /** 文字と、その大きさの並び */
+  const sizes = () => (editor().getJSON() as NoteDoc).content.flatMap(n => (n.content ?? []).map(x => [x.text, x.marks?.find(m => m.type === 'look')?.attrs!.size ?? null]));
+  const select = (from: number, to: number) => act(() => { field().focus(); editor().commands.setTextSelection({ from, to }); });
+  test('1回押すごとに、選んだ文字が0.1倍ずつ変わる。標準に戻ると跡が残らない', async () => {
+    given(text('前中後')); await show(true); select(2, 3);
+    const seen: unknown[] = [];
+    for (const b of [bigger, bigger, smaller, smaller]) { await click(b); seen.push(sizes().find(x => x[0] === '中')?.[1]); }
+    expect(seen).toEqual(['1.1', '1.2', '1.1', undefined]); expect(sizes()).toEqual([['前中後', null]]);
+    await click(smaller); expect(sizes()).toEqual([['前', null], ['中', '0.9'], ['後', null]]);
+    expect(editor().getHTML()).toContain('font-size: 0.9em');
+  });
+  test('0.6倍から3倍までで止まる', async () => {
+    given(text('字')); await show(true); select(1, 2);
+    for (let i = 0; i < 6; i++) await click(smaller);
+    expect(sizes()).toEqual([['字', '0.6']]); expect(screen.getByRole('button', { name: smaller })).toHaveAttribute('aria-disabled', 'true');
+    for (let i = 0; i < 26; i++) await click(bigger);
+    expect(sizes()).toEqual([['字', '3.0']]); expect(screen.getByRole('button', { name: bigger })).toHaveAttribute('aria-disabled', 'true');
+  });
+  test.each([['small', '0.9', '0.7'], ['large', '1.4', '1.3'], ['huge', '2.0', '1.8']])('前に付けた大きさ「%s」も、近い段へ移る', async (old, up, down) => {
+    given(text('字')); await show(true); select(1, 2);
+    for (const [b, want] of [[bigger, up], [smaller, down]] as const) {
+      act(() => { editor().commands.setMark('look', { size: old }); }); await click(b); expect(sizes()).toEqual([['字', want]]);
+    }
+  });
+  test('大きさの違う文字をまとめて選んでも、差を保って変わる。色は残り、一度で元に戻せる', async () => {
+    given(text('前中後')); await show(true); select(2, 3);
+    act(() => { editor().commands.setMark('look', { size: '1.5', color: '#cc0000' }); });
+    await advance(1000); select(1, 4); await click(bigger);
+    expect(sizes()).toEqual([['前', '1.1'], ['中', '1.6'], ['後', '1.1']]);
+    expect(editor().getHTML()).toContain('data-color="#cc0000"');
+    await click('元に戻す'); expect(sizes()).toEqual([['前', null], ['中', '1.5'], ['後', null]]);
+  });
+  test('何も選んでいなければ、これから打つ文字に効く', async () => {
+    given(text('前')); await show(true); cursorAt(2); await click(bigger); await click(bigger);
+    act(() => { editor().view.dispatch(editor().state.tr.insertText('大')); });
+    expect(sizes()).toEqual([['前', null], ['大', '1.2']]);
+  });
+});
 test('文字の中に画像を置いても、1回だけ入る', async () => {
   given(text('12')); await show(true);
   const drop = new Event('drop', { bubbles: true, cancelable: true }); Object.assign(drop, { dataTransfer: { types: ['Files'], files: [upFile()], getData: () => '' } });

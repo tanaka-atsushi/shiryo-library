@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
-import { FONTS, PALETTE, SIZES, type LookAttrs } from '../shared/look.ts';
+import { FONTS, PALETTE, type LookAttrs } from '../shared/look.ts';
 import { indent } from './Indent.ts';
-import { clearLook, setAlign, setLook, type Side } from './Look.ts';
+import { canResize, clearLook, resize, setAlign, setLook, type Side } from './Look.ts';
 
 const icon = (d: string) => (
   <svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
@@ -17,7 +17,8 @@ const ICONS = {
   quote: icon('M4 13c2.5 0 3.5-1.5 3.5-4V6H4v3.5h3.5M11.5 13c2.5 0 3.5-1.5 3.5-4V6h-3.5v3.5H15'),
   strike: icon('M3 10h14M14 6c-.4-1.500-1.900-2.500-4-2.500S6.300 4.500 6.300 6.300c0 1 .5 1.700 1.200 2.200M6 14c.4 1.500 1.900 2.500 4 2.500s3.700-1 3.700-2.800c0-.6-.1-1-.4-1.400'),
   clear: icon('M6 4h10M11 4l-1.300 4.500M8.500 12.500L7.500 16M3.500 3.500l13 13'),
-  size: icon('M2.500 9.500h6M5.500 9.500V16M8 4h9.500M12.800 4v12'),
+  bigger: icon('M2 16.500L7 4l5 12.500M3.700 12.500h6.600M13.500 6.500h5M16 4v5'),
+  smaller: icon('M3.500 16.500L7 8l3.500 8.500M4.700 13.700h4.600M13 6.500h5'),
   link: icon('M8.5 11.5a3.2 3.2 0 0 0 4.6 0l2.8-2.8a3.2 3.2 0 0 0-4.6-4.6l-1 1M11.5 8.5a3.2 3.2 0 0 0-4.6 0l-2.8 2.8a3.2 3.2 0 0 0 4.6 4.6l1-1'),
   image: icon('M3 4h14v12H3zM3 13.5l4-4 3.5 3.5 2.5-2.5 4 4M13 7.5h.01'),
   undo: icon('M7 4L3.5 7.5 7 11M4 7.5h7.5a4 4 0 0 1 0 8H8'),
@@ -29,8 +30,9 @@ function Tool({ label, keys, on, extra, disabled, run, children }: {
   label: string; keys?: string; on?: boolean; extra?: boolean; disabled?: boolean; run: () => void; children: ReactNode;
 }) {
   return (
-    <button type="button" className={extra ? 'extra' : ''} aria-label={label} title={keys ? `${label}（${keys}）` : label} aria-pressed={on} disabled={disabled}
-      onMouseDown={e => e.preventDefault() /* 選んだ文字を保つ */} onClick={run}>{children}</button>
+    <button type="button" className={extra ? 'extra' : ''} aria-label={label} title={keys ? `${label}（${keys}）` : label} aria-pressed={on}
+      aria-disabled={disabled} /* disabledにすると、続けて押したときに編集欄のカーソルを失う */
+      onMouseDown={e => e.preventDefault() /* 選んだ文字を保つ */} onClick={() => { if (!disabled) run(); }}>{children}</button>
   );
 }
 
@@ -87,6 +89,7 @@ export function Toolbar({ editor, onLink, pick }: { editor: Editor; onLink: () =
       heading: e.isActive('heading'), bullet: e.isActive('bulletList'), number: e.isActive('orderedList'), quote: e.isActive('blockquote'), link: e.isActive('link'),
       look: { font: null, size: null, color: null, back: null, ...e.getAttributes('look') } as LookAttrs,
       align: (e.getAttributes(e.isActive('heading') ? 'heading' : 'paragraph').align ?? null) as Side,
+      canGrow: canResize(e.state, 1), canShrink: canResize(e.state, -1),
       canUndo: e.can().undo(), canRedo: e.can().redo(),
     }),
   });
@@ -102,12 +105,9 @@ export function Toolbar({ editor, onLink, pick }: { editor: Editor; onLink: () =
               onClick={() => { setLook(editor, { font: key }); close(); }}>{f.name}</button>
           )))}</Menu>
         {sep}
-        <Menu label="文字の大きさ" extra face={ICONS.size}>{close => <>
-          {[['small', SIZES.small!] as const, [null, { name: '標準', css: '1em' }] as const, ['large', SIZES.large!] as const, ['huge', SIZES.huge!] as const].map(([key, z]) => (
-            <button key={z.name} type="button" className="row-item" aria-pressed={s.look.size === key} onClick={() => { setLook(editor, { size: key }); close(); }}><span style={{ fontSize: z.css }}>{z.name}</span></button>
-          ))}
-          <button type="button" className="row-item head" aria-pressed={s.heading} onClick={() => { go().toggleHeading({ level: 3 }).run(); close(); }}>見出し</button>
-        </>}</Menu>
+        <Tool label="文字を小さく" disabled={!s.canShrink} run={() => resize(editor, -1)}>{ICONS.smaller}</Tool>
+        <Tool label="文字を大きく" disabled={!s.canGrow} run={() => resize(editor, 1)}>{ICONS.bigger}</Tool>
+        <Tool label="見出し" on={s.heading} extra run={() => go().toggleHeading({ level: 3 }).run()}><span className="head">見出し</span></Tool>
         {sep}
         <Tool label="太字" keys="Ctrl+B" on={s.bold} run={() => go().toggleBold().run()}><b>B</b></Tool>
         <Tool label="斜体" keys="Ctrl+I" on={s.italic} extra run={() => go().toggleItalic().run()}><i>I</i></Tool>

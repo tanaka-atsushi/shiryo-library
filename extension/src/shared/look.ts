@@ -4,9 +4,19 @@ export const FONTS: Record<string, Choice> = {
   textbook: { name: '教科書体', css: '"UD Digi Kyokasho N-R","UD Digi Kyokasho NP-R","BIZ UDPMincho",serif' },
   mono: { name: '等幅', css: 'Consolas,"BIZ UDGothic",monospace' },
 };
-export const SIZES: Record<string, Choice> = {
-  small: { name: '小', css: '.8em' }, large: { name: '大', css: '1.35em' }, huge: { name: '特大', css: '1.9em' },
+/** 標準を10とした、大きさの段の端 */
+const SMALLEST = 6, LARGEST = 30;
+/** 標準の何倍か。名前で書いた3つは、一覧から選んでいた頃のノートに残っている */
+export const SIZES: Record<string, number> = {
+  small: 0.8, large: 1.35, huge: 1.9,
+  ...Object.fromEntries(Array.from({ length: LARGEST - SMALLEST + 1 }, (_, i) => SMALLEST + i).filter(n => n !== 10).map(n => [(n / 10).toFixed(1), n / 10])),
 };
+/** 0.1倍だけ大きく、または小さくした大きさ。nullは標準。端なら変えない */
+export function nextSize(size: string | null, by: 1 | -1): string | null {
+  const now = Math.round((size === null ? 1 : SIZES[size]!) * 100) / 10; // 半端な大きさからは、隣の段へ移る
+  const next = Math.min(LARGEST, Math.max(SMALLEST, by > 0 ? Math.floor(now) + 1 : Math.ceil(now) - 1));
+  return next === 10 ? null : (next / 10).toFixed(1);
+}
 const HUES = ['赤', 'オレンジ', '黄', '緑', '水色', '青', '紫', 'ピンク'];
 const tones = (tone: string, colors: string) => colors.split(' ').map((c, i) => [`#${c}`, tone + HUES[i]] as const);
 /** 文字と背景の両方で使う色。8色ずつ並べる */

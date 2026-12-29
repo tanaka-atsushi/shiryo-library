@@ -120,19 +120,19 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .toolbar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: var(--sheet); border-radius: 0 0 8px 8px; }
 .pill { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; padding: 3px 8px; background: #edf2fa; border-radius: 20px; }
 .pill button { min-width: 27px; height: 30px; padding: 0 4px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
-.pill button:hover:enabled { background: #dbe3ef; }
+.pill button:not([aria-disabled=true]):hover { background: #dbe3ef; }
 .pill button[aria-pressed=true], .pill button[aria-expanded=true] { background: #cfdff8; color: #17458f; }
-.pill button:disabled { opacity: .35; }
+.pill button[aria-disabled=true] { opacity: .35; cursor: default; }
 .pill i, .pill u { font-family: Georgia, serif; }
 .pill .face { gap: 4px; }
 .pill .font { font-size: 13px; min-width: 56px; }
+.pill .head { font-size: 13px; font-weight: 700; }
 .pill .color { line-height: 1.05; padding: 0 2px; border-bottom: 3px solid; }
 .sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
 .only-narrow { display: none; }
 .menu { position: relative; }
 .panel-menu { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 4; padding: 6px; background: #fff; border-radius: 6px; box-shadow: 0 2px 10px #1b2c3f55; width: max-content; }
 .pill .row-item { width: 100%; min-width: 130px; height: auto; padding: 5px 12px; justify-content: flex-start; font-size: 15px; line-height: 1.4; }
-.pill .row-item.head { font-weight: 700; font-size: 18px; border-top: 1px solid var(--line); border-radius: 0; }
 .sides { display: flex; gap: 2px; }
 .colors { display: flex; flex-wrap: wrap; gap: 14px; padding: 4px 6px; }
 .colors p { font-size: 12px; color: var(--soft); margin-bottom: 4px; }
@@ -156,9 +156,9 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
   .extra, .sep { display: none !important; }
   .all .extra:not(.sep) { display: flex !important; }
   .only-narrow { display: block; }
-  .toolbar { gap: 4px; padding: 6px; }
-  .pill { padding: 3px 5px; }
-  .pill button { min-width: 25px; padding: 0 3px; }
+  .toolbar { gap: 4px; padding: 5px; }
+  .pill { padding: 3px; }
+  .pill button { min-width: 24px; padding: 0 2px; }
   .colors { flex-wrap: nowrap; gap: 10px; padding: 2px; }
   .colors .grid { grid-template-columns: repeat(8, 15px); gap: 1px; }
   .colors .grid button { width: 15px; height: 18px; }
