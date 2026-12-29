@@ -101,11 +101,12 @@ export const markUnavailable = (db: LibraryDb | Tx, id: number) => write(db, asy
 });
 
 export const updateVideo = (
-  db: LibraryDb | Tx, id: number, patch: Partial<Pick<Video, 'status' | 'positionSec'>>,
+  db: LibraryDb | Tx, id: number, patch: Partial<Pick<Video, 'status' | 'positionSec' | 'captions'>>,
 ) => write(db, async tx => {
   const row = await needVideo(tx, id);
   if (patch.status !== undefined) row.status = patch.status;
   if (patch.positionSec !== undefined) row.positionSec = patch.positionSec;
+  if (patch.captions !== undefined) row.captions = patch.captions;
   await tx.objectStore('videos').put(row);
 });
 

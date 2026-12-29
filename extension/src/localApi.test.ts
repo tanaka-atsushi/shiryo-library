@@ -35,6 +35,12 @@ test('登録、テーマ、タグ、並べ替え、削除が通しで動く', as
   await api.deleteTheme(theme.id);
   expect([await api.themes(), await ids()]).toEqual([[], [b]]);
 });
+test('動画ごとに字幕を覚える', async () => {
+  const id = await addVideo(1); await addVideo(2);
+  expect(await api.patchVideo(id, { captions: 'a.en>ja' })).toMatchObject({ captions: 'a.en>ja' });
+  await api.patchVideo(id, { positionSec: 3 });
+  expect((await api.videos()).map(v => [v.id, v.captions])).toEqual(expect.arrayContaining([[id, 'a.en>ja']])); expect((await api.videos()).filter(v => v.captions)).toHaveLength(1);
+});
 test('両方を含むURLは選択を求める', async () =>
   expect(await api.importUrl(`https://www.youtube.com/watch?v=${vid(1)}&list=PLabcdefghijklmnop`, null)).toEqual({ needsChoice: true }));
 test('キーがなくても一覧は見られ、後から設定すると使える', async () => {
@@ -49,6 +55,7 @@ test('誤った入力は断り、何も変えない', async () => {
   await bad(api.patchVideo(id, { status: 'x' as never }));
   await bad(api.patchVideo(id, { positionSec: -1 }));
   await bad(api.patchVideo(id, { positionSec: NaN }));
+  await bad(api.patchVideo(id, { captions: 5 as never }));
   await bad(api.setTags(id, ['x'.repeat(101)]));
   await bad(api.createTheme('x'.repeat(101), null));
   await bad(api.importUrl('x'.repeat(2001), null));

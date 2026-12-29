@@ -5,7 +5,7 @@ import { ApiError } from '../errors.ts';
 import { announce } from './changes.ts';
 
 export type VideoRow = Pick<Video,
-  'id' | 'youtubeId' | 'sourceUrl' | 'status' | 'positionSec' | 'unavailable' | 'createdAt' | 'tags' | 'hasNote'
+  'id' | 'youtubeId' | 'sourceUrl' | 'status' | 'positionSec' | 'unavailable' | 'createdAt' | 'tags' | 'hasNote' | 'captions'
 > & { position: number };
 export type MetaRow = VideoMeta & { videoId: number };
 export type ThemeRow = Omit<Theme, 'videoCount'>;

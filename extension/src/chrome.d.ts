@@ -24,7 +24,7 @@ declare namespace chrome {
     function create(o: { url: string; type: 'popup'; width: number; height: number; left: number; top: number }): Promise<unknown>;
   }
   namespace scripting {
-    function executeScript<A extends unknown[], R>(o: { target: { tabId: number }; func: (...args: A) => R; args: A }): Promise<{ result?: R }[]>;
+    function executeScript<A extends unknown[], R>(o: { target: { tabId: number }; world?: 'MAIN'; func: (...args: A) => R; args: A }): Promise<{ result?: R }[]>;
   }
   namespace sidePanel {
     function setPanelBehavior(o: { openPanelOnActionClick: boolean }): Promise<void>;

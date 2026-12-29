@@ -1,8 +1,11 @@
 import { parseYouTubeUrl } from './youtube/parseUrl.ts';
 
-/** timeは、広告中や読み込み中など、位置が分からないときnull */
-export type Watching = { youtubeId: string; title: string; time: number | null; playing: boolean; ended: boolean };
-type Reading = { time: number; playing: boolean; ended: boolean };
+/**
+ * timeは、広告中や読み込み中など、位置が分からないときnull。
+ * captionsは今の字幕（書き方はVideoのcaptionsと同じ）で、分からないときnull。pickedは、この動画の字幕を利用者が変えたか
+ */
+export type Watching = { youtubeId: string; title: string; time: number | null; playing: boolean; ended: boolean; captions: string | null; picked: boolean };
+type Reading = Omit<Watching, 'youtubeId' | 'title'>;
 
 function videoIdOf(url: string | undefined): string | null {
   if (!url?.startsWith('https://www.youtube.com/')) return null;
@@ -16,11 +19,20 @@ async function current() {
   return tab?.id !== undefined && youtubeId ? { tabId: tab.id, youtubeId, title: tab.title ?? '' } : null;
 }
 
+type Track = { vss_id?: string; translationLanguage?: { languageCode: string; languageName: string } };
+/** YouTubeのプレイヤーの、字幕の仕組み。説明書にはなく、変わることがある */
+type Player = Element & {
+  isSubtitlesOn(): boolean; toggleSubtitles(): void; toggleSubtitlesOn(): void;
+  getOption(module: 'captions', name: string, o?: { includeAsr: true }): unknown; setOption(module: 'captions', name: 'track', track: Track): void;
+};
+/** ページに置いておく、字幕の操作の記録。beforeは最後に操作する前の字幕 */
+type Mine = { youtubeId: string; before: string | null; picked: boolean; now: () => string | null };
+
 /**
  * YouTubeのページの中で動く。外の関数や変数は使えない。
- * secがnullなら位置を読み、数ならそこへ移って再生する
+ * secがnullなら位置を読み、数ならそこへ移って再生する。wantがあれば、その字幕にする
  */
-function inPage(youtubeId: string, sec: number | null): Reading | null {
+function inPage(youtubeId: string, sec: number | null, want: string | null): Reading | null {
   if (!location.href.includes(youtubeId)) return null; // 別の動画へ移った
   // 次の動画へ移った直後は、URLだけが先に変わり、プレイヤーは前の動画の位置を返す
   const loaded = location.pathname === '/watch' && document.querySelector('ytd-watch-flexy')?.getAttribute('video-id');
@@ -32,12 +44,58 @@ function inPage(youtubeId: string, sec: number | null): Reading | null {
     video.currentTime = sec;
     video.play().catch(() => {});
   }
+  let captions: string | null = null, picked = false;
+  try { // 字幕の仕組みが変わっても、位置は読めるようにする
+    const player = box as Player, w = window as unknown as { shiryoLibrary?: Mine };
+    const now = () => {
+      if (!player.isSubtitlesOn()) return 'off';
+      const t = player.getOption('captions', 'track') as Track | undefined;
+      return t?.vss_id ? t.vss_id + (t.translationLanguage ? `>${t.translationLanguage.languageCode}` : '') : null;
+    };
+    const look = () => { try { return w.shiryoLibrary!.now(); } catch { return null; } };
+    if (!w.shiryoLibrary) {
+      w.shiryoLibrary = { youtubeId, before: null, picked: false, now };
+      const clear = () => { Object.assign(w.shiryoLibrary!, { before: null, picked: false }); };
+      // YouTubeが自分で変えた字幕まで覚えないよう、字幕を変えられる操作の直前の様子と比べる
+      const touch = (e: Event) => {
+        const el = e.target as Element, k = e as KeyboardEvent, mine = w.shiryoLibrary!;
+        const key = k.code === 'KeyC' && !k.ctrlKey && !k.metaKey && !k.altKey && !el.closest?.('input, textarea, [contenteditable]');
+        if (!key && !el.closest?.('.ytp-subtitles-button, .ytp-settings-menu')) return;
+        const was = look();
+        if (mine.before !== null && was !== null && was !== mine.before) mine.picked = true;
+        mine.before = was;
+      };
+      document.addEventListener('pointerdown', touch, true);
+      document.addEventListener('keydown', touch, true);
+      document.addEventListener('yt-navigate-start', clear);
+    }
+    const mine = w.shiryoLibrary;
+    if (mine.youtubeId !== youtubeId) Object.assign(mine, { youtubeId, before: null, picked: false });
+    mine.now = now;
+    if (want === 'off') {
+      if (player.isSubtitlesOn()) player.toggleSubtitles();
+    } else if (want) {
+      const [id, to] = want.split('>');
+      // 印だけを渡すと、同じ言語の手書きの字幕が優先される。自動生成も入った一覧から取って渡す
+      const track = (player.getOption('captions', 'tracklist', { includeAsr: true }) as Track[] | undefined)?.find(t => t.vss_id === id);
+      const languages = player.getOption('captions', 'translationLanguages') as Track['translationLanguage'][] | undefined;
+      if (track) {
+        if (!player.isSubtitlesOn()) player.toggleSubtitlesOn();
+        const { translationLanguage: _, ...plain } = track;
+        player.setOption('captions', 'track', to ? { ...plain, translationLanguage: languages?.find(l => l?.languageCode === to) ?? { languageCode: to, languageName: to } } : plain);
+      }
+    }
+    captions = now();
+    if (want) Object.assign(mine, { before: null, picked: false });
+    else picked = captions !== null && (mine.picked || (mine.before !== null && captions !== mine.before));
+  } catch { /* 字幕だけをあきらめる */ }
   // 見終えるとすぐ次の動画へ移ることがあるので、残り1秒からは見終えたとする
-  return { time: video.currentTime, playing: !video.paused, ended: video.ended || video.duration - video.currentTime < 1 };
+  return { time: video.currentTime, playing: !video.paused, ended: video.ended || video.duration - video.currentTime < 1, captions, picked };
 }
-const run = async (tabId: number, youtubeId: string, sec: number | null) => {
+const run = async (tabId: number, youtubeId: string, sec: number | null = null, want: string | null = null) => {
   try {
-    return (await chrome.scripting.executeScript({ target: { tabId }, func: inPage, args: [youtubeId, sec] }))[0]?.result ?? null;
+    // 字幕の仕組みは、ページ自身の世界からしか使えない
+    return (await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: inPage, args: [youtubeId, sec, want] }))[0]?.result ?? null;
   } catch { return null; } // ページの読み込み中
 };
 
@@ -46,12 +104,16 @@ export const youtubeTab = {
     const tab = await current();
     return tab && {
       youtubeId: tab.youtubeId, title: tab.title.replace(/^\(\d+\+?\) /, '').replace(/ - YouTube$/, ''),
-      ...await run(tab.tabId, tab.youtubeId, null) ?? { time: null, playing: false, ended: false },
+      ...await run(tab.tabId, tab.youtubeId) ?? { time: null, playing: false, ended: false, captions: null, picked: false },
     };
   },
   async seek(youtubeId: string, sec: number): Promise<void> {
     const tab = await current();
     if (tab) await run(tab.tabId, youtubeId, sec);
+  },
+  async setCaptions(youtubeId: string, captions: string): Promise<void> {
+    const tab = await current();
+    if (tab) await run(tab.tabId, youtubeId, null, captions);
   },
 };
 export type YouTubeTab = typeof youtubeTab;

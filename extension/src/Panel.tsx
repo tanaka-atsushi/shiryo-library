@@ -5,6 +5,7 @@ import { displayName, stopMessage } from './format.ts';
 import { MemoPanel } from './memo/MemoPanel.tsx';
 import { NoteEditor, whyStay, type Leaving } from './note/NoteEditor.tsx';
 import { useLibraryChange } from './store/useLibraryChange.ts';
+import { useCaptions } from './useCaptions.ts';
 import { useWatching } from './useWatching.ts';
 import type { Watching, YouTubeTab } from './youtubeTab.ts';
 
@@ -54,19 +55,23 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
         {stay && <p role="alert" className="problem">{stay}</p>}
       </header>
       {page ? <OnVideo key={page.youtubeId} page={page} leaving={leaving} finish={finish} {...links}
-        goTo={async sec => { await youtube.seek(page.youtubeId, sec); look(); }} />
+        goTo={async sec => { await youtube.seek(page.youtubeId, sec); look(); }}
+        setCaptions={captions => { youtube.setCaptions(page.youtubeId, captions); }} />
         : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
     </div>
   );
 }
 
-/** 画面には何も出さず、見た様子を記録する */
-function Record(p: { video: Video; page: Watching; onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; finish: Finish }) {
+/** 画面には何も出さず、見た様子と字幕を記録する */
+function Record(p: { video: Video; page: Watching; setCaptions: (captions: string) => void; onSaved: (patch: VideoPatch) => void; onError: (e: unknown) => void; finish: Finish }) {
   useWatching(p.video, p.page, p.onSaved, p.onError, p.finish);
+  useCaptions(p.video, p.page, p.setCaptions, p.onSaved, p.onError);
   return null;
 }
 
-function OnVideo({ page, goTo, leaving, finish, ...links }: NoteLinks & { page: Watching; goTo: (sec: number) => void; leaving: Leaving; finish: Finish }) {
+function OnVideo({ page, goTo, setCaptions, leaving, finish, ...links }: NoteLinks & {
+  page: Watching; goTo: (sec: number) => void; setCaptions: (captions: string) => void; leaving: Leaving; finish: Finish;
+}) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
@@ -113,7 +118,7 @@ function OnVideo({ page, goTo, leaving, finish, ...links }: NoteLinks & { page: 
           <button className="primary" disabled={adding} onClick={add}>{adding ? '追加しています' : 'ライブラリに追加'}</button>
         </div>
       )}
-      {video && <Record key={`record-${video.id}`} video={video} page={page} finish={finish} onError={failed}
+      {video && <Record key={`record-${video.id}`} video={video} page={page} setCaptions={setCaptions} finish={finish} onError={failed}
         onSaved={patch => setVideo(v => v && { ...v, ...patch })} />}
       {video && (
         <Fragment key={video.id}>

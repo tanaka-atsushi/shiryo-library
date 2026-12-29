@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 test('開いている動画のID、題名、再生位置を読む', async () =>
-  expect(await youtubeTab.read()).toEqual({ youtubeId: ID, title: '埋め込みの作り方', time: 75.5, playing: false, ended: false }));
+  expect(await youtubeTab.read()).toEqual({ youtubeId: ID, title: '埋め込みの作り方', time: 75.5, playing: false, ended: false, captions: null, picked: false }));
 test('再生中か、見終えたかを読む。次の動画へすぐ移っても逃さないよう、残り1秒からを見終えたとする', async () => {
   const video = document.querySelector('video')!;
   const set = (o: object) => { for (const [k, value] of Object.entries(o)) Object.defineProperty(video, k, { value, configurable: true }); };
@@ -67,6 +67,68 @@ test('メモの場面へ移って再生する', async () => {
 test('別の動画に変わっていたら、位置を動かさない', async () => {
   await youtubeTab.seek('aaaaaaaaaaa', 12);
   expect(document.querySelector('video')!.currentTime).toBe(75.5);
+});
+
+describe('字幕', () => {
+  type Track = { vss_id: string; languageCode: string; kind: string; translationLanguage?: { languageCode: string; languageName: string } };
+  const en: Track = { vss_id: '.en.x', languageCode: 'en', kind: '' }, auto: Track = { vss_id: 'a.en', languageCode: 'en', kind: 'asr' };
+  let on: boolean, track: Track;
+  /** 本物で確かめた動きをまねる。一覧から取ったものを渡さないと、自動生成の字幕は選べない */
+  const player = {
+    isSubtitlesOn: () => on, toggleSubtitles: () => { on = !on; }, toggleSubtitlesOn: () => { on = true; },
+    getOption: (_: string, name: string, o?: { includeAsr?: boolean }) =>
+      name === 'track' ? (on ? track : {}) : name === 'tracklist' ? (o?.includeAsr ? [en, auto] : [en]) : [{ languageCode: 'ja', languageName: '日本語' }],
+    setOption: (_: string, _name: string, t: Track) => { track = t; },
+  };
+  const read = async () => { const r = (await youtubeTab.read())!; return [r.captions, r.picked]; };
+  const button = () => document.querySelector('.ytp-subtitles-button')!;
+  const press = (change: () => void, el: Element = button()) => { el.dispatchEvent(new Event('pointerdown', { bubbles: true })); change(); };
+  beforeEach(() => {
+    on = false; track = en;
+    document.dispatchEvent(new Event('yt-navigate-start'));
+    document.body.innerHTML = '<div id="movie_player"><video></video><button class="ytp-subtitles-button"></button><div class="ytp-settings-menu"><i></i></div></div><p></p><input>';
+    Object.assign(document.querySelector('#movie_player')!, player);
+  });
+  test('オフ、言語、自動翻訳を読む', async () => {
+    expect(await read()).toEqual(['off', false]);
+    on = true; expect(await read()).toEqual(['.en.x', false]);
+    track = { ...auto, translationLanguage: { languageCode: 'ja', languageName: '日本語' } }; expect(await read()).toEqual(['a.en>ja', false]);
+  });
+  test('字幕のボタンやメニュー、Cキーで変えたときだけ、利用者が変えたとみなす', async () => {
+    await read(); on = true; expect(await read()).toEqual(['.en.x', false]); // YouTubeが自分で変えた
+    press(() => {}, document.querySelector('p')!); on = false; expect(await read()).toEqual(['off', false]);
+    press(() => {}); expect(await read()).toEqual(['off', false]); // 押しても変わっていない
+    press(() => { on = true; }); expect(await read()).toEqual(['.en.x', true]);
+    document.dispatchEvent(new Event('yt-navigate-start')); expect(await read()).toEqual(['.en.x', false]); // 次の動画
+    press(() => { track = auto; }, document.querySelector('.ytp-settings-menu i')!); expect(await read()).toEqual(['a.en', true]);
+    document.dispatchEvent(new Event('yt-navigate-start')); await read();
+    const key = (el: Element, o: object) => { el.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC', bubbles: true, ...o })); on = !on; };
+    key(document.querySelector('input')!, {}); expect((await read())[1]).toBe(false);
+    key(document.querySelector('p')!, { ctrlKey: true }); expect((await read())[1]).toBe(false);
+    key(document.querySelector('p')!, {}); expect((await read())[1]).toBe(true);
+  });
+  test('読む前に続けて押しても、変えたことを見落とさない', async () => {
+    await read(); press(() => { on = true; }); press(() => {}, document.querySelector('.ytp-settings-menu')!);
+    expect(await read()).toEqual(['.en.x', true]);
+  });
+  test('覚えた字幕に戻す。手書きと自動生成を取り違えず、戻したことを利用者の操作とみなさない', async () => {
+    await read(); press(() => {});
+    for (const want of ['a.en', 'a.en>ja', '.en.x', 'off', '.en.x>ja']) {
+      await youtubeTab.setCaptions(ID, want); expect(await read()).toEqual([want, false]);
+    }
+    expect(track.translationLanguage).toEqual({ languageCode: 'ja', languageName: '日本語' });
+  });
+  test('覚えた字幕がもうなければ、今の字幕に触らない', async () => {
+    await youtubeTab.setCaptions(ID, '.fr'); expect(await read()).toEqual(['off', false]);
+  });
+  test('別の動画に変わっていたら、字幕を変えない', async () => {
+    await youtubeTab.setCaptions('aaaaaaaaaaa', '.en.x'); expect(await read()).toEqual(['off', false]);
+  });
+  test('字幕の仕組みが変わって読めなくても、再生位置は読める', async () => {
+    Object.assign(document.querySelector('#movie_player')!, { isSubtitlesOn: () => { throw new Error(); } });
+    document.querySelector('video')!.currentTime = 9;
+    expect(await youtubeTab.read()).toMatchObject({ time: 9, captions: null, picked: false });
+  });
 });
 
 describe('整理ページから動画を開く', () => {

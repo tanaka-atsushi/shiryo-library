@@ -5,9 +5,25 @@ import { chromium, expect, type BrowserContext, type CDPSession, type Page } fro
 
 export type Chrome = { context: BrowserContext; cdp: CDPSession; id: string };
 export const vid = (n: number) => String(n).padStart(11, 'v');
-// 本物のYouTubeの代わり
-const watch = `<title>模擬の動画 - YouTube</title><div id="movie_player"><video></video></div>
-<script>const v = document.querySelector('video'); v.currentTime = 75;</script>`;
+// 本物のYouTubeの代わり。字幕は、本物で確かめた動きをまねる。最後の選択をすべての動画で共通に覚え、開いた少し後に出す
+const watch = `<title>模擬の動画 - YouTube</title><div id="movie_player"><video></video>
+<button class="ytp-subtitles-button">字幕</button><div class="ytp-settings-menu"><button>英語</button><button>英語 (自動生成)</button><button>自動翻訳: 日本語</button></div></div>
+<script>const v = document.querySelector('video'); v.currentTime = 75;
+{
+  const box = document.querySelector('#movie_player'), en = { vss_id: '.en.x', languageCode: 'en', kind: '' }, auto = { vss_id: 'a.en', languageCode: 'en', kind: 'asr' };
+  const ja = { languageCode: 'ja', languageName: '日本語' }, last = JSON.parse(localStorage.cc ?? '{"on":false}');
+  let on = false, track = en;
+  const set = (o, t) => { on = o; track = t; localStorage.cc = JSON.stringify({ on, track }); };
+  setTimeout(() => set(last.on, last.track ?? en), 300);
+  Object.assign(box, {
+    isSubtitlesOn: () => on, toggleSubtitles: () => set(!on, track), toggleSubtitlesOn: () => set(true, track),
+    getOption: (_, name, o) => name === 'track' ? (on ? track : {}) : name === 'tracklist' ? (o?.includeAsr ? [en, auto] : [en]) : [ja],
+    setOption: (_, name, t) => set(on, t),
+  });
+  const [first, asr, to] = box.querySelectorAll('.ytp-settings-menu button');
+  box.querySelector('.ytp-subtitles-button').onclick = () => set(!on, track);
+  first.onclick = () => set(true, en); asr.onclick = () => set(true, auto); to.onclick = () => set(true, { ...track, translationLanguage: ja });
+}</script>`;
 
 /** アドオンを入れたChromeを、使い捨てのプロフィールで起動する。profileを渡すと、同じプロフィールで起動し直せる。
  * ダウンロードは、普段はPlaywrightが使い捨ての場所で受け取る。realDownloadsなら、本物と同じ動きで、プロフィールに決めた場所へ保存する */

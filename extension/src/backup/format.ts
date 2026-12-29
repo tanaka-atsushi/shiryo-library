@@ -50,6 +50,7 @@ export function parseBackup(text: string): Backup {
         return {
           id: id(v.id), youtubeId: v.youtubeId as string, sourceUrl: read.text(v.sourceUrl, 'URL', 2000),
           status: read.status(v.status), positionSec: read.seconds(v.positionSec),
+          ...v.captions !== undefined && { captions: read.captions(v.captions) },
           createdAt: date(v.createdAt), position: int(v.position), tags: read.texts(v.tags, 'タグ'),
         };
       }),

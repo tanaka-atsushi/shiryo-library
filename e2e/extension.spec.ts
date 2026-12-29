@@ -76,6 +76,48 @@ test('タブを移ると、見ているタブに合わせて変わる。動画�
   await expect.poll(panel.isOpen).toBe(false);
   expect(chrome.context.pages()).toHaveLength(1);
 });
+test('字幕を変えると動画ごとに覚え、次にパネルと一緒に開いたときに戻す', async () => {
+  const library = await enterKey(chrome);
+  await library.close();
+  const now = () => youtube.evaluate(() => { const p = document.querySelector('#movie_player') as any, t = p.getOption('captions', 'track'); return p.isSubtitlesOn() ? `${t.vss_id}>${t.translationLanguage?.languageCode ?? ''}` : 'off'; });
+  const add = async (n: number) => {
+    await youtube.goto(`https://www.youtube.com/watch?v=${vid(n)}`);
+    const panel = await openPanel(chrome, youtube);
+    await expect.poll(panel.text).toContain('ライブラリに追加');
+    await panel.click('ライブラリに追加');
+    await expect.poll(() => panel.count('.rich')).toBe(1);
+    return panel;
+  };
+  const panel = await add(5);
+  await youtube.getByRole('button', { name: '英語 (自動生成)' }).click();
+  await youtube.getByRole('button', { name: '自動翻訳: 日本語' }).click();
+  await youtube.waitForTimeout(1200);
+  await panel.click('整理ページ');
+  await expect.poll(panel.isOpen).toBe(false);
+
+  // 別の動画では、YouTubeの覚えていた字幕のまま。そこで切っても、前の動画の字幕は変わらない
+  const other = await add(6);
+  await expect.poll(now).toBe('a.en>ja');
+  await youtube.getByRole('button', { name: '字幕', exact: true }).click();
+  await youtube.waitForTimeout(1200);
+  await other.click('整理ページ');
+  await expect.poll(other.isOpen).toBe(false);
+
+  const open = async (n: number) => {
+    await youtube.locator('.item .open', { hasText: `動画その${n}` }).click();
+    await youtube.getByRole('button', { name: 'YouTubeで見る' }).click();
+    await expect(youtube).toHaveURL(new RegExp(vid(n)));
+    return attachPanel(chrome.cdp);
+  };
+  const again = await open(5);
+  await expect.poll(now).toBe('a.en>ja');
+  await youtube.waitForTimeout(1000); expect(await now()).toBe('a.en>ja'); // 開いた後にYouTubeが変えても戻す
+  await again.click('整理ページ');
+  await expect.poll(again.isOpen).toBe(false);
+  await open(6);
+  await expect.poll(now).toBe('off');
+  await youtube.waitForTimeout(1000); expect(await now()).toBe('off');
+});
 test('YouTubeの情報を1日1回更新する予約が入る', async () => {
   const worker = chrome.context.serviceWorkers()[0] ?? await chrome.context.waitForEvent('serviceworker');
   await expect.poll(() => worker.evaluate(async () => (await (globalThis as any).chrome.alarms.get('refresh'))?.periodInMinutes)).toBe(1440);

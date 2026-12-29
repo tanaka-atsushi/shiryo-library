@@ -12,7 +12,7 @@ const ID = 'M7lc1UVf-VE';
 const saved = { id: 5, youtubeId: ID, meta: null, sourceUrl: '登録した動画のURL', status: 'unwatched', positionSec: 0 } as Video;
 const done: ImportResult = { added: 1, existing: 0, unavailable: 0, videoIds: [5], stopped: null };
 let page: Watching | null, library: Video[];
-const youtube = { read: vi.fn(async () => page), seek: vi.fn(async (_id: string, sec: number) => { page!.time = sec; }) };
+const youtube = { read: vi.fn(async () => page), seek: vi.fn(async (_id: string, sec: number) => { page!.time = sec; }), setCaptions: vi.fn(async () => {}) };
 const openLibraryPage = vi.fn(), openPicture = vi.fn();
 let pressIcon = () => {};
 const onIcon = (fn: () => void) => { pressIcon = fn; return () => {}; };
@@ -27,7 +27,7 @@ const click = async (name: string) => { fireEvent.click(screen.getByRole('button
 
 beforeEach(() => {
   vi.useFakeTimers();
-  page = { youtubeId: ID, title: '元の題名', time: 75.5, playing: false, ended: false };
+  page = { youtubeId: ID, title: '元の題名', time: 75.5, playing: false, ended: false, captions: null, picked: false };
   library = [{ ...saved, id: 4, youtubeId: 'aaaaaaaaaaa' }, saved];
   vi.spyOn(api, 'videos').mockImplementation(async () => library);
   localStorage.clear();
@@ -49,6 +49,13 @@ test('整理ページへ移る前に、再生位置を保存し終える', async
   expect(openLibraryPage).not.toHaveBeenCalled();
   await act(async () => saved());
   expect(openLibraryPage).toHaveBeenCalled();
+});
+test('字幕を変えると覚え、覚えた字幕のある動画では戻す', async () => {
+  const patch = vi.spyOn(api, 'patchVideo').mockResolvedValue({} as Video);
+  page = { ...page!, captions: 'a.en>ja', picked: true }; await show();
+  expect(patch.mock.calls).toEqual([[5, { captions: 'a.en>ja' }]]);
+  cleanup(); library = [{ ...saved, captions: '.en' }]; page = { ...page!, captions: 'off', picked: false }; await show();
+  expect(youtube.setCaptions).toHaveBeenCalledWith(ID, '.en');
 });
 test('動画を開いていなければ、使い方を示す', async () => {
   page = null; await show();
@@ -123,7 +130,7 @@ test('動画を開いていなくても、整理ページを開ける', async ()
 });
 test('別の動画へ移ると切り替わり、前の動画の時刻を引き継がない', async () => {
   await show();
-  page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: null, playing: false, ended: false }; await wait(1200);
+  page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: null, playing: false, ended: false, captions: null, picked: false }; await wait(1200);
   expect(head()).toBeNull();
   page.time = 3; await wait(1200);
   await memo('次の要点');
@@ -133,7 +140,7 @@ test('遅れて届いた前の動画の結果で、今の動画を上書きし�
   let late!: (v: Video[]) => void;
   vi.mocked(api.videos).mockImplementationOnce(() => new Promise(ok => { late = ok; }));
   await show();
-  page = { youtubeId: 'bbbbbbbbbbb', title: '次', time: 1, playing: false, ended: false }; await wait(600);
+  page = { youtubeId: 'bbbbbbbbbbb', title: '次', time: 1, playing: false, ended: false, captions: null, picked: false }; await wait(600);
   await act(async () => late([saved]));
   expect(screen.getByRole('button', { name: 'ライブラリに追加' })).toBeInTheDocument();
 });
@@ -161,7 +168,7 @@ test('貼った画像を押すと、別の窓で大きく開く', async () => {
 test('書いてすぐ別の動画へ移っても、元の動画のノートに保存する', async () => {
   await show();
   type('移る直前');
-  page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: 1, playing: false, ended: false }; await wait(600);
+  page = { youtubeId: 'aaaaaaaaaaa', title: '次', time: 1, playing: false, ended: false, captions: null, picked: false }; await wait(600);
   expect(vi.mocked(api.saveNote).mock.calls).toEqual([[5, 0, textDoc('移る直前')]]);
   expect(written()).toBe('');
 });
@@ -184,7 +191,7 @@ test('直している途中のメモは、別の動画や整理ページへ移�
   openMemo(); await click('直す');
   fireEvent.change(screen.getByLabelText('メモの本文'), { target: { value: '直した文' } });
   page = null; await wait(600); expect(screen.queryByLabelText('メモの本文')).toBeNull();
-  page = { youtubeId: ID, title: '元の題名', time: 75, playing: false, ended: false }; await wait(1200); openMemo();
+  page = { youtubeId: ID, title: '元の題名', time: 75, playing: false, ended: false, captions: null, picked: false }; await wait(1200); openMemo();
   expect(screen.getByLabelText('メモの本文')).toHaveValue('直した文');
   await click('整理ページ'); expect(openLibraryPage).toHaveBeenCalledTimes(1);
 });

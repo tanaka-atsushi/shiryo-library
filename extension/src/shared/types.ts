@@ -10,6 +10,8 @@ export type Video = {
   status: VideoStatus; positionSec: number; unavailable: boolean; createdAt: string;
   meta: VideoMeta | null; themeIds: number[]; tags: string[];
   memoTimes: number[]; memoCount: number; hasNote: boolean;
+  /** 覚えた字幕。「off」か、YouTubeの字幕の印。自動翻訳なら「>言語」が続く（自動生成の英語を日本語に: a.en>ja）。変えたことがなければない */
+  captions?: string;
 };
 export type Theme = { id: number; name: string; parentId: number | null; position: number; videoCount: number };
 export type Memo = {

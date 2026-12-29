@@ -6,7 +6,7 @@ export { ApiError };
 export type { Found };
 
 export type Choose = 'video' | 'playlist';
-export type VideoPatch = Partial<Pick<Video, 'status' | 'positionSec'>>;
+export type VideoPatch = Partial<Pick<Video, 'status' | 'positionSec' | 'captions'>>;
 /** 画面から保存を読み書きする窓口。失敗は、messageをそのまま画面に出せるApiErrorで知らせる */
 export type Api = {
   status: () => Promise<{ hasKey: boolean }>;
