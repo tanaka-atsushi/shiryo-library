@@ -13,7 +13,7 @@ type Props = {
   durationSec: number | null | undefined;
   /** 前回見た所。playingSecがあれば使わない */
   positionSec?: number;
-  /** 今の再生時刻。分からなければnull。渡すと、その時刻でメモを書く欄も出す */
+  /** 今の再生時刻。分からなければnull。渡すと、メモを書く欄も出す */
   playingSec?: number | null;
 };
 const LEAVE = 250; // 目印から枠へマウスを移す間は、消さない
@@ -26,7 +26,12 @@ function keep(key: string, text: string | null) {
   } catch { /* 空きがなくても、書き続けられるようにする */ }
 }
 const draftOf = (videoId: number) => `memo-draft-${videoId}`;
+const startOf = (videoId: number) => `memo-draft-at-${videoId}`;
 const editOf = (memoId: number) => `memo-draft-edit-${memoId}`;
+function readStart(videoId: number): number | null {
+  const at = localStorage.getItem(startOf(videoId));
+  return at === null ? null : Number(at);
+}
 function readEdit(memoId: number): Edit | null {
   try {
     const e = JSON.parse(localStorage.getItem(editOf(memoId)) ?? 'null');
@@ -41,6 +46,7 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
   const [memos, setMemos] = useState<Memo[] | null>(null);
   const [edits, setEdits] = useState<Record<number, Edit | null>>({}); // 枠を閉じても、直しかけを目印で示す
   const [body, setBody] = useState(() => localStorage.getItem(draftOf(videoId)) ?? '');
+  const [start, setStart] = useState(() => readStart(videoId)); // 書き始めた時刻。書く間に再生が進んでも変えない
   const [problem, setProblem] = useState('');
   const [deleting, setDeleting] = useState<Memo | null>(null);
   const [bubble, setBubble] = useState<Bubble | null>(null);
@@ -60,6 +66,7 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
   useEffect(() => () => clearTimeout(leaving.current), []);
 
   const position = playingSec === undefined ? positionSec || null : playingSec;
+  const timeSec = start ?? (position === null ? null : Math.floor(position)); // 新しいメモに付く時刻
   const length = lengthOf(durationSec, [position ?? 0, ...(memos ?? []).map(m => m.timeSec ?? 0)]);
   const inBubble = (memos ?? []).filter(m => bubble?.ids.includes(m.id));
 
@@ -71,14 +78,18 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
   };
   const pin = () => { stay(); setBubble(b => b && !b.pinned ? { ...b, pinned: true } : b); };
 
-  const write = (text: string) => { setBody(text); keep(draftOf(videoId), text); };
+  const write = (text: string) => {
+    const at = text.trim() ? timeSec : null;
+    setBody(text); setStart(at);
+    keep(draftOf(videoId), text); keep(startOf(videoId), at === null ? null : String(at));
+  };
   const editing = (id: number) => id in edits ? edits[id]! : readEdit(id);
   const edit = (id: number, next: Edit | null) => { setEdits(old => ({ ...old, [id]: next })); keep(editOf(id), next && JSON.stringify(next)); };
   async function add() {
     if (!body.trim() || busy.current) return;
     busy.current = true;
     try {
-      const memo = await api.addMemo(videoId, { timeSec: position === null ? null : Math.floor(position), body: body.trim() });
+      const memo = await api.addMemo(videoId, { timeSec, body: body.trim() });
       setMemos(old => inOrder([...old ?? [], memo]));
       write(''); setProblem('');
       onChanged();
@@ -105,10 +116,11 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
 
   return (
     <section className="memo" aria-label="時刻メモ">
-      {playingSec !== undefined && (
-        <textarea className="compose" aria-label="メモ" rows={1} maxLength={MAX} value={body} placeholder="メモを書いてEnterで追加"
+      {playingSec !== undefined && <>
+        <textarea className="compose" aria-label="メモ" aria-describedby="memo-time" rows={1} maxLength={MAX} value={body} placeholder="メモを書いてEnterで追加"
           onChange={e => write(e.target.value)} onKeyDown={onEnter(add)} />
-      )}
+        <p className="hint" id="memo-time">{timeSec === null ? '時刻なしで追加' : `${formatTime(timeSec)}に追加`}</p>
+      </>}
       {problem && (
         <p role="alert" className="problem">{problem}
           {!memos && <button className="second" onClick={load}>もう一度読み込む</button>}</p>

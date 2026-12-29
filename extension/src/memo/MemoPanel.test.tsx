@@ -38,7 +38,7 @@ afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 test.each([['3:12', 192], ['1:02:03', 3723], ['', null], ['3:72', null], ['1:72:00', null], ['90:00', 5400], ['45', 45], ['３：１２', 192], ['abc', null]])(
   '時刻入力 %s', (a, b) => expect(parseTime(a)).toBe(b));
 
-test('追加した時点の再生時刻が入り、時刻順の場所に並ぶ', async () => {
+test('再生時刻が入り、時刻順の場所に並ぶ', async () => {
   const play = await show(); play(50.7);
   await addMemo('途中');
   expect(post).toHaveBeenCalledWith(1, { timeSec: 50, body: '途中' });
@@ -76,6 +76,29 @@ test('書きかけは、別の動画を見て戻っても残る', async () => {
   cleanup();
   await show();
   expect(input()).toHaveValue('途中まで');
+});
+test('書いている間に再生が進んでも、書き始めた時刻に付く。全部消すと、次は書き直した時刻になる', async () => {
+  const play = await show(); play(75.5);
+  expect(input()).toHaveAccessibleDescription('01:15に追加');
+  await user.type(input(), '要'); play(95);
+  expect(input()).toHaveAccessibleDescription('01:15に追加');
+  await user.clear(input());
+  expect(input()).toHaveAccessibleDescription('01:35に追加');
+  await user.type(input(), '点'); play(120);
+  await user.type(input(), '{Enter}');
+  expect(post).toHaveBeenCalledExactlyOnceWith(1, { timeSec: 95, body: '点' });
+  expect(input()).toHaveAccessibleDescription('02:00に追加');
+});
+test('書き始めた時刻は、別の動画を見て戻っても残る', async () => {
+  (await show())(75); await user.type(input(), '途中'); cleanup();
+  await show(200); await user.type(input(), '{Enter}');
+  expect(post).toHaveBeenCalledWith(1, { timeSec: 75, body: '途中' });
+});
+test('書き始めに時刻が分からなければ、分かってからの時刻に付く', async () => {
+  const play = await show(null);
+  expect(input()).toHaveAccessibleDescription('時刻なしで追加');
+  await user.type(input(), 'x'); play(30); await user.type(input(), '{Enter}');
+  expect(post).toHaveBeenCalledWith(1, { timeSec: 30, body: 'x' });
 });
 test('時刻を押すとその場面へ移る', async () => {
   await show();
