@@ -18,9 +18,10 @@ import { ThemeNav, type View } from './library/ThemeNav.tsx';
 import { VideoInfo } from './library/VideoInfo.tsx';
 import { VideoList } from './library/VideoList.tsx';
 import { whyStay } from './note/NoteEditor.tsx';
+import { SETTINGS } from './youtubeTab.ts';
 import { useLibraryChange } from './store/useLibraryChange.ts';
 
-type Open = null | { kind: 'url' | 'settings' } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
+type Open = null | { kind: 'settings' } | { kind: 'url'; settings?: boolean } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
   | { kind: 'deleteVideo'; video: Video };
 
 // テーマの上ならテーマを優先し、それ以外は並べ替え先を探す
@@ -59,7 +60,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
   const [sort, setSort] = useState(loadSort);
   const [selected, setSelected] = useState(from.selected);
   const [checked, setChecked] = useState<Set<number>>(new Set());
-  const [dialog, setDialog] = useState<Open>(null);
+  const [dialog, setDialog] = useState<Open>(() => location.hash === SETTINGS ? { kind: 'settings' } : null);
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [q, setQ] = useState(from.q);
@@ -91,6 +92,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
   useLibraryChange(() => { load().catch(fail); });
   const checkKey = () => { api.status().then(s => setHasKey(s.hasKey)).catch(fail); };
   useEffect(checkKey, []);
+  useEffect(() => { if (location.hash === SETTINGS) history.replaceState(null, '', location.pathname); }, []); // 読み直したときは出さない
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), toast.bad ? 8000 : 4000);
@@ -243,9 +245,12 @@ export function App({ Settings, footer, openVideo, openLink }: {
       </DragOverlay>
 
       {dialog?.kind === 'url' && (
-        <AddUrlDialog themes={themes} themeId={theme?.id ?? null} onClose={close} onImported={imported} />
+        <AddUrlDialog themes={themes} themeId={theme?.id ?? null} onClose={close} onImported={imported}
+          onSettings={() => setDialog({ kind: 'url', settings: true })} />
       )}
-      {dialog?.kind === 'settings' && <Settings onClose={() => { close(); checkKey(); }} />}
+      {(dialog?.kind === 'settings' || dialog?.kind === 'url' && dialog.settings) && (
+        <Settings onClose={() => { setDialog(dialog.kind === 'url' ? { kind: 'url' } : null); checkKey(); }} />
+      )}
       {dialog?.kind === 'newTheme' && (
         <NameDialog title="テーマを追加" onClose={close} onOk={name => run(() => api.createTheme(name, dialog.parentId))} />
       )}

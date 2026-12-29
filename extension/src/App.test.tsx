@@ -67,6 +67,20 @@ test('動画とプレイリストの両方なら選択肢を出す', async () =>
   await user.click(screen.getByRole('button', { name: 'プレイリスト全体' }));
   expect(sent.at(-1)).toEqual(['importUrl', 'both', null, 'playlist']);
 });
+test('キーが原因で追加できなければ、その場で設定を開け、閉じるとURLが残っている', async () => {
+  await open();
+  vi.mocked(api.importUrl).mockResolvedValue(result({ added: 0, videoIds: [], stopped: { reason: 'key' } }));
+  await submit('u');
+  await user.click(await screen.findByRole('button', { name: 'APIキーを設定する' }));
+  await user.click(screen.getByRole('button', { name: '設定を閉じる' }));
+  expect(screen.getByLabelText(/プレイリストのURL/)).toHaveValue('u');
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+test('横のパネルから設定を開きに来たら、設定を出す。読み直しでは出さない', async () => {
+  location.hash = '#settings'; await open();
+  expect(screen.getByRole('button', { name: '設定を閉じる' })).toBeVisible();
+  expect(location.hash).toBe('');
+});
 test('枠切れでは、取り込めた数と再開できる日本時間を示す', async () => {
   await open();
   vi.mocked(api.importUrl).mockResolvedValue(result({ added: 50, stopped: { reason: 'quota', resetAt: '2026-12-28T08:00:00.000Z' } }));

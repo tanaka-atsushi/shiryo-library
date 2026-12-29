@@ -89,8 +89,10 @@ test('追加できなかった理由を示す', async () => {
   library = []; await show();
   vi.mocked(api.importUrl).mockResolvedValue({ ...done, added: 0, videoIds: [], stopped: { reason: 'key' } });
   await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('APIキー');
+  await click('APIキーを設定する'); expect(openLibraryPage).toHaveBeenLastCalledWith(true);
   vi.mocked(api.importUrl).mockResolvedValue({ ...done, added: 0, videoIds: [], unavailable: 1 });
   await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('動画の情報を読み取れませんでした');
+  expect(screen.queryByRole('button', { name: 'APIキーを設定する' })).toBeNull();
   vi.mocked(api.importUrl).mockRejectedValue(new ApiError('full', '空きがありません'));
   await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('空きがありません');
 });

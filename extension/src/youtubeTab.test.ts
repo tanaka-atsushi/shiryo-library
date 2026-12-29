@@ -168,6 +168,7 @@ describe('整理ページを開く', () => {
   test('YouTubeを見ているタブのまま移り、横のパネルを閉じる', async () => {
     library = [{ id: 1, windowId: 2 }]; // ほかで開いていても、見ているタブで移る
     await openLibraryPage(); expect(log).toEqual([['update', 7, { url }], 'close']);
+    log = []; await openLibraryPage(true); expect(log).toEqual([['update', 7, { url: `${url}#settings` }], 'close']);
   });
   test('整理ページを見ているなら、読み直さずに横のパネルを閉じる', async () => {
     here = { id: 1, windowId: 1, url }; library = [here];

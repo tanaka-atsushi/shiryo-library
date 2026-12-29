@@ -37,20 +37,22 @@ export function NameDialog(p: { title: string; initial?: string; onOk: (name: st
 }
 
 export function AddUrlDialog(p: {
-  themes: Theme[]; themeId: number | null; onClose: () => void; onImported: (r: ImportResult) => void;
+  themes: Theme[]; themeId: number | null; onClose: () => void; onImported: (r: ImportResult) => void; onSettings: () => void;
 }) {
   const [url, setUrl] = useState('');
   const [themeId, setThemeId] = useState(p.themeId);
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [problem, setProblem] = useState('');
+  const [badKey, setBadKey] = useState(false);
 
   async function submit(choose?: Choose) {
-    setBusy(true); setProblem('');
+    setBusy(true); setProblem(''); setBadKey(false);
     try {
       const r = await api.importUrl(url.trim(), themeId, choose);
       if ('needsChoice' in r) { setChoosing(true); return; }
       p.onImported(r);
+      setBadKey(r.stopped?.reason === 'key');
       if (r.stopped) setProblem(`${stopMessage(r.stopped)}${r.videoIds.length ? `（${importSummary(r)}まで取り込みました）` : ''}`);
       else p.onClose();
     } catch (e) {
@@ -72,7 +74,8 @@ export function AddUrlDialog(p: {
             {p.themes.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
-        {problem && <p role="alert" className="problem">{problem}</p>}
+        {problem && <p role="alert" className="problem">{problem} {badKey &&
+          <button type="button" className="second" onClick={() => { setProblem(''); p.onSettings(); }}>APIキーを設定する</button>}</p>}
         {choosing && <p>このURLには、動画とプレイリストの両方が含まれています。どちらを取り込みますか？</p>}
         <div className="row end">
           <button type="button" className="second" onClick={p.onClose}>{busy ? '閉じる' : 'キャンセル'}</button>

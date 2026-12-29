@@ -15,7 +15,7 @@ type Finish = RefObject<(() => Promise<void>) | null>;
 /** 見ているタブの動画を追いかける */
 type NoteLinks = { openLink: (url: string) => void; openPicture: (videoId: number, file: string, nth: number) => void };
 export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks & {
-  youtube: YouTubeTab; openLibraryPage: () => void;
+  youtube: YouTubeTab; openLibraryPage: (settings?: boolean) => void;
   /** パネルを開いたままアイコンが押されたら呼ぶ。返り値で取り消す */
   onIcon: (pressed: () => void) => () => void;
 }) {
@@ -51,10 +51,10 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
   return (
     <div className="panel">
       <header>
-        <button className="quiet to-library" onClick={() => leave(openLibraryPage)}>整理ページ</button>
+        <button className="quiet to-library" onClick={() => leave(() => openLibraryPage())}>整理ページ</button>
         {stay && <p role="alert" className="problem">{stay}</p>}
       </header>
-      {page ? <OnVideo key={page.youtubeId} page={page} leaving={leaving} finish={finish} {...links}
+      {page ? <OnVideo key={page.youtubeId} page={page} leaving={leaving} finish={finish} openSettings={() => leave(() => openLibraryPage(true))} {...links}
         goTo={async sec => { await youtube.seek(page.youtubeId, sec); look(); }}
         setCaptions={captions => { youtube.setCaptions(page.youtubeId, captions); }} />
         : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
@@ -69,13 +69,14 @@ function Record(p: { video: Video; page: Watching; setCaptions: (captions: strin
   return null;
 }
 
-function OnVideo({ page, goTo, setCaptions, leaving, finish, ...links }: NoteLinks & {
-  page: Watching; goTo: (sec: number) => void; setCaptions: (captions: string) => void; leaving: Leaving; finish: Finish;
+function OnVideo({ page, goTo, setCaptions, leaving, finish, openSettings, ...links }: NoteLinks & {
+  page: Watching; goTo: (sec: number) => void; setCaptions: (captions: string) => void; leaving: Leaving; finish: Finish; openSettings: () => void;
 }) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState('');
+  const [badKey, setBadKey] = useState(false);
   const alive = useRef(true);
 
   async function look() {
@@ -90,11 +91,11 @@ function OnVideo({ page, goTo, setCaptions, leaving, finish, ...links }: NoteLin
   useLibraryChange(look);
 
   async function add() {
-    setAdding(true); setProblem('');
+    setAdding(true); setProblem(''); setBadKey(false);
     try {
       const r = await api.importUrl(`https://www.youtube.com/watch?v=${page.youtubeId}`, null, 'video');
       if (!('needsChoice' in r)) {
-        if (r.stopped) setProblem(stopMessage(r.stopped));
+        if (r.stopped) { setProblem(stopMessage(r.stopped)); setBadKey(r.stopped.reason === 'key'); }
         else if (r.unavailable) setProblem('動画の情報を読み取れませんでした。非公開か、削除された動画の可能性があります');
       }
       await look();
@@ -111,7 +112,7 @@ function OnVideo({ page, goTo, setCaptions, leaving, finish, ...links }: NoteLin
     <>
       <h2>{video ? displayName(video) : page.title}</h2>
       {unread && <p role="alert" className="problem">{unread} <button className="second" onClick={look}>もう一度読み込む</button></p>}
-      {problem && <p role="alert" className="problem">{problem}</p>}
+      {problem && <p role="alert" className="problem">{problem} {badKey && <button className="second" onClick={openSettings}>APIキーを設定する</button>}</p>}
       {!unread && video === null && (
         <div className="unsaved">
           <p className="hint">まだライブラリにない動画です。追加すると、メモとノートを書けます。</p>
