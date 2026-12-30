@@ -248,7 +248,7 @@ test('パネルで押した画像は、別の窓で大きく開いて書き込�
   expect(await panel.overflow()).toBe(0);
   const pages = chrome.context.pages().length;
   const opened = chrome.context.waitForEvent('page');
-  await panel.press('.pic');
+  await panel.press('.node-picture + .node-picture .pic');
   const scrolled = await panel.scrolled();
   expect(scrolled).toBeGreaterThan(0);
   expect(await panel.reachable('.to-library')).toBe(true); // 下へスクロールしても、上に残る
@@ -270,7 +270,7 @@ test('パネルで押した画像は、別の窓で大きく開いて書き込�
   expect(await panel.scrolled()).toBe(scrolled); // 見ていた所は動かない
   await big.screenshot({ path: 'test-results/picture-window.png' });
   await big.evaluate(() => { (window as any).before = true; });
-  await panel.press('.pic'); // もう一度押しても、窓は増えない
+  await panel.press('.node-picture + .node-picture .pic'); // もう一度押しても、窓は増えない
   await expect.poll(() => big.evaluate(() => 'before' in window).catch(() => true)).toBe(false); // 同じ窓で開き直し終わるまで待つ
   await expect(big.locator('.canvas path')).toHaveCount(1);
   expect(chrome.context.pages().length).toBe(pages + 1);
@@ -281,9 +281,17 @@ test('パネルで押した画像は、別の窓で大きく開いて書き込�
   await closed;
   await expect.poll(() => panel.count('.pic .ink path')).toBe(2);
   expect(chrome.context.pages().length).toBe(pages);
+  const long = Array(12).fill('途中のメモ').join('\n'); // 欄が一番高くなる長さ
+  await panel.write(long);
   await panel.note('図の後の文');
+  // 一番下までスクロールしても、戻る、進む、メモの欄、線、ループのボタンが上に残る
+  await panel.toBottom();
+  for (const part of ['.to-library', '.skip', '.compose', '.playhead', '.loop']) expect.soft(await panel.covered(part), part).toBe(false);
+  await panel.shoot('test-results/panel-bottom.png');
+  // 上へカーソルを動かしていっても、残っている帯に隠れない
+  for (let i = 0; i < 12; i++) await panel.key('ArrowUp');
+  expect(await panel.caretBelow('.memo')).toBeGreaterThanOrEqual(0);
   await expect.poll(panel.text).toContain('保存しました');
-  await panel.write('途中のメモ');
   await panel.shoot('test-results/panel-image.png');
   await panel.click('整理ページ');
   await expect.poll(panel.isOpen).toBe(false);
@@ -291,7 +299,7 @@ test('パネルで押した画像は、別の窓で大きく開いて書き込�
   const again = await openPanel(chrome, youtube);
   await expect.poll(() => again.count('.pic .ink path')).toBe(2);
   expect(await again.noteText()).toMatch(/図の前の文[^]*図の後の文/);
-  expect(await again.memo()).toBe('途中のメモ');
+  expect(await again.memo()).toBe(long);
 });
 test('アイコンを押すと、動画ではパネルが開閉し、それ以外では同じタブで整理ページが出る', async () => {
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(4)}`);

@@ -1,6 +1,7 @@
 body { background: var(--sheet); }
-.panel { overflow: auto; padding: 0 14px 24px; scroll-padding-top: 40px; }
-/* スクロールしても上に残る帯。メモの枠（z-index 5）より手前に出す */
+/* ブラウザーが位置を補うと、ノートを作り直したときに、見ていた所が下へ飛ぶ */
+.panel { overflow: auto; overflow-anchor: none; padding: 0 14px 24px; scroll-padding-top: 250px; }
+/* スクロールしても上に残る帯。メモの枠より手前に出す */
 .panel > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 6; margin: 0 -14px 12px; padding: 5px 8px; background: var(--sheet); border-bottom: 1px solid var(--line); }
 .panel > header .problem { width: 100%; margin: 6px; }
 .panel .to-library { font-size: 13px; color: var(--blue); }
@@ -15,4 +16,8 @@ body { background: var(--sheet); }
 .panel .props { margin: 0 0 12px; gap: 6px; font-size: 13px; }
 .panel .unsaved { display: grid; gap: 10px; justify-items: start; }
 .panel .compose { display: block; width: 100%; min-height: 62px; margin-bottom: 6px; }
-.panel h3:not(.rich h3) { font-size: 13px; margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+/* メモの欄、線、ループのボタンも、上の帯のすぐ下に残す。長く書いても、枠を開いても、ノートの見える所を残し、画面からはみ出さない */
+.panel .memo { position: sticky; top: 37px; z-index: 5; margin: -10px -14px 14px; padding: 10px 14px; background: var(--sheet); border-bottom: 1px solid var(--line); }
+.panel .memo .compose { max-height: 110px; }
+.panel .bubble { max-height: min(320px, calc(100vh - 220px)); }
+.panel h3:not(.rich h3) { font-size: 13px; margin: 0 0 6px; }

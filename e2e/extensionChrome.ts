@@ -165,6 +165,12 @@ export async function attachPanel(cdp: CDPSession) {
     },
     /** 画面の中に見えていて、ほかのものに隠れていないか */
     reachable: (selector: string) => run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}), r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })()`) as Promise<boolean>,
+    /** ほかのものに隠れているか、画面の外にあるか。押せない印でも調べられるよう、親で見る */
+    covered: (selector: string) => run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}), r = e.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !(at && (e.contains(at) || e.parentElement.contains(at))); })()`) as Promise<boolean>,
+    toBottom: () => run(`{ const p = document.querySelector('.panel'); p.scrollTop = p.scrollHeight; }`),
+    key: async (key: string) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: { ArrowUp: 38 }[key] }); },
+    /** カーソルが、selectorの下端からどれだけ下にあるか */
+    caretBelow: (selector: string) => run(`(() => { const s = getSelection(), r = s.getRangeAt(0), e = s.anchorNode, box = r.getClientRects()[0] ?? (e.nodeType === 1 ? e : e.parentElement).getBoundingClientRect(); return box.top - document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().bottom; })()`) as Promise<number>,
     count: (selector: string) => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`) as Promise<number>,
     scrolled: () => run(`document.querySelector('.panel').scrollTop`) as Promise<number>,
     isOpen: async () => !!await find(),
