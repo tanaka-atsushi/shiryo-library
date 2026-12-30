@@ -12,7 +12,7 @@ const ID = 'M7lc1UVf-VE';
 const saved = { id: 5, youtubeId: ID, meta: null, sourceUrl: '登録した動画のURL', status: 'unwatched', positionSec: 0, themeIds: [] as number[], tags: [] as string[] } as Video;
 const done: ImportResult = { added: 1, existing: 0, unavailable: 0, videoIds: [5], stopped: null };
 let page: Watching | null, library: Video[], themes: Theme[];
-const youtube = { read: vi.fn(async () => page), seek: vi.fn(async (_id: string, sec: number) => { page!.time = sec; }), setCaptions: vi.fn(async () => {}) };
+const youtube = { read: vi.fn(async () => page), seek: vi.fn(async (_id: string, sec: number) => { page!.time = sec; }), skip: vi.fn(async (_id: string, by: number) => { page!.time! += by; }), setCaptions: vi.fn(async () => {}) };
 const openLibraryPage = vi.fn(), openPicture = vi.fn();
 let pressIcon = () => {};
 const onIcon = (fn: () => void) => { pressIcon = fn; return () => {}; };
@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.spyOn(api, 'addMemo').mockImplementation(async (videoId, m) => ({ id: 9, videoId, ...m, createdAt: '', updatedAt: '' }));
   vi.spyOn(api, 'importUrl').mockImplementation(async () => { library = [saved]; return done; });
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); youtube.seek.mockClear(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); youtube.seek.mockClear(); youtube.skip.mockClear(); });
 
 test('整理ページへ移る前に、再生位置を保存し終える', async () => {
   page!.playing = true;
@@ -70,6 +70,36 @@ test('登録済みの動画では、今の時刻でメモを足し、押すと�
   expect(api.addMemo).toHaveBeenCalledWith(5, { timeSec: 75, body: '要点' });
   fireEvent.click(screen.getByRole('button', { name: /^01:15のメモ/ })); await click('この場面を見る');
   expect(youtube.seek).toHaveBeenCalledWith(ID, 75);
+});
+describe('少し戻る、少し進む', () => {
+  const seconds = () => screen.getByRole('spinbutton', { name: '戻る秒数と進む秒数' });
+  const set = (value: string) => fireEvent.change(seconds(), { target: { value } });
+  test('はじめは5秒ずつ動き、再生位置の印もすぐ動く', async () => {
+    await show(); expect(seconds()).toHaveValue(5);
+    fireEvent.click(screen.getByRole('button', { name: '5秒戻る' })); await wait(0);
+    expect(youtube.skip).toHaveBeenLastCalledWith(ID, -5); expect(head()).toHaveAccessibleName('再生位置 01:10');
+    await click('5秒進む'); expect(youtube.skip).toHaveBeenLastCalledWith(ID, 5);
+  });
+  test('変えた秒数で動き、開き直しても覚えている', async () => {
+    await show(); set('12'); await click('12秒戻る');
+    expect(youtube.skip).toHaveBeenLastCalledWith(ID, -12);
+    cleanup(); await show(); expect(seconds()).toHaveValue(12);
+  });
+  test.each(['', '0', '-3', '1.5', '601'])('使えない秒数「%s」では、前の秒数のまま動き、欄を離れると元に戻る', async bad => {
+    await show(); set('12'); set(bad); await click('12秒進む');
+    expect(youtube.skip).toHaveBeenLastCalledWith(ID, 12);
+    fireEvent.blur(seconds()); expect(seconds()).toHaveValue(12);
+  });
+  test('覚えた値が壊れていれば、5秒にする', async () => {
+    localStorage.setItem('skip-sec', 'x'); await show(); expect(seconds()).toHaveValue(5);
+  });
+  test('未登録の動画でも使え、動画を開いていなければ出さない', async () => {
+    library = []; await show(); await click('5秒進む'); expect(youtube.skip).toHaveBeenCalledWith(ID, 5);
+    page = null; await wait(600); expect(screen.queryByRole('spinbutton')).toBeNull();
+  });
+  test('マウスで押しても、書いている欄からカーソルを奪わない', async () => {
+    await show(); expect(fireEvent.mouseDown(screen.getByRole('button', { name: '5秒戻る' }))).toBe(false);
+  });
 });
 test('線を押すと動画のその場面へ移り、再生位置の印もすぐ動く', async () => {
   await show(); expect(head()).toHaveAccessibleName('再生位置 01:15');

@@ -1,10 +1,15 @@
 body { background: var(--sheet); }
 .panel { overflow: auto; padding: 0 14px 24px; scroll-padding-top: 40px; }
 /* スクロールしても上に残る帯。メモの枠（z-index 5）より手前に出す */
-.panel > header { position: sticky; top: 0; z-index: 6; margin: 0 -14px 12px; padding: 5px 8px; background: var(--sheet); border-bottom: 1px solid var(--line); }
-.panel > header .problem { margin: 6px; }
+.panel > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 6; margin: 0 -14px 12px; padding: 5px 8px; background: var(--sheet); border-bottom: 1px solid var(--line); }
+.panel > header .problem { width: 100%; margin: 6px; }
 .panel .to-library { font-size: 13px; color: var(--blue); }
 .panel .to-library::before { content: '‹' / ''; margin-right: 6px; }
+.panel .skip { display: flex; align-items: center; gap: 2px; font-size: 13px; }
+.panel .skip button { font-size: 13px; color: var(--blue); }
+.panel .skip button:first-child::before { content: '«' / ''; margin-right: 4px; }
+.panel .skip button:last-child::after { content: '»' / ''; margin-left: 4px; }
+.panel .skip input { width: 54px; margin-right: 4px; padding: 2px 4px; text-align: right; }
 .panel h2 { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; margin-bottom: 12px; }
 .panel .problem { margin-bottom: 12px; }
 .panel .props { margin: 0 0 12px; gap: 6px; font-size: 13px; }

@@ -13,6 +13,31 @@ import type { Watching, YouTubeTab } from './youtubeTab.ts';
 const POLL = 500;
 type Finish = RefObject<(() => Promise<void>) | null>;
 
+const SKIP = 'skip-sec', LONGEST = 600;
+const canSkip = (sec: number) => Number.isInteger(sec) && sec >= 1 && sec <= LONGEST;
+/** 少し戻る、少し進む。何秒動かすかも、ここで決めて覚える */
+function Skip({ onSkip }: { onSkip: (by: number) => void }) {
+  const [sec, setSec] = useState(() => { const kept = Number(localStorage.getItem(SKIP)); return canSkip(kept) ? kept : 5; });
+  const [text, setText] = useState(String(sec)); // 打っている途中の、空などの使えない値も見せる
+  const type = (next: string) => {
+    setText(next);
+    if (!canSkip(Number(next))) return;
+    setSec(Number(next));
+    try { localStorage.setItem(SKIP, next); } catch { /* 空きがなくても、今の秒数で動かす */ }
+  };
+  const button = (name: string, by: number) => (
+    <button className="quiet" aria-label={`${sec}秒${name}`} title={`${sec}秒${name}`} onClick={() => onSkip(by)}
+      onMouseDown={e => e.preventDefault()/* メモやノートを書いている途中で押しても、続きを書ける */}>{name}</button>
+  );
+  return (
+    <div className="skip">
+      {button('戻る', -sec)}
+      <label><input type="number" aria-label="戻る秒数と進む秒数" min={1} max={LONGEST} value={text} onChange={e => type(e.target.value)} onBlur={() => setText(String(sec))} />秒</label>
+      {button('進む', sec)}
+    </div>
+  );
+}
+
 /** 見ているタブの動画を追いかける */
 type NoteLinks = { openLink: (url: string) => void; openPicture: (videoId: number, file: string, nth: number) => void };
 export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks & {
@@ -53,6 +78,7 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
     <div className="panel">
       <header>
         <button className="quiet to-library" onClick={() => leave(() => openLibraryPage())}>整理ページ</button>
+        {page && <Skip onSkip={async by => { await youtube.skip(page.youtubeId, by); look(); }} />}
         {stay && <p role="alert" className="problem">{stay}</p>}
       </header>
       {page ? <OnVideo key={page.youtubeId} page={page} leaving={leaving} finish={finish} openSettings={() => leave(() => openLibraryPage(true))} {...links}

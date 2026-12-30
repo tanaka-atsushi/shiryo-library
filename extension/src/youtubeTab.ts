@@ -28,11 +28,12 @@ type Player = Element & {
 /** ページに置いておく、字幕の操作の記録。beforeは最後に操作する前の字幕 */
 type Mine = { youtubeId: string; before: string | null; picked: boolean; now: () => string | null };
 
+type Move = { sec: number } | { by: number };
 /**
  * YouTubeのページの中で動く。外の関数や変数は使えない。
- * secがnullなら位置を読み、数ならそこへ移って再生する。wantがあれば、その字幕にする
+ * moveがnullなら位置を読み、secならそこへ移って再生し、byなら今の位置からその秒数だけ動かす。wantがあれば、その字幕にする
  */
-function inPage(youtubeId: string, sec: number | null, want: string | null): Reading | null {
+function inPage(youtubeId: string, move: Move | null, want: string | null): Reading | null {
   if (!location.href.includes(youtubeId)) return null; // 別の動画へ移った
   // 次の動画へ移った直後は、URLだけが先に変わり、プレイヤーは前の動画の位置を返す
   const loaded = location.pathname === '/watch' && document.querySelector('ytd-watch-flexy')?.getAttribute('video-id');
@@ -40,8 +41,9 @@ function inPage(youtubeId: string, sec: number | null, want: string | null): Rea
   const box = document.querySelector(location.pathname.startsWith('/shorts/') ? '#shorts-player' : '#movie_player');
   const video = box?.querySelector('video');
   if (!box || !video || box.classList.contains('ad-showing')) return null;
-  if (sec !== null) {
-    video.currentTime = sec;
+  if (move && 'by' in move) video.currentTime = Math.max(0, video.currentTime + move.by);
+  else if (move) {
+    video.currentTime = move.sec;
     video.play().catch(() => {});
   }
   let captions: string | null = null, picked = false;
@@ -92,10 +94,10 @@ function inPage(youtubeId: string, sec: number | null, want: string | null): Rea
   // 見終えるとすぐ次の動画へ移ることがあるので、残り1秒からは見終えたとする
   return { time: video.currentTime, playing: !video.paused, ended: video.ended || video.duration - video.currentTime < 1, captions, picked };
 }
-const run = async (tabId: number, youtubeId: string, sec: number | null = null, want: string | null = null) => {
+const run = async (tabId: number, youtubeId: string, move: Move | null = null, want: string | null = null) => {
   try {
     // 字幕の仕組みは、ページ自身の世界からしか使えない
-    return (await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: inPage, args: [youtubeId, sec, want] }))[0]?.result ?? null;
+    return (await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: inPage, args: [youtubeId, move, want] }))[0]?.result ?? null;
   } catch { return null; } // ページの読み込み中
 };
 
@@ -109,7 +111,12 @@ export const youtubeTab = {
   },
   async seek(youtubeId: string, sec: number): Promise<void> {
     const tab = await current();
-    if (tab) await run(tab.tabId, youtubeId, sec);
+    if (tab) await run(tab.tabId, youtubeId, { sec });
+  },
+  /** 今の位置から動かす。負なら戻る。続けて押してもずれないよう、位置はページの中で読む */
+  async skip(youtubeId: string, by: number): Promise<void> {
+    const tab = await current();
+    if (tab) await run(tab.tabId, youtubeId, { by });
   },
   async setCaptions(youtubeId: string, captions: string): Promise<void> {
     const tab = await current();

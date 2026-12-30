@@ -29,6 +29,15 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await panel.shoot('test-results/panel.png');
   expect(await panel.overflow()).toBe(0);
 
+  // ノートを書いている途中で少し戻しても、続きをそのまま書ける
+  await panel.press('.skip button:first-of-type');
+  await expect.poll(panel.time).toBe('01:10');
+  expect(await panel.focused('.rich')).toBe(true);
+  await panel.seconds('20');
+  await panel.press('.skip button:last-of-type');
+  await expect.poll(panel.time).toBe('01:30');
+  await panel.shoot('test-results/panel-skip.png');
+
   await panel.press('.line'); // 線の真ん中。動画は10分
   await expect.poll(panel.time).toMatch(/^0(5:00|4:59)$/);
   expect(await youtube.evaluate(() => Math.round(document.querySelector('video')!.currentTime / 10))).toBe(30);

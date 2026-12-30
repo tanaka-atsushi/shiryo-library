@@ -64,8 +64,16 @@ test('メモの場面へ移って再生する', async () => {
   await youtubeTab.seek(ID, 12);
   expect(video.currentTime).toBe(12); expect(video.play).toHaveBeenCalled();
 });
+test('今の位置から戻る、進む。止めていた動画は止めたままにし、続けて押した分も数える', async () => {
+  const video = document.querySelector('video')!;
+  video.play = vi.fn().mockResolvedValue(undefined);
+  await youtubeTab.skip(ID, 5); await youtubeTab.skip(ID, 5); expect(video.currentTime).toBe(85.5);
+  await youtubeTab.skip(ID, -10); expect(video.currentTime).toBe(75.5);
+  await youtubeTab.skip(ID, -600); expect(video.currentTime).toBe(0);
+  expect(video.play).not.toHaveBeenCalled();
+});
 test('別の動画に変わっていたら、位置を動かさない', async () => {
-  await youtubeTab.seek('aaaaaaaaaaa', 12);
+  await youtubeTab.seek('aaaaaaaaaaa', 12); await youtubeTab.skip('aaaaaaaaaaa', 5);
   expect(document.querySelector('video')!.currentTime).toBe(75.5);
 });
 
