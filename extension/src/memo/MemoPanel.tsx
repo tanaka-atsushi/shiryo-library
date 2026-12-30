@@ -7,6 +7,7 @@ import { useLibraryChange } from '../store/useLibraryChange.ts';
 import { MAX, MemoRow, onEnter, type Edit } from './MemoRow.tsx';
 import { lengthOf } from './timeline.ts';
 import { Timeline } from './Timeline.tsx';
+import type { Loop } from '../youtubeTab.ts';
 
 type Props = {
   videoId: number; goTo: (sec: number) => void; onChanged: () => void;
@@ -15,6 +16,13 @@ type Props = {
   positionSec?: number;
   /** 今の再生時刻。分からなければnull。渡すと、メモを書く欄も出す */
   playingSec?: number | null;
+  /** 覚えているループの区間。onLoopを渡すと、ループのボタンも出す */
+  loop?: Loop | null; onLoop?: () => void;
+};
+const LOOP = {
+  off: { label: 'バッファ開始', next: 'ここから、繰り返す区間を覚え始めます' },
+  buffering: { label: 'バッファ中', next: 'ここまでの区間を繰り返します' },
+  looping: { label: 'ループ再生中', next: '繰り返しをやめ、区間の終わりから続けます' },
 };
 const LEAVE = 250; // 目印から枠へマウスを移す間は、消さない
 const inOrder = (list: Memo[]) => [...list].sort((a, b) => (a.timeSec ?? -1) - (b.timeSec ?? -1) || a.id - b.id);
@@ -42,7 +50,7 @@ function readEdit(memoId: number): Edit | null {
 /** 線の下に出す、メモの枠。pinnedなら、マウスが離れても消さない */
 type Bubble = { ids: number[]; x: number; pinned: boolean };
 
-export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, goTo, onChanged }: Props) {
+export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, loop = null, onLoop, goTo, onChanged }: Props) {
   const [memos, setMemos] = useState<Memo[] | null>(null);
   const [edits, setEdits] = useState<Record<number, Edit | null>>({}); // 枠を閉じても、直しかけを目印で示す
   const [body, setBody] = useState(() => localStorage.getItem(draftOf(videoId)) ?? '');
@@ -68,6 +76,7 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
   const position = playingSec === undefined ? positionSec || null : playingSec;
   const timeSec = start ?? (position === null ? null : Math.floor(position)); // 新しいメモに付く時刻
   const length = lengthOf(durationSec, [position ?? 0, ...(memos ?? []).map(m => m.timeSec ?? 0)]);
+  const stage = !loop ? 'off' : loop.to === null ? 'buffering' : 'looping';
   const inBubble = (memos ?? []).filter(m => bubble?.ids.includes(m.id));
 
   const stay = () => clearTimeout(leaving.current);
@@ -127,7 +136,7 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
       <div className="track" ref={track}
         onKeyDown={e => { if (e.key === 'Escape' && bubble && !e.nativeEvent.isComposing) { e.stopPropagation(); setBubble(null); } }}
         onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget) && !bubble?.pinned) setBubble(null); }}>
-        <Timeline memos={memos ?? []} length={length} position={position} shown={bubble?.ids ?? []} isDraft={id => !!editing(id)}
+        <Timeline memos={memos ?? []} length={length} position={position} loop={loop} shown={bubble?.ids ?? []} isDraft={id => !!editing(id)}
           onHover={hover} onLeave={leave} onPress={press}
           onSeek={sec => { stay(); setBubble(null); goTo(sec); }} />
         {bubble && inBubble.length > 0 && (
@@ -139,6 +148,10 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
       </div>
       <div className="foot">
         <span>{formatTime(0)}</span>
+        {onLoop && (
+          <button className="loop" data-stage={stage} title={LOOP[stage].next} onClick={onLoop}
+            onMouseDown={e => e.preventDefault()/* 書いている途中で押しても、続きを書ける */}>{LOOP[stage].label}</button>
+        )}
         <span>{durationSec ? formatTime(durationSec) : ''}</span>
       </div>
       {deleting && (

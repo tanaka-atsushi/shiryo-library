@@ -3,8 +3,12 @@ import { parseYouTubeUrl } from './youtube/parseUrl.ts';
 /**
  * timeは、広告中や読み込み中など、位置が分からないときnull。
  * captionsは今の字幕（書き方はVideoのcaptionsと同じ）で、分からないときnull。pickedは、この動画の字幕を利用者が変えたか
+
+ * loopは、覚えているループの区間
  */
-export type Watching = { youtubeId: string; title: string; time: number | null; playing: boolean; ended: boolean; captions: string | null; picked: boolean };
+export type Watching = { youtubeId: string; title: string; time: number | null; playing: boolean; ended: boolean; captions: string | null; picked: boolean; loop: Loop | null };
+/** 繰り返す区間（秒）。toがnullなら、まだ終わりを決めていない */
+export type Loop = { from: number; to: number | null };
 type Reading = Omit<Watching, 'youtubeId' | 'title'>;
 
 function videoIdOf(url: string | undefined): string | null {
@@ -28,10 +32,10 @@ type Player = Element & {
 /** ページに置いておく、字幕の操作の記録。beforeは最後に操作する前の字幕 */
 type Mine = { youtubeId: string; before: string | null; picked: boolean; now: () => string | null };
 
-type Move = { sec: number } | { by: number };
+type Move = { sec: number } | { by: number } | { loop: true };
 /**
  * YouTubeのページの中で動く。外の関数や変数は使えない。
- * moveがnullなら位置を読み、secならそこへ移って再生し、byなら今の位置からその秒数だけ動かす。wantがあれば、その字幕にする
+ * moveがnullなら位置を読み、secならそこへ移って再生し、byなら今の位置からその秒数だけ動かし、loopならループを次の段階へ進める。wantがあれば、その字幕にする
  */
 function inPage(youtubeId: string, move: Move | null, want: string | null): Reading | null {
   if (!location.href.includes(youtubeId)) return null; // 別の動画へ移った
@@ -41,14 +45,49 @@ function inPage(youtubeId: string, move: Move | null, want: string | null): Read
   const box = document.querySelector(location.pathname.startsWith('/shorts/') ? '#shorts-player' : '#movie_player');
   const video = box?.querySelector('video');
   if (!box || !video || box.classList.contains('ad-showing')) return null;
-  if (move && 'by' in move) video.currentTime = Math.max(0, video.currentTime + move.by);
+  // ループの区間は「動画のID 始め 終わり」と、プレイヤーの要素に書いておく。パネルが別のタブを見ていても続く
+  const marks = (box as HTMLElement).dataset;
+  const readLoop = (): Loop | null => {
+    const [id, from, to] = marks.shiryoLoop?.split(' ') ?? [];
+    return id === youtubeId ? { from: Number(from), to: to ? Number(to) : null } : null;
+  };
+  const jump = (to: number) => { video.currentTime = to; video.play().catch(() => {}); };
+  const w = window as unknown as { shiryoLibrary?: Mine; shiryoLoops?: boolean };
+  if (move && 'loop' in move) {
+    if (!w.shiryoLoops) {
+      w.shiryoLoops = true;
+      let timer: ReturnType<typeof setTimeout>;
+      const turn = () => {
+        clearTimeout(timer);
+        for (const el of document.querySelectorAll<HTMLElement>('[data-shiryo-loop]')) {
+          const v = el.querySelector('video'), [id, from, to] = el.dataset.shiryoLoop!.split(' ');
+          if (!v || el.classList.contains('ad-showing')) continue;
+          if (!location.href.includes(id!)) { delete el.dataset.shiryoLoop; continue; }
+          if (!to) continue;
+          const rest = Number(to) - v.currentTime;
+          if (rest <= .02 || v.currentTime < Number(from) - .3) v.currentTime = Number(from);
+          // 知らせは約0.25秒おきなので、終わりが近ければ、その時刻に確かめる
+          else if (!v.paused && rest < 1) timer = setTimeout(turn, rest / v.playbackRate * 1000);
+        }
+      };
+      document.addEventListener('timeupdate', turn, true);
+    }
+    const now = video.currentTime, loop = readLoop();
+    if (!loop) marks.shiryoLoop = `${youtubeId} ${now}`;
+    else if (loop.to === null) {
+      // 最後まで行くと次の動画へ移ってしまうので、その少し前で折り返す
+      const [from, to] = [loop.from, Math.min(now, (video.duration || Infinity) - .3)].sort((a, b) => a - b) as [number, number];
+      if (to - from >= 1) { marks.shiryoLoop = `${youtubeId} ${from} ${to}`; jump(from); }
+    } else { delete marks.shiryoLoop; jump(loop.to); }
+  } else if (move && 'by' in move) video.currentTime = Math.max(0, video.currentTime + move.by);
   else if (move) {
-    video.currentTime = move.sec;
-    video.play().catch(() => {});
+    const loop = readLoop();
+    if (loop && loop.to !== null && (move.sec < Math.floor(loop.from) || move.sec > loop.to)) delete marks.shiryoLoop;
+    jump(move.sec);
   }
   let captions: string | null = null, picked = false;
   try { // 字幕の仕組みが変わっても、位置は読めるようにする
-    const player = box as Player, w = window as unknown as { shiryoLibrary?: Mine };
+    const player = box as Player;
     const now = () => {
       if (!player.isSubtitlesOn()) return 'off';
       const t = player.getOption('captions', 'track') as Track | undefined;
@@ -92,7 +131,17 @@ function inPage(youtubeId: string, move: Move | null, want: string | null): Read
     else picked = captions !== null && (mine.picked || (mine.before !== null && captions !== mine.before));
   } catch { /* 字幕だけをあきらめる */ }
   // 見終えるとすぐ次の動画へ移ることがあるので、残り1秒からは見終えたとする
-  return { time: video.currentTime, playing: !video.paused, ended: video.ended || video.duration - video.currentTime < 1, captions, picked };
+  return { time: video.currentTime, playing: !video.paused, ended: video.ended || video.duration - video.currentTime < 1, captions, picked, loop: readLoop() };
+}
+/** ページの中で動く。パネルが閉じたら、止めるボタンがなくなるので、ループをやめる */
+function endWithPanel() {
+  const w = window as unknown as { shiryoPanel?: boolean };
+  if (w.shiryoPanel) return;
+  w.shiryoPanel = true;
+  chrome.runtime.connect().onDisconnect.addListener(() => {
+    w.shiryoPanel = false;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-shiryo-loop]')) delete el.dataset.shiryoLoop;
+  });
 }
 const run = async (tabId: number, youtubeId: string, move: Move | null = null, want: string | null = null) => {
   try {
@@ -106,7 +155,7 @@ export const youtubeTab = {
     const tab = await current();
     return tab && {
       youtubeId: tab.youtubeId, title: tab.title.replace(/^\(\d+\+?\) /, '').replace(/ - YouTube$/, ''),
-      ...await run(tab.tabId, tab.youtubeId) ?? { time: null, playing: false, ended: false, captions: null, picked: false },
+      ...await run(tab.tabId, tab.youtubeId) ?? { time: null, playing: false, ended: false, captions: null, picked: false, loop: null },
     };
   },
   async seek(youtubeId: string, sec: number): Promise<void> {
@@ -117,6 +166,13 @@ export const youtubeTab = {
   async skip(youtubeId: string, by: number): Promise<void> {
     const tab = await current();
     if (tab) await run(tab.tabId, youtubeId, { by });
+  },
+  /** 押すたびに、区間を覚え始める、覚えた区間を繰り返す、やめて区間の終わりから続ける、と進む */
+  async loop(youtubeId: string): Promise<void> {
+    const tab = await current();
+    if (!tab) return;
+    await run(tab.tabId, youtubeId, { loop: true });
+    await chrome.scripting.executeScript({ target: { tabId: tab.tabId }, func: endWithPanel, args: [] }).catch(() => {});
   },
   async setCaptions(youtubeId: string, captions: string): Promise<void> {
     const tab = await current();

@@ -70,6 +70,60 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   await expect(youtube.getByLabel('ノートの文章')).toHaveText(/最後の一行。/); // 選んでいた動画のまま
   expect(chrome.context.pages().length).toBe(pages);
 });
+test('ループのボタンで、区間を覚えて繰り返し、終わりから続ける。パネルを閉じるとやめる', async () => {
+  const library = await enterKey(chrome); await library.close();
+  await youtube.goto(`https://www.youtube.com/watch?v=${vid(1)}`);
+  // 本当に再生できる、無音の60秒の音にする
+  await youtube.evaluate(async () => {
+    const rate = 8000, size = rate * 60, d = new DataView(new ArrayBuffer(44 + size));
+    const text = (at: number, s: string) => [...s].forEach((c, i) => d.setUint8(at + i, c.charCodeAt(0)));
+    text(0, 'RIFF'); d.setUint32(4, 36 + size, true); text(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+    d.setUint32(24, rate, true); d.setUint32(28, rate, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); text(36, 'data'); d.setUint32(40, size, true);
+    new Uint8Array(d.buffer, 44).fill(128);
+    const v = document.querySelector('video')!;
+    v.muted = true; v.src = URL.createObjectURL(new Blob([d], { type: 'audio/wav' }));
+    await new Promise(ok => { v.onloadedmetadata = ok; });
+    v.currentTime = 20; await v.play();
+  });
+  const at = () => youtube.evaluate(() => document.querySelector('video')!.currentTime);
+  const panel = await openPanel(chrome, youtube);
+  await expect.poll(panel.text).toContain('ライブラリに追加');
+  await panel.click('ライブラリに追加');
+  await expect.poll(panel.text).toContain('バッファ開始');
+  await panel.press('.loop'); const from = await at();
+  await expect.poll(panel.text).toContain('バッファ中');
+  await youtube.waitForTimeout(2000);
+  await panel.shoot('test-results/panel-buffering.png');
+  await panel.press('.loop');
+  await expect.poll(panel.text).toContain('ループ再生中');
+  // 2周分ほど、細かく位置を見る
+  const seen = await youtube.evaluate(async () => {
+    const v = document.querySelector('video')!, seen: number[] = [];
+    for (let i = 0; i < 250; i++) { seen.push(v.currentTime); await new Promise(ok => setTimeout(ok, 20)); }
+    return seen;
+  });
+  const back = seen.filter((t, i) => i > 0 && t < seen[i - 1]! - 1).length, end = Math.max(...seen);
+  expect(back).toBeGreaterThanOrEqual(1);
+  expect(Math.min(...seen)).toBeGreaterThan(from - .5); expect(end).toBeLessThan(from + 4);
+  await panel.shoot('test-results/panel-loop.png');
+  expect(await panel.overflow()).toBe(0);
+  await panel.press('.loop');
+  await expect.poll(panel.text).toContain('バッファ開始');
+  expect(await at()).toBeGreaterThan(end - .3);
+  await expect.poll(at).toBeGreaterThan(end + 1);
+
+  await panel.press('.loop'); await expect.poll(panel.text).toContain('バッファ中');
+  await youtube.evaluate(() => { document.querySelector('video')!.currentTime += 25; }); await youtube.waitForTimeout(700);
+  await panel.shoot('test-results/panel-buffering-wide.png');
+  await panel.press('.loop');
+  await expect.poll(panel.text).toContain('ループ再生中');
+  await youtube.waitForTimeout(1000); await panel.shoot('test-results/panel-loop-wide.png');
+  await pressIcon(chrome, youtube);
+  await expect.poll(panel.isOpen).toBe(false);
+  await youtube.waitForTimeout(300);
+  const left = await at();
+  await expect.poll(at).toBeGreaterThan(left + 2.5);
+});
 test('横のパネルで追加した動画を、その場でテーマに入れてタグを付けると、整理ページにも出る', async () => {
   const library = await enterKey(chrome);
   await library.getByRole('dialog').press('Escape');

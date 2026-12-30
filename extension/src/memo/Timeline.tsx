@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'r
 import type { Memo } from '../shared/types.ts';
 import { formatTime } from '../format.ts';
 import { marksOf } from './timeline.ts';
+import type { Loop } from '../youtubeTab.ts';
 
 type Props = {
   /** 時刻順のメモ */
   memos: Memo[]; length: number;
   /** 今の再生位置か、前回見た所。分からなければnull */
   position: number | null;
+  loop: Loop | null;
   /** 中身を出しているメモ */
   shown: number[];
   /** 直している途中のメモか */
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** 動画の長さを表す線。メモのある時刻に目印を置く */
-export function Timeline({ memos, length, position, shown, isDraft, ...p }: Props) {
+export function Timeline({ memos, length, position, loop, shown, isDraft, ...p }: Props) {
   const line = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
   const [pointed, setPointed] = useState<number | null>(null);
@@ -28,6 +30,8 @@ export function Timeline({ memos, length, position, shown, isDraft, ...p }: Prop
     return () => watch.disconnect();
   }, []);
 
+  // 終わりを決めるまでは、今の再生位置までを示す
+  const [from, to] = loop ? [loop.from, loop.to ?? position ?? loop.from].sort((a, b) => a - b) as [number, number] : [0, 0];
   const whole = memos.filter(m => m.timeSec === null);
   const secOf = (e: MouseEvent) => {
     const box = line.current!.getBoundingClientRect();
@@ -50,10 +54,12 @@ export function Timeline({ memos, length, position, shown, isDraft, ...p }: Prop
       {whole.length > 0 && <button className="whole-mark" {...mark(whole, () => 0)}>全体{whole.length > 1 && ` ${whole.length}`}</button>}
       <div className="line" ref={line} onClick={e => p.onSeek(Math.floor(secOf(e)))}
         onMouseMove={e => setPointed(e.target instanceof Element && e.target.closest('.mark') ? null : secOf(e))} onMouseLeave={() => setPointed(null)}>
-        {position !== null && <>
-          <i style={{ width: `${position / length * 100}%` }} />
+        {position !== null && <i style={{ width: `${position / length * 100}%` }} />}
+        {loop && <span className={loop.to === null ? 'band buffering' : 'band'} role="img" style={{ left: `${(from + to) / 2 / length * 100}%`, width: `${(to - from) / length * 100}%` }}
+          aria-label={`${loop.to === null ? 'ループにする区間' : 'ループ中の区間'} ${formatTime(from)}から${formatTime(to)}`} />}
+        {position !== null && (
           <span className="playhead" role="img" aria-label={`再生位置 ${formatTime(position)}`} style={{ left: `${position / length * 100}%` }} />
-        </>}
+        )}
         {pointed !== null && <span className="pointed" style={{ left: `clamp(24px, ${pointed / length * 100}%, calc(100% - 24px))` }}>{formatTime(pointed)}</span>}
         {marksOf(memos, length, width).map(({ at, memos: list }) => (
           <button key={list[0]!.id} className={list.some(m => isDraft(m.id)) ? 'mark draft' : 'mark'} style={{ left: `${at * 100}%` }} {...mark(list, () => left(at))}

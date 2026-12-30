@@ -54,8 +54,8 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
     busy.current = true;
     try {
       const next = await youtube.read();
-      // 広告の間は位置が分からないので、直前の位置を使う
-      setPage(old => next && { ...next, time: next.time ?? (old?.youtubeId === next.youtubeId ? old.time : null) });
+      // 広告の間は位置もループも分からないので、直前のものを使う
+      setPage(old => next && { ...next, ...next.time === null && old?.youtubeId === next.youtubeId && { time: old.time, loop: old.loop } });
     } finally { busy.current = false; }
   }
   useEffect(() => {
@@ -83,6 +83,7 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
       </header>
       {page ? <OnVideo key={page.youtubeId} page={page} leaving={leaving} finish={finish} openSettings={() => leave(() => openLibraryPage(true))} {...links}
         goTo={async sec => { await youtube.seek(page.youtubeId, sec); look(); }}
+        onLoop={async () => { await youtube.loop(page.youtubeId); look(); }}
         setCaptions={captions => { youtube.setCaptions(page.youtubeId, captions); }} />
         : <p className="hint">YouTubeで動画を開くと、ここでライブラリへの追加、時刻メモ、学びノートができます。</p>}
     </div>
@@ -96,8 +97,8 @@ function Record(p: { video: Video; page: Watching; setCaptions: (captions: strin
   return null;
 }
 
-function OnVideo({ page, goTo, setCaptions, leaving, finish, openSettings, ...links }: NoteLinks & {
-  page: Watching; goTo: (sec: number) => void; setCaptions: (captions: string) => void; leaving: Leaving; finish: Finish; openSettings: () => void;
+function OnVideo({ page, goTo, onLoop, setCaptions, leaving, finish, openSettings, ...links }: NoteLinks & {
+  page: Watching; goTo: (sec: number) => void; onLoop: () => void; setCaptions: (captions: string) => void; leaving: Leaving; finish: Finish; openSettings: () => void;
 }) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [choices, setChoices] = useState<{ themes: Theme[]; allTags: string[] }>({ themes: [], allTags: [] });
@@ -164,7 +165,7 @@ function OnVideo({ page, goTo, setCaptions, leaving, finish, openSettings, ...li
               onNewTheme={name => run(async () => { const { id } = await api.createTheme(name, null); await api.bulk([video.id], { addThemeId: id }); })}
               onLeaveTheme={id => run(() => api.bulk([video.id], { removeThemeId: id }))} />
           </div>
-          <MemoPanel videoId={video.id} durationSec={video.meta?.durationSec} playingSec={page.time} goTo={goTo} onChanged={() => {}} />
+          <MemoPanel videoId={video.id} durationSec={video.meta?.durationSec} playingSec={page.time} loop={page.loop} onLoop={onLoop} goTo={goTo} onChanged={() => {}} />
           <h3>学びノート</h3>
           <NoteEditor videoId={video.id} hasNote={video.hasNote} keepDraft leaving={leaving} {...links} onChanged={look} />
         </Fragment>

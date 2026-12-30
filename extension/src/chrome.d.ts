@@ -45,6 +45,9 @@ declare namespace chrome {
     const onStartup: Listen<[]>;
     const onInstalled: Listen<[]>;
     function getURL(path: string): string;
+    /** ページに入れたスクリプトとパネルをつなぐ。パネルが閉じると切れる */
+    function connect(): { onDisconnect: Listen<[]> };
+    const onConnect: Listen<[]>;
     function sendMessage(m: unknown): Promise<unknown>;
     const onMessage: Listen<[unknown]> & { removeListener(fn: (m: unknown) => void): void };
   }

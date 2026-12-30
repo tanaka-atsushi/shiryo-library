@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 test('開いている動画のID、題名、再生位置を読む', async () =>
-  expect(await youtubeTab.read()).toEqual({ youtubeId: ID, title: '埋め込みの作り方', time: 75.5, playing: false, ended: false, captions: null, picked: false }));
+  expect(await youtubeTab.read()).toEqual({ youtubeId: ID, title: '埋め込みの作り方', time: 75.5, playing: false, ended: false, captions: null, picked: false, loop: null }));
 test('再生中か、見終えたかを読む。次の動画へすぐ移っても逃さないよう、残り1秒からを見終えたとする', async () => {
   const video = document.querySelector('video')!;
   const set = (o: object) => { for (const [k, value] of Object.entries(o)) Object.defineProperty(video, k, { value, configurable: true }); };
@@ -75,6 +75,53 @@ test('今の位置から戻る、進む。止めていた動画は止めたま�
 test('別の動画に変わっていたら、位置を動かさない', async () => {
   await youtubeTab.seek('aaaaaaaaaaa', 12); await youtubeTab.skip('aaaaaaaaaaa', 5);
   expect(document.querySelector('video')!.currentTime).toBe(75.5);
+});
+
+describe('ループ', () => {
+  let video: HTMLVideoElement, closePanel: () => void;
+  const at = (sec: number) => { video.currentTime = sec; video.dispatchEvent(new Event('timeupdate')); return video.currentTime; };
+  const loop = async () => (await youtubeTab.read())!.loop;
+  beforeEach(() => {
+    video = document.querySelector('video')!; video.play = vi.fn().mockResolvedValue(undefined);
+    Object.assign(chrome, { runtime: { connect: () => ({ onDisconnect: { addListener: (fn: () => void) => { closePanel = fn; } } }) } });
+  });
+  afterEach(() => closePanel?.());
+  test('1回目で覚え始め、2回目で始めから繰り返し、3回目で区間の終わりから続ける', async () => {
+    at(10); await youtubeTab.loop(ID); expect(await loop()).toEqual({ from: 10, to: null }); expect(at(200)).toBe(200);
+    at(20); await youtubeTab.loop(ID);
+    expect(await loop()).toEqual({ from: 10, to: 20 }); expect(video.currentTime).toBe(10); expect(video.play).toHaveBeenCalledTimes(1);
+    expect(at(19)).toBe(19); expect(at(20.1)).toBe(10); expect(at(3)).toBe(10); expect(at(500)).toBe(10);
+    at(15); await youtubeTab.loop(ID);
+    expect(await loop()).toBeNull(); expect(video.currentTime).toBe(20); expect(video.play).toHaveBeenCalledTimes(2); expect(at(30)).toBe(30);
+  });
+  test('終わりを過ぎてから知らせが来るのを待たず、終わりの時刻に戻す', async () => {
+    vi.useFakeTimers();
+    try {
+      at(10); await youtubeTab.loop(ID); at(20); await youtubeTab.loop(ID);
+      Object.defineProperty(video, 'paused', { value: false, configurable: true });
+      at(19.8); video.currentTime = 20; vi.advanceTimersByTime(210); expect(video.currentTime).toBe(10);
+    } finally { vi.useRealTimers(); }
+  });
+  test('覚えている間に前へ戻って押すと、2つの時刻の間を繰り返す。1秒より短ければ、まだ繰り返さない', async () => {
+    at(30); await youtubeTab.loop(ID); at(30.4); await youtubeTab.loop(ID); expect(await loop()).toEqual({ from: 30, to: null });
+    at(12); await youtubeTab.loop(ID); expect(await loop()).toEqual({ from: 12, to: 30 });
+  });
+  test('線やメモから区間の外の場面へ移ると、ループをやめる。区間の中なら続ける', async () => {
+    at(10); await youtubeTab.loop(ID); at(20); await youtubeTab.loop(ID);
+    await youtubeTab.seek(ID, 15); expect(await loop()).toEqual({ from: 10, to: 20 });
+    await youtubeTab.seek(ID, 60); expect(await loop()).toBeNull(); expect(at(61)).toBe(61);
+  });
+  test('広告の位置では戻さず、別の動画へ移ったら忘れる', async () => {
+    at(10); await youtubeTab.loop(ID); at(20); await youtubeTab.loop(ID);
+    const box = document.querySelector('#movie_player')!;
+    box.classList.add('ad-showing'); expect(at(2)).toBe(2); box.classList.remove('ad-showing');
+    history.replaceState(null, '', '/watch?v=aaaaaaaaaaa'); expect(at(50)).toBe(50);
+    history.replaceState(null, '', `/watch?v=${ID}`); expect(await loop()).toBeNull();
+  });
+  test('パネルが閉じたら、止めるボタンがないので、ループをやめる', async () => {
+    at(10); await youtubeTab.loop(ID); at(20); await youtubeTab.loop(ID);
+    closePanel(); expect(await loop()).toBeNull(); expect(at(50)).toBe(50);
+  });
 });
 
 describe('字幕', () => {

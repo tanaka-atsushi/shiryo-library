@@ -1,6 +1,6 @@
 :root {
   --desk: #dfe6ea; --sheet: #fff; --ink: #1b2c3f; --soft: #566778; --line: #c6d0d7;
-  --mark: #ffd52e; --blue: #1f55b5; --wash: #edf2f5; --red: #b3261e;
+  --mark: #ffd52e; --blue: #1f55b5; --wash: #edf2f5; --red: #b3261e; --loop: #14784a;
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
@@ -206,6 +206,9 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .line::before, .line > i { content: ''; position: absolute; left: 0; top: 24px; height: 4px; border-radius: 2px; }
 .line::before { right: 0; background: #ccd6dd; }
 .line > i { background: var(--blue); }
+/* ループの区間。覚えている間は縞、繰り返す間は塗りつぶし。短くても、再生位置の印の両側に見える幅にする */
+.band { position: absolute; top: 18px; height: 16px; min-width: 14px; transform: translateX(-50%); border-radius: 4px; background: var(--loop); pointer-events: none; }
+.band.buffering { background: repeating-linear-gradient(135deg, var(--loop) 0 4px, #a9d8c0 4px 8px); }
 /* メモの目印と重なっても、上の丸い頭が見える */
 .playhead { position: absolute; top: 5px; width: 4px; height: 36px; margin-left: -2px; border-radius: 2px; background: var(--blue); pointer-events: none; }
 .playhead::before { content: ''; position: absolute; top: -2px; left: -3px; width: 10px; height: 10px; border-radius: 50%; background: inherit; }
@@ -220,7 +223,11 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .bubble li > * { vertical-align: top; }
 .bubble .stamp, .bubble .whole { padding-left: 0; margin-right: 6px; }
 .bubble .acts { display: block; margin: 4px 0 0 -8px; }
-.foot { display: flex; justify-content: space-between; padding: 0 10px; font-size: 12px; color: var(--soft); }
+.loop { min-width: 112px; padding: 3px 12px; border: 1px solid var(--loop); border-radius: 14px; color: var(--loop); text-align: center; font-weight: 700; }
+.loop:hover { background: #e3f3ea; }
+.loop[data-stage=buffering] { background: #cfeadb; }
+.loop[data-stage=looping] { background: var(--loop); color: #fff; }
+.foot { display: flex; justify-content: space-between; align-items: center; padding: 0 10px; font-size: 12px; color: var(--soft); }
 .memo textarea { flex: 1; resize: none; field-sizing: content; min-height: 38px; max-height: 240px; }
 .memo .time { width: 84px; }
 .editing form { display: grid; gap: 8px; }
