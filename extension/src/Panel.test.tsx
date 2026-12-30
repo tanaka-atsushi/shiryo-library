@@ -126,7 +126,7 @@ test('追加した動画を、その場でテーマに入れ、タグを付け�
   await click('ライブラリに追加');
   fireEvent.change(screen.getByLabelText('テーマに入れる'), { target: { value: '7' } }); await wait(0);
   expect(bulk).toHaveBeenLastCalledWith([5], { addThemeId: 7 });
-  expect([...screen.getByLabelText<HTMLSelectElement>('テーマに入れる').options].map(o => o.text)).toEqual(['テーマに入れる', '統計']); // 入れたテーマは候補から消える
+  expect([...screen.getByLabelText<HTMLSelectElement>('テーマに入れる').options].map(o => o.text)).toEqual(['テーマに入れる', '統計', 'テーマを追加']); // 入れたテーマは候補から消える
   fireEvent.change(screen.getByLabelText('タグを追加'), { target: { value: '重要' } });
   fireEvent.submit(screen.getByLabelText('タグを追加')); await wait(0);
   expect(setTags).toHaveBeenLastCalledWith(5, ['重要']);
@@ -137,9 +137,15 @@ test('追加した動画を、その場でテーマに入れ、タグを付け�
   fireEvent.submit(screen.getByLabelText('タグを追加')); await wait(0);
   expect(screen.getByRole('alert')).toHaveTextContent('空きがありません');
 });
-test('テーマが1つもなければ、テーマの欄は出さない', async () => {
+test('テーマが1つもなくても、メニューから作って入れられる', async () => {
   themes = []; await show();
-  expect(screen.queryByLabelText('テーマに入れる')).toBeNull(); expect(screen.getByLabelText('タグを追加')).toBeInTheDocument();
+  const create = vi.spyOn(api, 'createTheme').mockResolvedValue({ id: 9, name: '統計', parentId: null, position: 0, videoCount: 0 });
+  const bulk = vi.spyOn(api, 'bulk').mockResolvedValue(undefined);
+  fireEvent.change(screen.getByLabelText('テーマに入れる'), { target: { value: 'new' } });
+  fireEvent.change(screen.getByLabelText('テーマの名前'), { target: { value: '統計' } });
+  await click('保存');
+  expect(create).toHaveBeenCalledWith('統計', null); expect(bulk).toHaveBeenCalledWith([5], { addThemeId: 9 });
+  expect(screen.queryByLabelText('テーマの名前')).toBeNull();
 });
 test('追加できなかった理由を示す', async () => {
   library = []; await show();

@@ -143,6 +143,10 @@ export function App({ Settings, footer, openVideo, openLink }: {
   const toggle = (id: number) => setChecked(old => { const s = new Set(old); if (!s.delete(id)) s.add(id); return s; });
   const intoTheme = (id: number, ids: number[]) =>
     run(() => api.bulk(ids, { addThemeId: id }), `${ids.length}本を「${themes.find(t => t.id === id)?.name}」に入れました`);
+  const intoNewTheme = (name: string, ids: number[]) => run(async () => {
+    const { id } = await api.createTheme(name, null);
+    await api.bulk(ids, { addThemeId: id });
+  }, `${ids.length}本を「${name}」に入れました`);
   const imported = (r: ImportResult) => { if (!r.stopped) setToast({ text: importSummary(r) }); load().catch(fail); };
 
   function dropped({ active, over, collisions }: DragEndEvent) {
@@ -233,7 +237,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
               : '左のテーマへ運ぶと分類できます。並べ替えを「自分の順番」にすると、ドラッグで順番を変えられます。'}</p>}
           </div>
           {picked.length > 0 && (
-            <BulkBar count={picked.length} themes={themes} inTheme={!!theme} onTheme={id => intoTheme(id, picked)}
+            <BulkBar count={picked.length} themes={themes} inTheme={!!theme} onTheme={id => intoTheme(id, picked)} onNewTheme={name => intoNewTheme(name, picked)}
               onTags={tags => run(() => api.bulk(picked, { addTags: tags }), `${picked.length}本にタグを付けました`)}
               onRemove={() => run(() => api.bulk(picked, { removeThemeId: theme!.id }), `${picked.length}本をテーマから外しました`)}
               onClear={() => setChecked(new Set())} />
@@ -251,7 +255,8 @@ export function App({ Settings, footer, openVideo, openLink }: {
           <VideoInfo key={current.id} openVideo={openVideo} openLink={openLink} leaving={leaving} video={current} themes={themes} allTags={allTags}
             onError={fail} onMemos={() => { load().catch(fail); }}
             onPatch={patch => run(() => api.patchVideo(current.id, patch))} onTags={tags => run(() => api.setTags(current.id, tags))}
-            onJoinTheme={id => intoTheme(id, [current.id])} onLeaveTheme={id => run(() => api.bulk([current.id], { removeThemeId: id }))}
+            onJoinTheme={id => intoTheme(id, [current.id])} onNewTheme={name => intoNewTheme(name, [current.id])}
+            onLeaveTheme={id => run(() => api.bulk([current.id], { removeThemeId: id }))}
             onRefresh={() => run(() => api.refreshVideo(current.id))} onDelete={() => setDialog({ kind: 'deleteVideo', video: current })} />
         ) : <main className="detail"><p className="empty">一覧から動画を選ぶと、ここに詳細が出ます。</p></main>}
       </div>

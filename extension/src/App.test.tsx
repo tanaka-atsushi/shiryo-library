@@ -60,6 +60,18 @@ test('詳細から、まだ入れていないテーマに入れられる', async
   expect(sent).toContainEqual(['bulk', [2], { addThemeId: 7 }]);
   expect(await screen.findByText('1本を「研究」に入れました')).toBeVisible();
 });
+test.each([['詳細', 'テーマに入れる', [2]], ['選択中の帯', '入れるテーマ', [1, 2]]])('%sのメニューから、新しいテーマを作って入れられる', async (_where, label, ids) => {
+  vi.mocked(api.createTheme).mockImplementation(async (name, parentId) => { sent.push(['createTheme', name, parentId]); return { id: 9, name, parentId, position: 1, videoCount: 0 }; });
+  await open();
+  await user.click(screen.getByRole('button', { name: /二本目/ }));
+  if (ids.length > 1) for (const box of screen.getAllByRole('checkbox')) await user.click(box);
+  await user.selectOptions(screen.getByLabelText(label), 'テーマを追加');
+  await user.click(screen.getByRole('button', { name: 'キャンセル' })); expect(sent).toEqual([]);
+  await user.selectOptions(screen.getByLabelText(label), 'テーマを追加');
+  await user.type(screen.getByLabelText('テーマの名前'), '統計{Enter}');
+  expect(await screen.findByText(`${ids.length}本を「統計」に入れました`)).toBeVisible();
+  expect(sent).toEqual([['createTheme', '統計', null], ['bulk', ids, { addThemeId: 9 }]]);
+});
 test('開いているテーマを追加先にする', async () => {
   await open();
   await user.click(screen.getByRole('button', { name: /^研究/ }));

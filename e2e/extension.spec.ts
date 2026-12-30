@@ -94,6 +94,15 @@ test('横のパネルで追加した動画を、その場でテーマに入れ�
   expect(await panel.overflow()).toBe(0);
   await expect(library.getByRole('button', { name: /^研究 *1$/ })).toBeVisible();
   await expect(library.locator('.item')).toContainText('#重要');
+  // 新しいテーマも、メニューから作って入れられる
+  await panel.choose('テーマに入れる', 'テーマを追加');
+  await expect.poll(() => panel.count('dialog input')).toBe(1);
+  await panel.name('統計');
+  await panel.shoot('test-results/panel-new-theme.png');
+  await panel.enter();
+  await expect(library.getByRole('button', { name: /^統計 *1$/ })).toBeVisible();
+  await expect.poll(() => panel.count('.tag')).toBe(4);
+  expect(await panel.count('dialog')).toBe(0);
   // 整理ページの詳細でも、外して入れ直せる
   await library.bringToFront();
   await library.locator('.item .open').click();
@@ -102,6 +111,12 @@ test('横のパネルで追加した動画を、その場でテーマに入れ�
   await library.screenshot({ path: 'test-results/ext-join-theme.png' });
   await library.getByLabel('テーマに入れる').selectOption('研究');
   await expect(library.getByRole('button', { name: /^研究 *1$/ })).toBeVisible();
+  await library.locator('.item input').check();
+  await library.getByLabel('入れるテーマ').selectOption('テーマを追加');
+  await library.getByLabel('テーマの名前').fill('実験');
+  await library.screenshot({ path: 'test-results/ext-new-theme.png' });
+  await library.keyboard.press('Enter');
+  await expect(library.getByRole('button', { name: /^実験 *1$/ })).toBeVisible();
 });
 test('タブを移ると、見ているタブに合わせて変わる。動画でないページからも、同じタブで整理ページへ移る', async () => {
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(2)}`);

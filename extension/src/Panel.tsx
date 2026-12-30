@@ -160,7 +160,9 @@ function OnVideo({ page, goTo, setCaptions, leaving, finish, openSettings, ...li
         <Fragment key={video.id}>
           <div className="props">
             <Labels video={video} {...choices} onTags={tags => run(() => api.setTags(video.id, tags))}
-              onJoinTheme={id => run(() => api.bulk([video.id], { addThemeId: id }))} onLeaveTheme={id => run(() => api.bulk([video.id], { removeThemeId: id }))} />
+              onJoinTheme={id => run(() => api.bulk([video.id], { addThemeId: id }))}
+              onNewTheme={name => run(async () => { const { id } = await api.createTheme(name, null); await api.bulk([video.id], { addThemeId: id }); })}
+              onLeaveTheme={id => run(() => api.bulk([video.id], { removeThemeId: id }))} />
           </div>
           <MemoPanel videoId={video.id} durationSec={video.meta?.durationSec} playingSec={page.time} goTo={goTo} onChanged={() => {}} />
           <h3>学びノート</h3>

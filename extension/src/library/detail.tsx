@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Theme, Video, VideoStatus } from '../shared/types.ts';
 import type { VideoPatch } from '../api.ts';
 import { STATUS } from '../format.ts';
-import { inTree } from './ThemeNav.tsx';
+import { JoinTheme } from './JoinTheme.tsx';
 import { MemoPanel } from '../memo/MemoPanel.tsx';
 import { NoteEditor, type Leaving } from '../note/NoteEditor.tsx';
 
@@ -11,7 +11,7 @@ export type DetailProps = {
   video: Video; themes: Theme[]; allTags: string[];
   onPatch: (patch: VideoPatch) => void; onTags: (tags: string[]) => void;
   onError: (e: unknown) => void; onMemos: () => void;
-  onJoinTheme: (id: number) => void; onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
+  onJoinTheme: (id: number) => void; onNewTheme: (name: string) => void; onLeaveTheme: (id: number) => void; onRefresh: () => void; onDelete: () => void;
   leaving: Leaving; openLink: (url: string) => void;
 };
 
@@ -30,9 +30,8 @@ export function Properties(p: DetailProps) {
 }
 
 /** テーマとタグ */
-export function Labels({ video: v, ...p }: Pick<DetailProps, 'video' | 'themes' | 'allTags' | 'onTags' | 'onJoinTheme' | 'onLeaveTheme'>) {
+export function Labels({ video: v, ...p }: Pick<DetailProps, 'video' | 'themes' | 'allTags' | 'onTags' | 'onJoinTheme' | 'onNewTheme' | 'onLeaveTheme'>) {
   const [tag, setTag] = useState('');
-  const others = inTree(p.themes).filter(t => !v.themeIds.includes(t.id));
   return (
     <>
       {p.themes.filter(t => v.themeIds.includes(t.id)).map(t => (
@@ -43,12 +42,7 @@ export function Labels({ video: v, ...p }: Pick<DetailProps, 'video' | 'themes' 
         <span className="tag" key={t}>#{t}
           <button aria-label={`タグ「${t}」を外す`} onClick={() => p.onTags(v.tags.filter(x => x !== t))}>×</button></span>
       ))}
-      {others.length > 0 && (
-        <select aria-label="テーマに入れる" value="" onChange={e => p.onJoinTheme(Number(e.target.value))}>
-          <option value="" disabled>テーマに入れる</option>
-          {others.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-      )}
+      <JoinTheme label="テーマに入れる" themes={p.themes} joined={v.themeIds} onJoin={p.onJoinTheme} onNew={p.onNewTheme} />
       <form onSubmit={e => { e.preventDefault(); if (tag.trim()) { p.onTags([...v.tags, tag.trim()]); setTag(''); } }}>
         <input className="tag-input" aria-label="タグを追加" placeholder="タグを追加" list="all-tags" maxLength={100}
           value={tag} onChange={e => setTag(e.target.value)} />
