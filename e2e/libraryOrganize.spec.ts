@@ -123,6 +123,73 @@ test('自動の並べ替え中はドラッグで順番が変わらず、テー�
   await expect.poll(() => titles(page)).toEqual(mine);
 });
 
+test('テーマと子テーマを、ラインの出た所へドラッグで並べ替えられる', async ({ page }) => {
+  await page.goto(libraryUrl(chrome));
+  const add = async (button: string, name: string) => {
+    await page.getByRole('button', { name: button }).click();
+    await page.getByLabel('テーマの名前').fill(name);
+    await page.getByRole('button', { name: '保存' }).click();
+    await expect(nav(page, name)).toBeVisible();
+  };
+  for (const name of ['数学', '音楽']) await add('テーマを追加', name);
+  await nav(page, '数学').click();
+  for (const name of ['代数', '幾何', '解析']) await add('下の階層にテーマを作る', name);
+  const names = () => page.locator('.nav .gap button span:first-child').allTextContents();
+  await expect.poll(names).toEqual(['研究', '数学', '代数', '幾何', '解析', '音楽']);
+
+  /** nameを、toの上端か下端の近くまで運び、ラインを確かめてから離す */
+  const move = async (name: string, to: string, edge: 'top' | 'bottom', line: number, shot = '') => {
+    const [a, b] = [(await nav(page, name).boundingBox())!, (await nav(page, to).boundingBox())!];
+    await page.mouse.move(a.x + 40, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 40, edge === 'top' ? b.y + 5 : b.y + b.height - 5, { steps: 12 });
+    await page.waitForTimeout(100);
+    expect(await page.locator('.nav .before, .nav .after, .nav .into').count()).toBe(line);
+    if (shot) await page.screenshot({ path: `test-results/${shot}.png` });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+  };
+  await move('解析', '代数', 'top', 1, 'theme-line-child');
+  await expect.poll(names).toEqual(['研究', '数学', '解析', '代数', '幾何', '音楽']);
+  await move('解析', '代数', 'bottom', 1);
+  await expect.poll(names).toEqual(['研究', '数学', '代数', '解析', '幾何', '音楽']);
+  await move('解析', '代数', 'bottom', 0); // もとの場所
+  await move('代数', '幾何', 'bottom', 1);
+  await expect.poll(names).toEqual(['研究', '数学', '解析', '幾何', '代数', '音楽']);
+  await move('数学', '研究', 'top', 1, 'theme-line'); // 子も一緒に動く
+  await expect.poll(names).toEqual(['数学', '解析', '幾何', '代数', '研究', '音楽']);
+  await move('研究', '音楽', 'bottom', 1);
+  await expect.poll(names).toEqual(['数学', '解析', '幾何', '代数', '音楽', '研究']);
+
+  // 子を別の親へ移す
+  const inside = (name: string) => page.locator('.nav .gap > li').filter({ has: page.locator(':scope > button', { hasText: name }) }).locator('li button span:first-child').allTextContents();
+  await move('代数', '音楽', 'top', 1, 'theme-line-into'); // 子のいない親
+  await expect.poll(() => inside('音楽')).toEqual(['代数']);
+  await move('解析', '代数', 'bottom', 1);
+  await expect.poll(() => inside('音楽')).toEqual(['代数', '解析']);
+  await move('幾何', '音楽', 'bottom', 1); // 親に重ねると先頭
+  await expect.poll(() => inside('音楽')).toEqual(['幾何', '代数', '解析']);
+  await move('代数', '数学', 'top', 1); // 子がいなくなった親へ戻す
+  await expect.poll(() => inside('数学')).toEqual(['代数']);
+  await move('代数', '数学', 'bottom', 0); // もとの場所
+  const last = ['数学', '代数', '音楽', '幾何', '解析', '研究'];
+  await expect.poll(names).toEqual(last);
+  await expect(page.locator('.tools h2')).toHaveText('数学'); // 運んでも、開いているテーマは変わらない
+  await page.reload();
+  await expect.poll(names).toEqual(last);
+  expect(await inside('音楽')).toEqual(['幾何', '解析']);
+
+  // 動画は、親にも子にも入れられる
+  await nav(page, 'すべての動画').click();
+  await drag(page, page.locator('.item strong').first(), nav(page, '幾何'));
+  await expect(nav(page, '幾何')).toHaveText(/1$/); await expect(nav(page, '音楽')).toHaveText(/0$/);
+  await drag(page, page.locator('.item strong').first(), nav(page, '数学'));
+  await expect(nav(page, '数学')).toHaveText(/1$/);
+  // 一覧の外で離すと、何も変わらない
+  await drag(page, nav(page, '音楽'), page.locator('.item').nth(1));
+  expect(await names()).toEqual(last);
+});
+
 test('幅の狭い画面でも、絞り込みと並べ替えの欄が切れない', async ({ page }) => {
   await page.goto(libraryUrl(chrome));
   await expect(page.locator('.item').first()).toBeVisible();

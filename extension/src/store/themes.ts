@@ -54,6 +54,15 @@ export const deleteTheme = (db: LibraryDb | Tx, id: number) => write(db, async t
   await themes.delete(id);
 });
 
+/** parentIdの下へ移し、idsのテーマだけをその並びに入れ替える */
+export const moveTheme = (db: LibraryDb | Tx, id: number, parentId: number | null, ids: number[]) => write(db, async tx => {
+  await updateTheme(tx, id, { parentId });
+  const store = tx.objectStore('themes');
+  const rows = (await store.getAll()).sort((a, b) => a.position - b.position || a.id - b.id);
+  const byId = new Map(rows.map(t => [t.id, t]));
+  await Promise.all(reorderWithin(rows.map(t => t.id), ids).map((id, position) => store.put({ ...byId.get(id)!, position })));
+});
+
 export const addToTheme = (db: LibraryDb | Tx, themeId: number, ids: number[]) => write(db, async tx => {
   await find(tx, themeId);
   const rows = await themeRows(tx, themeId);

@@ -24,6 +24,10 @@ test('登録、テーマ、タグ、並べ替え、削除が通しで動く', as
   await api.orderTheme(theme.id, [b, a]);
   expect(await api.order(theme.id)).toEqual([b, a]);
   await api.orderVideos([a, b]);
+  const second = await api.createTheme('二つ目', null);
+  await api.moveTheme(second.id, null, [second.id, theme.id]);
+  expect((await api.themes()).map(t => t.id)).toEqual([second.id, theme.id]);
+  await api.deleteTheme(second.id);
   expect([await ids(), await ids(theme.id)]).toEqual([[a, b], [b, a]]);
   await api.bulk([a], { removeThemeId: theme.id });
   expect(await ids(theme.id)).toEqual([b]);

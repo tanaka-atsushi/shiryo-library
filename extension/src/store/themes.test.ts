@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import type { LibraryDb } from './db.ts';
 import { NOW, freshDb, vid } from '../testing.ts';
 import {
-  addToTheme, createTheme, deleteTheme, listThemes, removeFromTheme, reorderTheme, updateTheme,
+  addToTheme, createTheme, deleteTheme, listThemes, moveTheme, removeFromTheme, reorderTheme, updateTheme,
 } from './themes.ts';
 import { getVideo, insertVideo, listVideos } from './videos.ts';
 
@@ -42,6 +42,23 @@ test('親テーマを消すと子テーマは最上位へ移る', async () => {
   const child = (await createTheme(db, '統計', t1)).id;
   await deleteTheme(db, t1);
   expect((await listThemes(db)).find(t => t.id === child)!.parentId).toBeNull();
+});
+test('テーマを並べ替えられる。子だけを入れ替えても、ほかのテーマの順番は変わらず、新しいテーマは最後に入る', async () => {
+  const names = async () => (await listThemes(db)).map(t => t.name);
+  const a = (await createTheme(db, '統計', t1)).id, b = (await createTheme(db, '実験', t1)).id;
+  await moveTheme(db, t2, null, [t2, t1]); expect(await names()).toEqual(['デザイン', '研究', '統計', '実験']);
+  await moveTheme(db, b, t1, [b, a]); expect(await names()).toEqual(['デザイン', '研究', '実験', '統計']);
+  await createTheme(db, '最後', null); expect((await names()).at(-1)).toBe('最後');
+});
+test('子を別の親の、決めた位置へ移せる。できない移動では、何も変えない', async () => {
+  const a = (await createTheme(db, '統計', t1)).id, b = (await createTheme(db, '配色', t2)).id, c = (await createTheme(db, '余白', t2)).id;
+  const inside = async (id: number) => (await listThemes(db)).filter(t => t.parentId === id).map(t => t.name);
+  await moveTheme(db, a, t2, [b, a, c]);
+  expect(await inside(t2)).toEqual(['配色', '統計', '余白']); expect(await inside(t1)).toEqual([]);
+  const before = await listThemes(db);
+  await expect(moveTheme(db, a, b, [a])).rejects.toThrow('テーマは2階層までです');
+  await expect(moveTheme(db, a, 99, [a])).rejects.toThrow('テーマが見つかりません');
+  expect(await listThemes(db)).toEqual(before);
 });
 test('3階層目は作れない', async () => {
   const child = (await createTheme(db, '統計', t1)).id;

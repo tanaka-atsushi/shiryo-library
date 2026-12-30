@@ -35,6 +35,9 @@ export type Api = {
   createTheme: (name: string, parentId: number | null) => Promise<Theme>;
   renameTheme: (id: number, name: string) => Promise<Theme>;
   deleteTheme: (id: number) => Promise<unknown>;
+  /** テーマをparentIdの下へ移し、idsをその並びにする */
+  moveTheme: (id: number, parentId: number | null, ids: number[]) => Promise<unknown>;
+  /** テーマの中の動画を並べ替える */
   orderTheme: (id: number, ids: number[]) => Promise<unknown>;
 };
 
@@ -44,5 +47,5 @@ export const api: Api = {
   status: notReady, videos: notReady, order: notReady, themes: notReady, importUrl: notReady, patchVideo: notReady, deleteVideo: notReady,
   refreshVideo: notReady, setTags: notReady, orderVideos: notReady, bulk: notReady, prepareSearch: notReady, search: notReady, memos: notReady, addMemo: notReady,
   patchMemo: notReady, deleteMemo: notReady, note: notReady, saveNote: notReady, image: notReady, uploadImage: notReady,
-  createTheme: notReady, renameTheme: notReady, deleteTheme: notReady, orderTheme: notReady,
+  createTheme: notReady, renameTheme: notReady, deleteTheme: notReady, moveTheme: notReady, orderTheme: notReady,
 };

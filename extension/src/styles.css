@@ -42,7 +42,14 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
   width: 100%; display: flex; justify-content: space-between; gap: 8px; padding: 7px 14px 7px 10px;
   border-radius: 7px 0 0 7px; overflow-wrap: anywhere;
 }
-.nav li.child button { padding-left: 28px; }
+.nav li li button { padding-left: 28px; }
+.nav li { position: relative; }
+.nav li.dragging { opacity: .4; }
+/* テーマを運ぶ間、離すと入る所 */
+.nav li.before::before, .nav li.after::after, .nav li.into::after { content: ''; position: absolute; z-index: 1; left: 0; right: 14px; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--blue); pointer-events: none; }
+.nav li li.before::before, .nav li li.after::after, .nav li.into::after { left: 24px; }
+.nav li.before::before { top: 0; }
+.nav li.after::after, .nav li.into::after { top: 100%; }
 .nav li button:hover { background: #d0dae0; }
 .nav li button[aria-current=true] { background: var(--sheet); font-weight: 700; }
 .nav li button.over { background: var(--mark); }

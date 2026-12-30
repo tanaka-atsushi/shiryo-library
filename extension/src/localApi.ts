@@ -95,6 +95,7 @@ export function createLocalApi({ db, yt, now }: LocalDeps): Api {
     createTheme: (name, parentId) => guard(async () => themes.createTheme(db, read.text(name, 'テーマの名前', 100), parentId)),
     renameTheme: (id, name) => guard(async () => themes.updateTheme(db, id, { name: read.text(name, 'テーマの名前', 100) })),
     deleteTheme: id => guard(() => themes.deleteTheme(db, id)),
+    moveTheme: (id, parentId, ids) => guard(() => themes.moveTheme(db, id, parentId, read.ids(ids))),
     orderTheme: (id, ids) => guard(() => themes.reorderTheme(db, id, read.ids(ids))),
   };
 }

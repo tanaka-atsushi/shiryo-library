@@ -1,6 +1,6 @@
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors,
-  type Announcements, type CollisionDetection, type DragEndEvent, type KeyboardCoordinateGetter,
+  type Active, type Announcements, type CollisionDetection, type DragEndEvent, type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
@@ -14,7 +14,7 @@ import { loadPlace, savePlace } from './library/place.ts';
 import type { OpenVideo } from './library/openVideo.ts';
 import { SearchBar } from './library/SearchBar.tsx';
 import { SORTS, loadSort, saveSort, sortVideos, type SortKey } from './library/sort.ts';
-import { ThemeNav, type View } from './library/ThemeNav.tsx';
+import { ThemeNav, besidePointer, gapOf, themeGap, themeOf, type View } from './library/ThemeNav.tsx';
 import { VideoInfo } from './library/VideoInfo.tsx';
 import { VideoList } from './library/VideoList.tsx';
 import { whyStay } from './note/NoteEditor.tsx';
@@ -24,10 +24,13 @@ import { useLibraryChange } from './store/useLibraryChange.ts';
 type Open = null | { kind: 'settings' } | { kind: 'url'; settings?: boolean } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
   | { kind: 'deleteVideo'; video: Video };
 
-// テーマの上ならテーマを優先し、それ以外は並べ替え先を探す
+// 動画は、テーマの上ならテーマを優先し、それ以外は並べ替え先を探す
 const collision: CollisionDetection = args => {
-  const themes = pointerWithin(args).filter(c => String(c.id).startsWith('theme-'));
-  if (themes.length) return themes;
+  if (themeOf(args.active)) return themeGap(args);
+  const themes = pointerWithin({ ...args, droppableContainers: args.droppableContainers.filter(themeOf) });
+  // 親の枠は子も囲むので、子の上なら子を選ぶ
+  const child = themes.find(c => themeOf(c.data?.droppableContainer)?.parentId != null);
+  if (themes.length) return child ? [child] : themes;
   return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter(c => typeof c.id === 'number') });
 };
 
@@ -62,7 +65,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [dialog, setDialog] = useState<Open>(() => location.hash === SETTINGS ? { kind: 'settings' } : null);
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [dragging, setDragging] = useState<number | null>(null);
+  const [dragging, setDragging] = useState<Active | null>(null);
   const [q, setQ] = useState(from.q);
   const [found, setFound] = useState<Found[] | null>(null);
   const leaving = useRef<(() => Promise<boolean>) | null>(null);
@@ -142,12 +145,23 @@ export function App({ Settings, footer, openVideo, openLink }: {
     run(() => api.bulk(ids, { addThemeId: id }), `${ids.length}本を「${themes.find(t => t.id === id)?.name}」に入れました`);
   const imported = (r: ImportResult) => { if (!r.stopped) setToast({ text: importSummary(r) }); load().catch(fail); };
 
-  function dropped({ active, over }: DragEndEvent) {
+  function dropped({ active, over, collisions }: DragEndEvent) {
     setDragging(null);
     if (!over) return;
+    const moved = themeOf(active), to = themeOf(over);
+    if (moved) {
+      const { line, parentId } = gapOf(collisions)!;
+      const next = themes.filter(t => t.parentId === parentId && t.id !== moved.id).map(t => t.id);
+      next.splice(line === 'into' ? 0 : next.indexOf(to!.id) + (line === 'after' ? 1 : 0), 0, moved.id);
+      setThemes(old => {
+        const byId = new Map(old.map(t => [t.id, t.id === moved.id ? { ...t, parentId } : t]));
+        return reorderWithin(old.map(t => t.id), next).map(id => byId.get(id)!);
+      });
+      run(() => api.moveTheme(moved.id, parentId, next));
+      return;
+    }
     const id = active.id as number;
-    const themeId = over.data.current?.themeId as number | undefined;
-    if (themeId !== undefined) { intoTheme(themeId, picked.includes(id) ? picked : [id]); return; }
+    if (to) { intoTheme(to.id, picked.includes(id) ? picked : [id]); return; }
     if (!sortable || over.id === id) return;
     const ids = shown.map(v => v.id);
     const next = arrayMove(ids, ids.indexOf(id), ids.indexOf(over.id as number));
@@ -167,16 +181,17 @@ export function App({ Settings, footer, openVideo, openLink }: {
     return t ? `テーマ「${t.name}」` : `${shown.findIndex(v => v.id === id) + 1}番目`;
   };
   const announcements: Announcements = {
-    onDragStart: () => '動画を持ち上げました',
+    onDragStart: ({ active }) => `${themeOf(active) ? 'テーマ' : '動画'}を持ち上げました`,
     onDragOver: ({ over }) => over ? `${place(over.id)}に移動中です` : '移動先の外です',
     onDragEnd: ({ over }) => over ? `${place(over.id)}に置きました` : '元の場所に戻しました',
     onDragCancel: () => '移動をやめました',
   };
   const close = () => setDialog(null);
-  const dragged = all.find(v => v.id === dragging);
+  const dragged = all.find(v => v.id === dragging?.id);
+  const draggedName = themeOf(dragging)?.name ?? (dragged && (picked.includes(dragged.id) && picked.length > 1 ? `${picked.length}本の動画` : displayName(dragged)));
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collision} onDragStart={e => setDragging(e.active.id as number)}
+    <DndContext sensors={sensors} collisionDetection={collision} onDragStart={e => setDragging(e.active)}
       accessibility={{ announcements, screenReaderInstructions: { draggable: 'スペースキーで持ち上げ、矢印キーで動かし、もう一度スペースキーで置きます。Escでやめます。' } }}
       onDragCancel={() => setDragging(null)} onDragEnd={dropped}>
       {!hasKey && (
@@ -240,8 +255,8 @@ export function App({ Settings, footer, openVideo, openLink }: {
             onRefresh={() => run(() => api.refreshVideo(current.id))} onDelete={() => setDialog({ kind: 'deleteVideo', video: current })} />
         ) : <main className="detail"><p className="empty">一覧から動画を選ぶと、ここに詳細が出ます。</p></main>}
       </div>
-      <DragOverlay dropAnimation={null}>
-        {dragged && <div className="drag">{picked.includes(dragged.id) && picked.length > 1 ? `${picked.length}本の動画` : displayName(dragged)}</div>}
+      <DragOverlay dropAnimation={null} modifiers={[besidePointer]}>
+        {draggedName && <div className="drag">{draggedName}</div>}
       </DragOverlay>
 
       {dialog?.kind === 'url' && (
