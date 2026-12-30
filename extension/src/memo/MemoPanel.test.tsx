@@ -79,15 +79,11 @@ test('書きかけは、別の動画を見て戻っても残る', async () => {
 });
 test('書いている間に再生が進んでも、書き始めた時刻に付く。全部消すと、次は書き直した時刻になる', async () => {
   const play = await show(); play(75.5);
-  expect(input()).toHaveAccessibleDescription('01:15に追加');
   await user.type(input(), '要'); play(95);
-  expect(input()).toHaveAccessibleDescription('01:15に追加');
   await user.clear(input());
-  expect(input()).toHaveAccessibleDescription('01:35に追加');
   await user.type(input(), '点'); play(120);
   await user.type(input(), '{Enter}');
   expect(post).toHaveBeenCalledExactlyOnceWith(1, { timeSec: 95, body: '点' });
-  expect(input()).toHaveAccessibleDescription('02:00に追加');
 });
 test('書き始めた時刻は、別の動画を見て戻っても残る', async () => {
   (await show())(75); await user.type(input(), '途中'); cleanup();
@@ -96,7 +92,6 @@ test('書き始めた時刻は、別の動画を見て戻っても残る', async
 });
 test('書き始めに時刻が分からなければ、分かってからの時刻に付く', async () => {
   const play = await show(null);
-  expect(input()).toHaveAccessibleDescription('時刻なしで追加');
   await user.type(input(), 'x'); play(30); await user.type(input(), '{Enter}');
   expect(post).toHaveBeenCalledWith(1, { timeSec: 30, body: 'x' });
 });

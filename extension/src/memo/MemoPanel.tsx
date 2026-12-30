@@ -116,11 +116,10 @@ export function MemoPanel({ videoId, durationSec, positionSec = 0, playingSec, g
 
   return (
     <section className="memo" aria-label="時刻メモ">
-      {playingSec !== undefined && <>
-        <textarea className="compose" aria-label="メモ" aria-describedby="memo-time" rows={1} maxLength={MAX} value={body} placeholder="メモを書いてEnterで追加"
+      {playingSec !== undefined && (
+        <textarea className="compose" aria-label="メモ" rows={1} maxLength={MAX} value={body} placeholder="メモを書いてEnterで追加"
           onChange={e => write(e.target.value)} onKeyDown={onEnter(add)} />
-        <p className="hint" id="memo-time">{timeSec === null ? '時刻なしで追加' : `${formatTime(timeSec)}に追加`}</p>
-      </>}
+      )}
       {problem && (
         <p role="alert" className="problem">{problem}
           {!memos && <button className="second" onClick={load}>もう一度読み込む</button>}</p>
