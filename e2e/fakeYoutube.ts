@@ -18,6 +18,13 @@ createServer((req, res) => {
         title: `動画その${n}`, channelTitle: '見本チャンネル', publishedAt: '2026-01-01T00:00:00Z', thumbnails: { medium: { url: thumb(n) } } } };
     }) });
   }
+  if (url.pathname === '/playlists') {
+    if (req.headers.authorization !== 'Bearer fake') { res.statusCode = 401; return send({}); }
+    return send({ items: ['統計の講義', '音楽理論', '長い名前のプレイリスト。2行になっても、本数や公開の範囲が読めるかを確かめる'].map((title, n) => ({
+      id: `PL${n}`, contentDetails: { itemCount: n * 60 }, status: { privacyStatus: ['private', 'unlisted', 'public'][n] },
+      snippet: { title, channelTitle: '見本チャンネル', ...(n && { thumbnails: { medium: { url: thumb(n) } } }) },
+    })) });
+  }
   if (url.pathname === '/playlistItems') {
     const from = Number(url.searchParams.get('pageToken') ?? 1);
     const items = Array.from({ length: Math.min(50, 121 - from) }, (_, i) => ({ contentDetails: { videoId: id(from + i) } }));

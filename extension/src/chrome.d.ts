@@ -36,6 +36,11 @@ declare namespace chrome {
       remove(name: string): Promise<void>; setAccessLevel(o: { accessLevel: 'TRUSTED_CONTEXTS' }): Promise<void>;
     };
   }
+  namespace identity {
+    function getAuthToken(o: { interactive: boolean }): Promise<{ token?: string }>;
+    function removeCachedAuthToken(o: { token: string }): Promise<void>;
+    function clearAllCachedAuthTokens(): Promise<void>;
+  }
   namespace alarms {
     function get(name: string): Promise<{ name: string } | undefined>;
     function create(name: string, o: { periodInMinutes: number }): Promise<void>;

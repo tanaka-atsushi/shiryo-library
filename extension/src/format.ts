@@ -16,6 +16,9 @@ export function formatTime(sec: number): string {
 export const importSummary = (r: ImportResult) =>
   `追加${r.added}件、登録済み${r.existing}件、取得不可${r.unavailable}件`;
 
+/** 取り込みが途中で止まったことと、そこまでの件数 */
+export const stoppedSummary = (r: ImportResult) => r.stopped ? `${stopMessage(r.stopped)}${r.videoIds.length ? `（${importSummary(r)}まで取り込みました）` : ''}` : '';
+
 const REASONS: Record<StopReason, string> = {
   quota: '本日の取得上限に達しました。',
   key: 'APIキーが未設定か、正しくありません。キーの設定を確かめてください',

@@ -7,7 +7,7 @@ const GOOGLE = 'https://www.googleapis.com';
 // 通しのテストは、本物のYouTubeにつながないよう、模擬のものと別の出力先を使う
 const fake = process.env.EXTENSION_YOUTUBE_API;
 const text = readFileSync(path.join(import.meta.dirname, 'manifest.json'), 'utf8');
-const manifest = fake ? text.replace(GOOGLE, fake) : text;
+const manifest = fake ? text.replace(`${GOOGLE}/*`, `${fake}/*`) : text;
 
 export default defineConfig({
   root: import.meta.dirname,

@@ -67,7 +67,7 @@ export const inTree = (themes: Theme[]) =>
 
 export function ThemeNav(p: {
   themes: Theme[]; view: View; allCount: number; noneCount: number;
-  onView: (v: View) => void; onAddUrl: () => void; onAddTheme: () => void; onSettings: () => void; footer?: ReactNode;
+  onView: (v: View) => void; onAddUrl: () => void; onPlaylists: () => void; onAddTheme: () => void; onSettings: () => void; footer?: ReactNode;
 }) {
   const items = (parentId: number | null): ReactNode => p.themes.filter(t => t.parentId === parentId).map(t => (
     <ThemeItem key={t.id} theme={t} current={p.view === t.id} onClick={() => p.onView(t.id)}>
@@ -78,6 +78,7 @@ export function ThemeNav(p: {
     <nav className="nav" aria-label="テーマ">
       <h1>資料ライブラリ</h1>
       <button className="primary" onClick={p.onAddUrl}>URLを追加</button>
+      <button className="second" onClick={p.onPlaylists}>自分のプレイリスト</button>
       <ul>
         <li><NavButton name="すべての動画" count={p.allCount} current={p.view === 'all'} onClick={() => p.onView('all')} /></li>
         <li><NavButton name="未整理" count={p.noneCount} current={p.view === 'none'} onClick={() => p.onView('none')} /></li>

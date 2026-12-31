@@ -12,15 +12,38 @@ const UNSUPPORTED = {
   invalid: 'YouTubeの動画かプレイリストのURLを入れてください',
 };
 
+type Deps = { db: LibraryDb; yt: YouTubeClient | null; now: () => Date };
+
 export async function importUrl(
-  deps: { db: LibraryDb; yt: YouTubeClient | null; now: () => Date },
+  deps: Deps,
   req: { url: string; themeId: number | null; choose?: 'video' | 'playlist' },
 ): Promise<ImportResult | { needsChoice: true }> {
-  const { db, yt } = deps;
   const parsed = parseYouTubeUrl(req.url);
   if (parsed.kind === 'unsupported') throw new ApiError(parsed.reason, UNSUPPORTED[parsed.reason]);
   if (parsed.kind === 'both' && !req.choose) return { needsChoice: true };
-  if (req.themeId !== null && !(await listThemes(db)).some(t => t.id === req.themeId)) {
+  return collect(deps, req.themeId, async (client, savePage) => {
+    if (parsed.kind === 'video' || (parsed.kind === 'both' && req.choose === 'video')) return savePage([parsed.videoId]);
+    let next: string | undefined;
+    do {
+      const page = await client.playlistPage(parsed.playlistId, next);
+      await savePage(page.videoIds);
+      next = page.next;
+    } while (next);
+  });
+}
+
+/** 選んだ動画を、並び順のまま取り込む */
+export const importVideos = (deps: Deps, req: { youtubeIds: string[]; themeId: number | null }): Promise<ImportResult> =>
+  collect(deps, req.themeId, async (_, savePage) => {
+    for (let i = 0; i < req.youtubeIds.length; i += 50) await savePage(req.youtubeIds.slice(i, i + 50));
+  });
+
+/** feedが渡す動画を保存し、件数を数える。途中で止まっても、保存した分は残す */
+async function collect(
+  deps: Deps, themeId: number | null, feed: (client: YouTubeClient, savePage: (ids: string[]) => Promise<void>) => Promise<void>,
+): Promise<ImportResult> {
+  const { db, yt } = deps;
+  if (themeId !== null && !(await listThemes(db)).some(t => t.id === themeId)) {
     throw new ApiError('notFound', 'テーマが見つかりません');
   }
 
@@ -50,7 +73,7 @@ export async function importUrl(
         if (created) count.added++; else count.existing++;
         saved.push(id);
       }
-      if (req.themeId !== null) await addToTheme(tx, req.themeId, saved);
+      if (themeId !== null) await addToTheme(tx, themeId, saved);
       return { saved, count };
     });
     for (const k of ['added', 'existing', 'unavailable'] as const) result[k] += done.count[k];
@@ -58,16 +81,7 @@ export async function importUrl(
   }
 
   try {
-    if (parsed.kind === 'video' || (parsed.kind === 'both' && req.choose === 'video')) {
-      await savePage([parsed.videoId]);
-    } else {
-      let next: string | undefined;
-      do {
-        const page = await client.playlistPage(parsed.playlistId, next);
-        await savePage(page.videoIds);
-        next = page.next;
-      } while (next);
-    }
+    await feed(client, savePage);
   } catch (e) {
     if (e instanceof YouTubeError) return stop(e.reason);
     throw e;

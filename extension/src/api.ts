@@ -1,11 +1,13 @@
 import { ApiError } from './errors.ts';
 import type { NoteDoc } from './shared/noteDoc.ts';
-import type { Found, ImportResult, Memo, Note, Theme, Video } from './shared/types.ts';
+import type { Found, ImportResult, Memo, Note, Theme, Video, VideoMeta } from './shared/types.ts';
 
 export { ApiError };
 export type { Found };
 
 export type Choose = 'video' | 'playlist';
+/** 登録する前の動画 */
+export type Candidate = { youtubeId: string } & Pick<VideoMeta, 'title' | 'channelTitle' | 'thumbnailUrl' | 'durationSec'>;
 export type VideoPatch = Partial<Pick<Video, 'status' | 'positionSec' | 'captions'>>;
 /** 画面から保存を読み書きする窓口。失敗は、messageをそのまま画面に出せるApiErrorで知らせる */
 export type Api = {
@@ -15,6 +17,10 @@ export type Api = {
   order: (theme: number) => Promise<number[]>;
   themes: () => Promise<Theme[]>;
   importUrl: (url: string, themeId: number | null, choose?: Choose) => Promise<ImportResult | { needsChoice: true }>;
+  /** 登録する前の動画の情報。見られない動画は、答えに入らない */
+  lookUp: (youtubeIds: string[]) => Promise<Candidate[]>;
+  /** 選んだ動画を、並び順のまま取り込む */
+  importVideos: (youtubeIds: string[], themeId: number | null) => Promise<ImportResult>;
   patchVideo: (id: number, patch: VideoPatch) => Promise<Video>;
   deleteVideo: (id: number) => Promise<unknown>;
   refreshVideo: (id: number) => Promise<Video>;
@@ -44,7 +50,7 @@ export type Api = {
 const notReady = async (): Promise<never> => { throw new ApiError('internal', '保存の準備ができていません。この画面を読み直してください'); };
 /** 中身は、画面を出す前にswitchToLocalが入れる */
 export const api: Api = {
-  status: notReady, videos: notReady, order: notReady, themes: notReady, importUrl: notReady, patchVideo: notReady, deleteVideo: notReady,
+  status: notReady, videos: notReady, order: notReady, themes: notReady, importUrl: notReady, lookUp: notReady, importVideos: notReady, patchVideo: notReady, deleteVideo: notReady,
   refreshVideo: notReady, setTags: notReady, orderVideos: notReady, bulk: notReady, prepareSearch: notReady, search: notReady, memos: notReady, addMemo: notReady,
   patchMemo: notReady, deleteMemo: notReady, note: notReady, saveNote: notReady, image: notReady, uploadImage: notReady,
   createTheme: notReady, renameTheme: notReady, deleteTheme: notReady, moveTheme: notReady, orderTheme: notReady,

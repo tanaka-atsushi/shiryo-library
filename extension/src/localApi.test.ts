@@ -47,6 +47,14 @@ test('動画ごとに字幕を覚える', async () => {
 });
 test('両方を含むURLは選択を求める', async () =>
   expect(await api.importUrl(`https://www.youtube.com/watch?v=${vid(1)}&list=PLabcdefghijklmnop`, null)).toEqual({ needsChoice: true }));
+test('登録する前に題名などを調べ、選んだ分だけを取り込む。見られない動画は除く', async () => {
+  yt = fakeClient({ missing: [vid(2)] });
+  expect((await api.lookUp([vid(3), vid(2), vid(1)])).map(c => [c.youtubeId, c.title])).toEqual([[vid(3), `題名 ${vid(3)}`], [vid(1), `題名 ${vid(1)}`]]);
+  expect(await api.videos()).toEqual([]);
+  expect(await api.importVideos([vid(3)], null)).toMatchObject({ added: 1 });
+  yt = null;
+  await bad(api.lookUp([vid(1)]), 'key');
+});
 test('キーがなくても一覧は見られ、後から設定すると使える', async () => {
   yt = null;
   expect([await api.status(), await api.videos()]).toEqual([{ hasKey: false }, []]);

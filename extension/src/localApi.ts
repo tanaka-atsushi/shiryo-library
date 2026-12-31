@@ -9,7 +9,7 @@ import { prepareSearch, searchVideos } from './store/search.ts';
 import * as themes from './store/themes.ts';
 import * as videos from './store/videos.ts';
 import { YouTubeError, type YouTubeClient } from './youtube/client.ts';
-import { importUrl } from './youtube/importUrl.ts';
+import { importUrl, importVideos } from './youtube/importUrl.ts';
 import { refreshVideos } from './youtube/refresh.ts';
 
 /** ytは、キーを後から設定しても使えるよう、そのたびに尋ねる */
@@ -22,7 +22,7 @@ const YOUTUBE_FAILED = {
   temporary: 'YouTubeが一時的に応答できません。少し待ってから試してください',
   notFound: 'YouTubeで見つかりませんでした',
 };
-function forScreen(e: unknown): ApiError {
+export function forScreen(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
   if (e instanceof YouTubeError) return new ApiError(e.reason, YOUTUBE_FAILED[e.reason]);
   const { name } = e as Error;
@@ -51,6 +51,13 @@ export function createLocalApi({ db, yt, now }: LocalDeps): Api {
     themes: () => guard(() => themes.listThemes(db)),
     importUrl: (url, themeId, choose) => guard(async () =>
       importUrl({ db, yt: await yt(), now }, { url: read.text(url, 'URL', 2000), themeId, choose })),
+    lookUp: list => guard(async () => {
+      const client = await yt();
+      if (!client) throw new YouTubeError('key');
+      const found = await client.videos(list);
+      return list.flatMap(youtubeId => { const meta = found.get(youtubeId); return meta ? [{ youtubeId, ...meta }] : []; });
+    }),
+    importVideos: (youtubeIds, themeId) => guard(async () => importVideos({ db, yt: await yt(), now }, { youtubeIds, themeId })),
     patchVideo: (id, p) => guard(async () => {
       const patch = {
         status: read.opt(p.status, read.status), positionSec: read.opt(p.positionSec, read.seconds), captions: read.opt(p.captions, read.captions),

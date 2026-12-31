@@ -10,6 +10,7 @@ import { api } from './api.ts';
 import { STATUS, displayName, importSummary, tagsOf } from './format.ts';
 import { BulkBar } from './library/BulkBar.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
+import { PlaylistsDialog } from './library/Playlists.tsx';
 import { loadPlace, savePlace } from './library/place.ts';
 import type { OpenVideo } from './library/openVideo.ts';
 import { SearchBar } from './library/SearchBar.tsx';
@@ -21,7 +22,7 @@ import { whyStay } from './note/NoteEditor.tsx';
 import { SETTINGS } from './youtubeTab.ts';
 import { useLibraryChange } from './store/useLibraryChange.ts';
 
-type Open = null | { kind: 'settings' } | { kind: 'url'; settings?: boolean } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
+type Open = null | { kind: 'settings' | 'playlists' } | { kind: 'url'; settings?: boolean } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
   | { kind: 'deleteVideo'; video: Video };
 
 // 動画は、テーマの上ならテーマを優先し、それ以外は並べ替え先を探す
@@ -204,7 +205,8 @@ export function App({ Settings, footer, openVideo, openLink }: {
       )}
       <div className="app">
         <ThemeNav themes={themes} view={view} allCount={all.length} noneCount={all.filter(v => !v.themeIds.length).length}
-          onView={changeView} onAddUrl={() => setDialog({ kind: 'url' })} onAddTheme={() => setDialog({ kind: 'newTheme', parentId: null })}
+          onView={changeView} onAddUrl={() => setDialog({ kind: 'url' })} onPlaylists={() => setDialog({ kind: 'playlists' })}
+          onAddTheme={() => setDialog({ kind: 'newTheme', parentId: null })}
           onSettings={() => setDialog({ kind: 'settings' })} footer={footer} />
         <section className="list" aria-label="動画一覧">
           <div className="tools">
@@ -270,6 +272,10 @@ export function App({ Settings, footer, openVideo, openLink }: {
       )}
       {(dialog?.kind === 'settings' || dialog?.kind === 'url' && dialog.settings) && (
         <Settings onClose={() => { setDialog(dialog.kind === 'url' ? { kind: 'url' } : null); checkKey(); }} />
+      )}
+      {dialog?.kind === 'playlists' && (
+        <PlaylistsDialog themes={themes} themeId={theme?.id ?? null} known={new Set(all.map(v => v.youtubeId))} onClose={close} onImported={imported}
+          onSettings={() => setDialog({ kind: 'settings' })} />
       )}
       {dialog?.kind === 'newTheme' && (
         <NameDialog title="テーマを追加" onClose={close} onOk={name => run(() => api.createTheme(name, dialog.parentId))} />

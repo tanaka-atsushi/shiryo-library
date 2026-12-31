@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ImportResult, Theme } from '../shared/types.ts';
 import { api, type Choose } from '../api.ts';
-import { importSummary, stopMessage } from '../format.ts';
+import { stoppedSummary } from '../format.ts';
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -53,7 +53,7 @@ export function AddUrlDialog(p: {
       if ('needsChoice' in r) { setChoosing(true); return; }
       p.onImported(r);
       setBadKey(r.stopped?.reason === 'key');
-      if (r.stopped) setProblem(`${stopMessage(r.stopped)}${r.videoIds.length ? `（${importSummary(r)}まで取り込みました）` : ''}`);
+      if (r.stopped) setProblem(stoppedSummary(r));
       else p.onClose();
     } catch (e) {
       setProblem((e as Error).message);

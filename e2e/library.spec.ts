@@ -31,6 +31,44 @@ test.describe('整理ページ', () => {
     await expect(page.getByLabel(/^APIキー/)).toHaveValue('');
   });
 
+  test('Googleにログインすると、自分のプレイリストが出て、動画を選んで追加できる', async () => {
+    const page = await enterKey(chrome);
+    await page.getByRole('dialog').press('Escape');
+    // 本物のログインの窓は出さず、許可の印だけを模擬のものにする
+    await page.evaluate(() => {
+      let on = false;
+      Object.assign((globalThis as any).chrome.identity, {
+        getAuthToken: async (o: { interactive: boolean }) => { on ||= o.interactive; if (!on) throw new Error('OAuth2 not granted'); return { token: 'fake' }; },
+        clearAllCachedAuthTokens: async () => { on = false; },
+      });
+    });
+    await page.getByRole('button', { name: '自分のプレイリスト' }).click();
+    await page.getByRole('button', { name: 'Googleでログイン' }).click();
+    await expect(page.locator('.playlists li')).toHaveCount(4);
+    await expect(page.locator('.playlists li').first()).toHaveText('統計の講義0本・非公開');
+    await page.screenshot({ path: 'test-results/ext-playlists.png' });
+    await page.getByRole('button', { name: '音楽理論' }).click();
+    await expect(page.locator('.playlists input')).toHaveCount(49); // 50本のうち、1本は見られない
+    await expect(page.getByText('見られない動画が1本')).toBeVisible();
+    await page.getByLabel(/^動画その3見本/).check();
+    await page.getByLabel(/^動画その1見本/).check();
+    await page.screenshot({ path: 'test-results/ext-pick.png' });
+    await page.getByRole('button', { name: '2本を追加' }).click();
+    await expect(page.getByText('追加2件')).toBeVisible();
+    await expect(page.locator('.item')).toHaveCount(2);
+    await page.getByRole('button', { name: '自分のプレイリスト' }).click();
+    await page.getByRole('button', { name: '高く評価した動画' }).click();
+    await expect(page.getByLabel(/^動画その1見本.*登録済み/)).not.toBeChecked();
+    await page.getByRole('button', { name: '続きを読み込む' }).click();
+    await expect(page.locator('.playlists input')).toHaveCount(99);
+    await page.getByRole('button', { name: 'すべて選ぶ' }).click();
+    await expect(page.getByRole('button', { name: '97本を追加' })).toBeVisible();
+    await page.getByRole('button', { name: '一覧へ戻る' }).click();
+    await page.getByRole('button', { name: 'ログアウト' }).click();
+    await expect(page.getByRole('button', { name: 'Googleでログイン' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/ext-login.png' });
+  });
+
   test('画像を貼って書き込んだノートが、読み直しても残る', async () => {
     const page = await enterKey(chrome);
     await page.getByRole('dialog').press('Escape');

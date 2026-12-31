@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import type { ImportResult } from '../shared/types.ts';
 import type { LibraryDb } from '../store/db.ts';
-import { importUrl } from './importUrl.ts';
+import { importUrl, importVideos } from './importUrl.ts';
 import { createTheme } from '../store/themes.ts';
 import { getVideo, listVideos } from '../store/videos.ts';
 import { NOW, freshDb, fakeClient, vid } from '../testing.ts';
@@ -56,6 +56,14 @@ test('両方を含むURLは選択を求め、選んだ方だけを取り込む',
   expect(await run(BOTH, yt())).toEqual({ needsChoice: true });
   expect(await run(BOTH, yt(), null, 'video')).toMatchObject({ added: 1 });
   expect(await run(BOTH, yt(), null, 'playlist')).toMatchObject({ added: 1, existing: 1 });
+});
+test('選んだ動画だけを、並び順のままテーマへ入れる。50本を超えても、途中で止まれば取り込めた分を残す', async () => {
+  const t = await theme('研究'), add = (youtubeIds: string[], yt = fakeClient()) => importVideos({ db, yt, now: () => NOW }, { youtubeIds, themeId: t });
+  expect(await add([vid(3), vid(1)], fakeClient({ missing: [vid(1)] }))).toMatchObject({ added: 1, unavailable: 1, stopped: null });
+  expect(await add([vid(5), vid(3), vid(1)])).toMatchObject({ added: 2, existing: 1 });
+  expect((await listVideos(db, NOW, { themeId: t })).map(v => v.youtubeId)).toEqual([vid(3), vid(5), vid(1)]);
+  expect(await add(range(10, 130))).toMatchObject({ added: 120 });
+  expect(await importVideos({ db, yt: null, now: () => NOW }, { youtubeIds: [vid(200)], themeId: null })).toMatchObject({ added: 0, stopped: { reason: 'key' } });
 });
 test('登録した動画に情報が付く', async () => {
   const { videoIds } = await run(ONE);
