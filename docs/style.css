@@ -1,0 +1,11 @@
+:root { --desk: #dfe6ea; --ink: #1b2c3f; --soft: #566778; --line: #c6d0d7; --blue: #1f55b5; }
+body { margin: 0; background: var(--desk); color: var(--ink); font: 16px/1.8 "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 32px 28px 56px; background: #fff; min-height: 100vh; box-sizing: border-box; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 20px; padding-bottom: 14px; margin-bottom: 32px; border-bottom: 1px solid var(--line); font-size: 14px; }
+nav [aria-current] { color: var(--ink); font-weight: 700; text-decoration: none; }
+h1 { font-size: 26px; line-height: 1.4; margin: 0 0 12px; }
+h2 { font-size: 19px; margin: 36px 0 8px; }
+p, ul { margin: 0 0 14px; }
+ul { padding-left: 22px; }
+a { color: var(--blue); overflow-wrap: anywhere; }
+.date { color: var(--soft); font-size: 14px; }
