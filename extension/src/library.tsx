@@ -16,7 +16,8 @@ const db = await start(db => {
       <div className="row end"><button type="button" className="second" onClick={onClose}>閉じる</button></div>
     </Modal>
   );
-  return <App Settings={Settings} onLogin={() => { refresh(db); }} openVideo={openVideo} openLink={openLink} footer={<BackupTime db={db} />} />;
+  return <App Settings={Settings} onLogin={() => { refresh(db); }} openVideo={openVideo} 
+    openLink={async url => { await openLink((await chrome.tabs.getCurrent()).id!, url); }} footer={<BackupTime db={db} />} />;
 });
 // 片付けと取り直しは、画面を出した後に裏で行う
 if (db) {

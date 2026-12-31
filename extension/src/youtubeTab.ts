@@ -16,13 +16,6 @@ function videoIdOf(url: string | undefined): string | null {
   const p = parseYouTubeUrl(url);
   return p.kind === 'video' || p.kind === 'both' ? p.videoId : null;
 }
-/** 見ているタブ。YouTubeのほかはURLを読む権限がないので、ここでnullになる */
-async function current() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const youtubeId = videoIdOf(tab?.url);
-  return tab?.id !== undefined && youtubeId ? { tabId: tab.id, youtubeId, title: tab.title ?? '' } : null;
-}
-
 type Track = { vss_id?: string; translationLanguage?: { languageCode: string; languageName: string } };
 /** YouTubeのプレイヤーの、字幕の仕組み。説明書にはなく、変わることがある */
 type Player = Element & {
@@ -138,10 +131,9 @@ function endWithPanel() {
   const w = window as unknown as { shiryoPanel?: boolean };
   if (w.shiryoPanel) return;
   w.shiryoPanel = true;
-  chrome.runtime.connect().onDisconnect.addListener(() => {
-    w.shiryoPanel = false;
+  chrome.runtime.onConnect.addListener(panel => panel.onDisconnect.addListener(() => {
     for (const el of document.querySelectorAll<HTMLElement>('[data-shiryo-loop]')) delete el.dataset.shiryoLoop;
-  });
+  }));
 }
 const run = async (tabId: number, youtubeId: string, move: Move | null = null, want: string | null = null) => {
   try {
@@ -150,50 +142,49 @@ const run = async (tabId: number, youtubeId: string, move: Move | null = null, w
   } catch { return null; } // ページの読み込み中
 };
 
-export const youtubeTab = {
+/** 1つのタブのYouTube。横のパネルはタブごとに別にあり、隠れている間も動くので、見ているタブではなく、自分のタブだけを相手にする */
+export const youtubeIn = (tabId: number) => ({
+  /** 動画のページでなければnull。YouTubeのほかはURLを読む権限がないので、これもnull */
   async read(): Promise<Watching | null> {
-    const tab = await current();
-    return tab && {
-      youtubeId: tab.youtubeId, title: tab.title.replace(/^\(\d+\+?\) /, '').replace(/ - YouTube$/, ''),
-      ...await run(tab.tabId, tab.youtubeId) ?? { time: null, playing: false, ended: false, captions: null, picked: false, loop: null },
-    };
+    const tab = await chrome.tabs.get(tabId).catch(() => null); // タブが閉じられた
+    const youtubeId = videoIdOf(tab?.url);
+    return youtubeId ? {
+      youtubeId, title: (tab!.title ?? '').replace(/^\(\d+\+?\) /, '').replace(/ - YouTube$/, ''),
+      ...await run(tabId, youtubeId) ?? { time: null, playing: false, ended: false, captions: null, picked: false, loop: null },
+    } : null;
   },
-  async seek(youtubeId: string, sec: number): Promise<void> {
-    const tab = await current();
-    if (tab) await run(tab.tabId, youtubeId, { sec });
-  },
+  async seek(youtubeId: string, sec: number): Promise<void> { await run(tabId, youtubeId, { sec }); },
   /** 今の位置から動かす。負なら戻る。続けて押してもずれないよう、位置はページの中で読む */
-  async skip(youtubeId: string, by: number): Promise<void> {
-    const tab = await current();
-    if (tab) await run(tab.tabId, youtubeId, { by });
-  },
+  async skip(youtubeId: string, by: number): Promise<void> { await run(tabId, youtubeId, { by }); },
   /** 押すたびに、区間を覚え始める、覚えた区間を繰り返す、やめて区間の終わりから続ける、と進む */
   async loop(youtubeId: string): Promise<void> {
-    const tab = await current();
-    if (!tab) return;
-    await run(tab.tabId, youtubeId, { loop: true });
-    await chrome.scripting.executeScript({ target: { tabId: tab.tabId }, func: endWithPanel, args: [] }).catch(() => {});
+    await run(tabId, youtubeId, { loop: true });
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, func: endWithPanel, args: [] });
+      chrome.tabs.connect(tabId); // パネルが閉じると切れる
+    } catch { /* ページの読み込み中 */ }
   },
-  async setCaptions(youtubeId: string, captions: string): Promise<void> {
-    const tab = await current();
-    if (tab) await run(tab.tabId, youtubeId, null, captions);
-  },
-};
-export type YouTubeTab = typeof youtubeTab;
+  async setCaptions(youtubeId: string, captions: string): Promise<void> { await run(tabId, youtubeId, null, captions); },
+});
+export type YouTubeTab = ReturnType<typeof youtubeIn>;
+
+/** そのタブだけに横のパネルを出す。ほかのタブへ移ると隠れ、戻るとまた出る。利用者が押した直後でないと開けないので、設定が済むのを待たない */
+function showPanel(tabId: number): Promise<void> {
+  chrome.sidePanel.setOptions({ tabId, path: `panel.html?tab=${tabId}`, enabled: true });
+  return chrome.sidePanel.open({ tabId });
+}
 
 /** 整理ページのタブのまま、動画をYouTubeで開き、横のパネルも出す。整理ページへは、Chromeの「戻る」で帰れる */
 export async function openVideo(youtubeId: string, sec: number): Promise<void> {
   const here = await chrome.tabs.getCurrent();
-  // パネルは、利用者が押した直後でないと開けない。開けなくても動画は見られるので、先へ進む
-  await chrome.sidePanel.open({ windowId: here.windowId }).catch(() => {});
+  await showPanel(here.id!).catch(() => {}); // 開けなくても動画は見られるので、先へ進む
   const at = Math.floor(sec);
   await chrome.tabs.update(here.id!, { url: `https://www.youtube.com/watch?v=${youtubeId}${at ? `&t=${at}s` : ''}` });
 }
 
-/** ノートのリンクを、見ているタブのまま開く。元のページへは、Chromeの「戻る」で帰れる */
-export async function openLink(url: string): Promise<void> {
-  const [here] = await chrome.tabs.query({ active: true, currentWindow: true });
-  await chrome.tabs.update(here!.id!, { url });
+/** ノートのリンクを、同じタブのまま開く。元のページへは、Chromeの「戻る」で帰れる */
+export async function openLink(tabId: number, url: string): Promise<void> {
+  await chrome.tabs.update(tabId, { url });
 }
 
 /** ノートの画像を、横のパネルより大きい別の窓で開く。窓は1つだけを使い回し、増やさない */
@@ -226,27 +217,21 @@ async function showLibrary(here: chrome.tabs.Tab): Promise<void> {
 }
 
 /** 横のパネルから整理ページへ移る。整理ページが狭くならないよう、パネルは閉じる */
-export async function openLibraryPage(): Promise<void> {
-  const [here] = await chrome.tabs.query({ active: true, currentWindow: true });
-  await showLibrary(here!);
+export async function openLibraryPage(tabId: number): Promise<void> {
+  await showLibrary(await chrome.tabs.get(tabId));
   window.close();
 }
 
-/** ツールバーのアイコンを押したとき。動画のページなら横のパネルを出し、ほかなら整理ページへ移る */
+/** ツールバーのアイコンを押したとき。動画のページなら、そのタブだけに横のパネルを出し、ほかなら整理ページへ移る */
 export async function pressIcon(here: chrome.tabs.Tab): Promise<void> {
-  // すでに開いているパネルには閉じてもらう。開いていなければ、受け取る相手がなく失敗する
-  chrome.runtime.sendMessage({ iconPressed: here.windowId }).catch(() => {});
-  // パネルは、押した直後でないと開けない。何も待たずに開く
-  if (videoIdOf(here.url)) await chrome.sidePanel.open({ windowId: here.windowId });
+  // このタブですでに開いているパネルには閉じてもらう。開いていなければ、受け取る相手がなく失敗する
+  chrome.runtime.sendMessage({ iconPressed: here.id }).catch(() => {});
+  if (videoIdOf(here.url)) await showPanel(here.id!);
   else await showLibrary(here);
 }
-/** 開いているパネルが、自分のウィンドウでアイコンが押されたことを知る。どのウィンドウのパネルかは、パネル自身しか分からない */
-export function onIconPressed(fn: () => void): () => void {
-  const hear = async (m: unknown) => {
-    const at = (m as { iconPressed?: number }).iconPressed;
-    if (at !== undefined && at === (await chrome.windows.getCurrent()).id) fn();
-  };
-  const listen = (m: unknown) => { hear(m); }; // Promiseを返すと、返事を待たせてしまう
+/** 開いているパネルが、自分のタブでアイコンが押されたことを知る */
+export function onIconPressed(tabId: number, fn: () => void): () => void {
+  const listen = (m: unknown) => { if ((m as { iconPressed?: number }).iconPressed === tabId) fn(); };
   chrome.runtime.onMessage.addListener(listen);
   return () => chrome.runtime.onMessage.removeListener(listen);
 }

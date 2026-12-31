@@ -12,6 +12,5 @@
   },
   "host_permissions": ["https://www.youtube.com/*", "https://www.googleapis.com/*"],
   "action": { "default_title": "資料ライブラリを開く" },
-  "background": { "service_worker": "background.js", "type": "module" },
-  "side_panel": { "default_path": "panel.html" }
+  "background": { "service_worker": "background.js", "type": "module" }
 }

@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { attachPanel, logIn, launch, libraryUrl, openPanel, pressIcon, vid, type Chrome } from './extensionChrome.ts';
+import { attachPanel, logIn, launch, libraryUrl, openPanel, panels, pressIcon, vid, type Chrome } from './extensionChrome.ts';
 
 let chrome: Chrome, youtube: Page;
 test.beforeEach(async () => { chrome = await launch(); youtube = chrome.context.pages()[0]!; });
@@ -170,13 +170,50 @@ test('横のパネルで追加した動画を、その場でテーマに入れ�
   await library.keyboard.press('Enter');
   await expect(library.getByRole('button', { name: /^実験 *1$/ })).toBeVisible();
 });
-test('タブを移ると、見ているタブに合わせて変わる。動画でないページからも、同じタブで整理ページへ移る', async () => {
+test('パネルは押したタブだけに出て、隠れている間も自分のタブの動画だけを追い、書きかけとループを保つ', async () => {
+  const library = await logIn(chrome); await library.close();
+  await youtube.goto(`https://www.youtube.com/watch?v=${vid(1)}`);
+  const panel = await openPanel(chrome, youtube);
+  await expect.poll(panel.text).toContain('ライブラリに追加');
+  await panel.click('ライブラリに追加');
+  await expect.poll(() => panel.count('.compose')).toBe(1);
+  await panel.write('書きかけのメモ');
+  const looping = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('#movie_player')!.dataset.shiryoLoop?.split(' ')[0] ?? null);
+  await panel.press('.loop'); await expect.poll(() => looping(youtube)).toBe(vid(1));
+
+  // 別の動画のタブでは、押すまで出ない
+  const other = await chrome.context.newPage();
+  await other.goto(`https://www.youtube.com/watch?v=${vid(2)}`);
+  await expect.poll(panel.visible).toBe(false);
+  expect(await panels(chrome.cdp)).toHaveLength(1);
+  await other.waitForTimeout(1500);
+  expect(await panel.text()).toContain('動画その1'); // 見ているタブにつられない
+  const second = await openPanel(chrome, other);
+  await expect.poll(second.text).toContain('ライブラリに追加');
+  expect(await second.visible()).toBe(true); expect(await panel.isOpen()).toBe(true);
+  await second.click('ライブラリに追加');
+  await expect.poll(second.text).toContain('動画その2');
+  await second.press('.loop'); await expect.poll(() => looping(other)).toBe(vid(2));
+  await other.evaluate(() => { document.querySelector('video')!.currentTime = 200; });
+  await expect.poll(second.time).toBe('03:20');
+  expect(await panel.time()).toBe('01:15');
+
+  // 片方を閉じても、もう片方のパネルとループは残る
+  await pressIcon(chrome, other);
+  await expect.poll(second.isOpen).toBe(false);
+  await expect.poll(() => looping(other)).toBeNull();
+  expect(await panel.isOpen()).toBe(true); expect(await looping(youtube)).toBe(vid(1));
+  await youtube.bringToFront();
+  await expect.poll(panel.visible).toBe(true);
+  expect(await panel.memo()).toBe('書きかけのメモ');
+  await other.bringToFront();
+  await expect.poll(panel.visible).toBe(false);
+  await youtube.close(); // タブを閉じると、そのパネルも消える
+  await expect.poll(() => panels(chrome.cdp)).toHaveLength(0);
+});
+test('動画でないページへ移ると案内に変わり、そこからも、同じタブで整理ページへ移る', async () => {
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(2)}`);
   const panel = await openPanel(chrome, youtube);
-  await expect.poll(panel.text).toContain('模擬の動画');
-  const other = await chrome.context.newPage();
-  await expect.poll(panel.text).toContain('YouTubeで動画を開くと');
-  await other.close();
   await expect.poll(panel.text).toContain('模擬の動画');
   await youtube.goto('https://www.youtube.com/watch');
   await expect.poll(panel.text).toContain('YouTubeで動画を開くと');
@@ -341,7 +378,7 @@ test('アイコンを押すと、動画ではパネルが開閉し、それ以�
   await youtube.goto('https://www.youtube.com/watch'); // 個別の動画ではないページ
   await pressIcon(chrome, youtube);
   await expect(youtube).toHaveURL(libraryUrl(chrome));
-  await expect.poll(panel.isOpen).toBe(false);
+  await expect.poll(again.isOpen).toBe(false);
 
   await youtube.evaluate(() => { document.title = '読み直していない'; });
   await pressIcon(chrome, youtube);
@@ -351,6 +388,6 @@ test('アイコンを押すと、動画ではパネルが開閉し、それ以�
   await youtube.goto('about:blank'); // YouTubeのほか
   await pressIcon(chrome, youtube);
   await expect(youtube.getByRole('heading', { name: '資料ライブラリ' })).toBeVisible();
-  expect(await panel.isOpen()).toBe(false);
+  expect(await panels(chrome.cdp)).toHaveLength(0);
   expect(chrome.context.pages()).toHaveLength(1);
 });

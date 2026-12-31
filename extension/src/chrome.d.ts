@@ -10,16 +10,18 @@ declare namespace chrome {
   }
   namespace tabs {
     type Tab = { id?: number; url?: string; title?: string; windowId: number; active?: boolean };
-    function query(q: { active?: boolean; currentWindow?: boolean; url?: string }): Promise<Tab[]>;
+    function get(id: number): Promise<Tab>;
+    function query(q: { url: string }): Promise<Tab[]>;
     /** 呼び出したページのタブ */
     function getCurrent(): Promise<Tab>;
     function update(id: number, o: { active?: boolean; url?: string }): Promise<Tab | undefined>;
+    /** パネルとページに入れたスクリプトをつなぐ。パネルが閉じると切れる */
+    function connect(id: number): unknown;
   }
   namespace action {
     const onClicked: Listen<[tabs.Tab]>;
   }
   namespace windows {
-    function getCurrent(): Promise<{ id?: number }>;
     function update(id: number, o: { focused: boolean }): Promise<unknown>;
     function create(o: { url: string; type: 'popup'; width: number; height: number; left: number; top: number }): Promise<unknown>;
   }
@@ -28,7 +30,8 @@ declare namespace chrome {
   }
   namespace sidePanel {
     function setPanelBehavior(o: { openPanelOnActionClick: boolean }): Promise<void>;
-    function open(o: { windowId: number }): Promise<void>;
+    function setOptions(o: { tabId: number; path: string; enabled: boolean }): Promise<void>;
+    function open(o: { tabId: number }): Promise<void>;
   }
   namespace storage {
     const local: { remove(name: string): Promise<void> };
@@ -47,9 +50,7 @@ declare namespace chrome {
     const onStartup: Listen<[]>;
     const onInstalled: Listen<[]>;
     function getURL(path: string): string;
-    /** ページに入れたスクリプトとパネルをつなぐ。パネルが閉じると切れる */
-    function connect(): { onDisconnect: Listen<[]> };
-    const onConnect: Listen<[]>;
+    const onConnect: Listen<[{ onDisconnect: Listen<[]> }]>;
     function sendMessage(m: unknown): Promise<unknown>;
     const onMessage: Listen<[unknown]> & { removeListener(fn: (m: unknown) => void): void };
   }

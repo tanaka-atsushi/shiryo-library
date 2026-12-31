@@ -112,15 +112,21 @@ export async function openPanel(chrome: Chrome, page: Page) {
   return attachPanel(chrome.cdp);
 }
 
-/** 開いている横のパネルにつなぐ */
+/** 開いている横のパネル。ほかのタブに付いていて、隠れているものも入る */
+export const panels = async (cdp: CDPSession) =>
+  (await cdp.send('Target.getTargets', { filter: [{ type: 'page' }] })).targetInfos.filter(t => t.url.includes('/panel.html')).map(t => t.targetId);
+const attached = new Set<string>();
+/** 新しく開いた横のパネルにつなぐ */
 export async function attachPanel(cdp: CDPSession) {
-  const targets = async (type: string) => (await cdp.send('Target.getTargets', { filter: [{ type }] })).targetInfos;
-  const find = async () => (await targets('page')).find(t => t.url.endsWith('/panel.html'))?.targetId;
+  const find = async () => (await panels(cdp)).find(id => !attached.has(id));
   await expect.poll(find).toBeTruthy();
-  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId: (await find())!, flatten: false });
+  const targetId = (await find())!;
+  attached.add(targetId);
+  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: false });
   let last = 0;
   const waiting = new Map<number, (r: any) => void>();
   cdp.on('Target.receivedMessageFromTarget', e => {
+    if (e.sessionId !== sessionId) return;
     const m = JSON.parse(e.message);
     waiting.get(m.id)?.(m.result);
   });
@@ -171,7 +177,8 @@ export async function attachPanel(cdp: CDPSession) {
     caretBelow: (selector: string) => run(`(() => { const s = getSelection(), r = s.getRangeAt(0), e = s.anchorNode, box = r.getClientRects()[0] ?? (e.nodeType === 1 ? e : e.parentElement).getBoundingClientRect(); return box.top - document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().bottom; })()`) as Promise<number>,
     count: (selector: string) => run(`document.querySelectorAll(${JSON.stringify(selector)}).length`) as Promise<number>,
     scrolled: () => run(`document.querySelector('.panel').scrollTop`) as Promise<number>,
-    isOpen: async () => !!await find(),
+    isOpen: async () => (await panels(cdp)).includes(targetId),
+    visible: () => run(`document.visibilityState === 'visible'`) as Promise<boolean>,
     overflow: () => run('document.documentElement.scrollWidth - document.documentElement.clientWidth') as Promise<number>,
     shoot: async (file: string) => writeFileSync(file, Buffer.from((await send('Page.captureScreenshot')).data, 'base64')),
   };

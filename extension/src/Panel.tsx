@@ -39,10 +39,10 @@ function Skip({ onSkip }: { onSkip: (by: number) => void }) {
   );
 }
 
-/** 見ているタブの動画を追いかける */
+/** パネルが付いているタブの動画を追いかける */
 type NoteLinks = { openLink: (url: string) => void; openPicture: (videoId: number, file: string, nth: number) => void };
 export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks & {
-  youtube: YouTubeTab; openLibraryPage: (settings?: boolean) => void;
+  youtube: YouTubeTab; openLibraryPage: () => void;
   /** パネルを開いたままアイコンが押されたら呼ぶ。返り値で取り消す */
   onIcon: (pressed: () => void) => () => void;
 }) {
@@ -78,7 +78,7 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
   return (
     <div className="panel">
       <header>
-        <button className="quiet to-library" onClick={() => leave(() => openLibraryPage())}>整理ページ</button>
+        <button className="quiet to-library" onClick={() => leave(openLibraryPage)}>整理ページ</button>
         {page && <Skip onSkip={async by => { await youtube.skip(page.youtubeId, by); look(); }} />}
         {stay && <p role="alert" className="problem">{stay}</p>}
       </header>

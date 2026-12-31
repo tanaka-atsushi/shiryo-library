@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { onIconPressed, openLibraryPage, openLink, openPicture, openVideo, pressIcon, youtubeTab } from './youtubeTab.ts';
+import { onIconPressed, openLibraryPage, openLink, openPicture, openVideo, pressIcon, youtubeIn } from './youtubeTab.ts';
 
 const ID = 'M7lc1UVf-VE';
+const youtubeTab = youtubeIn(7);
 let tab: { id: number; url?: string; title?: string } | undefined;
 const watch = `https://www.youtube.com/watch?v=${ID}&list=PLabcdefghijklmnop&t=30s`;
 
@@ -11,7 +12,7 @@ beforeEach(() => {
   document.querySelector('video')!.currentTime = 75.5;
   tab = { id: 7, url: watch, title: '(3) 埋め込みの作り方 - YouTube' };
   vi.stubGlobal('chrome', {
-    tabs: { query: async () => tab ? [tab] : [] },
+    tabs: { get: async (id: number) => { if (tab?.id !== id) throw new Error('No tab'); return tab; } },
     scripting: { executeScript: async ({ func, args }: any) => [{ result: func(...args) }] },
   });
 });
@@ -32,6 +33,10 @@ test('再生中か、見終えたかを読む。次の動画へすぐ移って�
 test.each([['動画でないYouTubeのページ', 'https://www.youtube.com/@name'], ['ほかのサイト', undefined],
   ['ホーム', 'https://www.youtube.com/'], ['再生リスト', 'https://www.youtube.com/playlist?list=PLabcdefghijklmnop']])(
   '%sではnull', async (_name, url) => { tab = { id: 7, url }; expect(await youtubeTab.read()).toBeNull(); });
+test('自分のタブだけを読み、タブが閉じられていたらnull', async () => {
+  tab = { ...tab!, id: 8 }; expect(await youtubeTab.read()).toBeNull();
+  expect(await youtubeIn(8).read()).toMatchObject({ youtubeId: ID });
+});
 test('広告中の位置は使わない', async () => {
   document.querySelector('#movie_player')!.classList.add('ad-showing');
   expect((await youtubeTab.read())!.time).toBeNull();
@@ -79,11 +84,13 @@ test('別の動画に変わっていたら、位置を動かさない', async ()
 
 describe('ループ', () => {
   let video: HTMLVideoElement, closePanel: () => void;
+  let listen: (port: unknown) => void; // ページに一度だけ置かれ、残る
   const at = (sec: number) => { video.currentTime = sec; video.dispatchEvent(new Event('timeupdate')); return video.currentTime; };
   const loop = async () => (await youtubeTab.read())!.loop;
   beforeEach(() => {
     video = document.querySelector('video')!; video.play = vi.fn().mockResolvedValue(undefined);
-    Object.assign(chrome, { runtime: { connect: () => ({ onDisconnect: { addListener: (fn: () => void) => { closePanel = fn; } } }) } });
+    Object.assign(chrome, { runtime: { onConnect: { addListener: (fn: typeof listen) => { listen = fn; } } } });
+    Object.assign(chrome.tabs, { connect: (id: number) => { expect(id).toBe(7); listen({ onDisconnect: { addListener: (fn: () => void) => { closePanel = fn; } } }); } });
   });
   afterEach(() => closePanel?.());
   test('1回目で覚え始め、2回目で始めから繰り返し、3回目で区間の終わりから続ける', async () => {
@@ -192,18 +199,18 @@ describe('整理ページから動画を開く', () => {
     log = [];
     const note = (name: string) => async (...a: unknown[]) => { log.push([name, ...a]); return {}; };
     Object.assign(chrome, {
-      tabs: { getCurrent: async () => ({ id: 3, windowId: 1 }), create: note('create'), update: note('update') }, sidePanel: { open: note('panel') },
+      tabs: { getCurrent: async () => ({ id: 3, windowId: 1 }), create: note('create'), update: note('update') }, sidePanel: { setOptions: note('options'), open: note('panel') },
     });
   });
 
   test('パネルを出し、整理ページのタブのまま、その位置で開く', async () => {
     await openVideo(ID, 75.9);
-    expect(log).toEqual([['panel', { windowId: 1 }], ['update', 3, { url: `https://www.youtube.com/watch?v=${ID}&t=75s` }]]);
+    expect(log).toEqual([['options', { tabId: 3, path: 'panel.html?tab=3', enabled: true }], ['panel', { tabId: 3 }], ['update', 3, { url: `https://www.youtube.com/watch?v=${ID}&t=75s` }]]);
   });
   test('パネルを出せなくても、動画は開く', async () => {
     chrome.sidePanel.open = async () => { throw new Error(); };
     await openVideo(ID, 0);
-    expect(log).toEqual([['update', 3, { url: `https://www.youtube.com/watch?v=${ID}` }]]);
+    expect(log.at(-1)).toEqual(['update', 3, { url: `https://www.youtube.com/watch?v=${ID}` }]);
   });
 });
 
@@ -215,30 +222,30 @@ describe('整理ページを開く', () => {
     here = { id: 7, windowId: 1, url: watch }; library = []; log = [];
     const note = (name: string) => async (...a: unknown[]) => { log.push([name, ...a]); return {}; };
     Object.assign(chrome, { runtime: { getURL: () => url }, windows: { update: note('window') },
-      tabs: { query: async (q: { active?: boolean }) => q.active ? [here] : library, create: note('create'), update: note('update') } });
+      tabs: { get: async (id: number) => id === here.id ? here : null, query: async () => library, create: note('create'), update: note('update') } });
     vi.spyOn(window, 'close').mockImplementation(() => { log.push('close'); });
   });
   afterEach(() => vi.restoreAllMocks());
 
   test('YouTubeを見ているタブのまま移り、横のパネルを閉じる', async () => {
     library = [{ id: 1, windowId: 2 }]; // ほかで開いていても、見ているタブで移る
-    await openLibraryPage(); expect(log).toEqual([['update', 7, { url }], 'close']);
+    await openLibraryPage(here.id); expect(log).toEqual([['update', 7, { url }], 'close']);
   });
   test('整理ページを見ているなら、読み直さずに横のパネルを閉じる', async () => {
     here = { id: 1, windowId: 1, url }; library = [here];
-    await openLibraryPage(); expect(log).toEqual(['close']);
+    await openLibraryPage(here.id); expect(log).toEqual(['close']);
   });
   test('ほかのサイトを見ているときも、新しいタブを増やさない', async () => {
     here = { id: 7, windowId: 1 };
-    await openLibraryPage(); expect(log).toEqual([['update', 7, { url }], 'close']);
+    await openLibraryPage(here.id); expect(log).toEqual([['update', 7, { url }], 'close']);
   });
   test('ほかのサイトを見ていて、整理ページが開いていれば、そこへ移る', async () => {
     here = { id: 7, windowId: 1 }; library = [{ id: 1, windowId: 2 }];
-    await openLibraryPage(); expect(log).toEqual([['update', 1, { active: true }], ['window', 2, { focused: true }], 'close']);
+    await openLibraryPage(here.id); expect(log).toEqual([['update', 1, { active: true }], ['window', 2, { focused: true }], 'close']);
   });
   test('開けなければ、横のパネルを残す', async () => {
     chrome.tabs.update = async () => { throw new Error('x'); };
-    await expect(openLibraryPage()).rejects.toThrow(); expect(log).toEqual([]);
+    await expect(openLibraryPage(here.id)).rejects.toThrow(); expect(log).toEqual([]);
   });
 });
 
@@ -250,19 +257,19 @@ describe('ツールバーのアイコンを押す', () => {
     library = []; log = [];
     const note = (name: string) => async (...a: unknown[]) => { log.push([name, ...a]); return {}; };
     const onMessage = { addListener: (fn: typeof hear) => { hear = fn; }, removeListener: () => { hear = () => {}; } };
-    Object.assign(chrome, { runtime: { getURL: () => url, sendMessage: note('tell'), onMessage }, windows: { update: note('window'), getCurrent: async () => ({ id: 1 }) },
-      tabs: { query: async () => library, update: note('update') }, sidePanel: { open: note('open') } });
+    Object.assign(chrome, { runtime: { getURL: () => url, sendMessage: note('tell'), onMessage }, windows: { update: note('window') },
+      tabs: { query: async () => library, update: note('update') }, sidePanel: { setOptions: note('options'), open: note('open') } });
   });
   const press = (at?: string) => pressIcon({ id: 7, windowId: 1, url: at });
-  const tell = ['tell', { iconPressed: 1 }];
+  const tell = ['tell', { iconPressed: 7 }], show = [['options', { tabId: 7, path: 'panel.html?tab=7', enabled: true }], ['open', { tabId: 7 }]];
 
-  test.each([['動画', watch], ['ショート動画', `https://www.youtube.com/shorts/${ID}`]])('%sなら、横のパネルを出す', async (_name, at) => {
-    await press(at); expect(log).toEqual([tell, ['open', { windowId: 1 }]]);
+  test.each([['動画', watch], ['ショート動画', `https://www.youtube.com/shorts/${ID}`]])('%sなら、そのタブだけに横のパネルを出す', async (_name, at) => {
+    await press(at); expect(log).toEqual([tell, ...show]);
   });
-  test('パネルは、待たずにすぐ開く。待つと、Chromeに断られる', () => { press(watch); expect(log).toContainEqual(['open', { windowId: 1 }]); });
+  test('パネルは、待たずにすぐ開く。待つと、Chromeに断られる', () => { press(watch); expect(log).toContainEqual(['open', { tabId: 7 }]); });
   test('開いているパネルがなくて知らせが届かなくても、続ける', async () => {
     chrome.runtime.sendMessage = async () => { throw new Error('Receiving end does not exist'); };
-    await press(watch); expect(log).toEqual([['open', { windowId: 1 }]]);
+    await press(watch); expect(log).toEqual(show);
   });
   test.each([['YouTubeのホーム', 'https://www.youtube.com/'], ['チャンネル', 'https://www.youtube.com/@name'],
     ['再生リスト', 'https://www.youtube.com/playlist?list=PLabcdefghijklmnop'], ['ほかのサイト', undefined]])(
@@ -272,17 +279,17 @@ describe('ツールバーのアイコンを押す', () => {
     expect(log).toEqual([tell, ['update', 1, { active: true }], ['window', 2, { focused: true }]]);
   });
   test('整理ページで押しても、読み直さない', async () => { library = [{ id: 7, windowId: 1 }]; await press(url); expect(log).toEqual([tell]); });
-  test('開いているパネルは、自分のウィンドウで押されたときだけ知らせを受ける', async () => {
-    const pressed = vi.fn(), stop = onIconPressed(pressed);
-    hear({ iconPressed: 2 }); hear({ other: 1 }); await Promise.resolve(); await Promise.resolve(); expect(pressed).not.toHaveBeenCalled();
-    hear({ iconPressed: 1 }); await vi.waitFor(() => expect(pressed).toHaveBeenCalledTimes(1));
-    stop(); hear({ iconPressed: 1 }); await Promise.resolve(); await Promise.resolve(); expect(pressed).toHaveBeenCalledTimes(1);
+  test('開いているパネルは、自分のタブで押されたときだけ知らせを受ける', () => {
+    const pressed = vi.fn(), stop = onIconPressed(7, pressed);
+    hear({ iconPressed: 8 }); hear({ other: 1 }); expect(pressed).not.toHaveBeenCalled();
+    hear({ iconPressed: 7 }); expect(pressed).toHaveBeenCalledTimes(1);
+    stop(); hear({ iconPressed: 7 }); expect(pressed).toHaveBeenCalledTimes(1);
   });
 });
 
-test('ノートのリンクは、見ているタブのまま開く', async () => {
+test('ノートのリンクは、同じタブのまま開く', async () => {
   const update = vi.fn(async () => ({})); Object.assign(chrome.tabs, { update });
-  await openLink('https://example.com/a');
+  await openLink(7, 'https://example.com/a');
   expect(update).toHaveBeenCalledExactlyOnceWith(7, { url: 'https://example.com/a' });
 });
 
