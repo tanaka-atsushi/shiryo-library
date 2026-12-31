@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ImportResult, Theme } from '../shared/types.ts';
 import { api, type Choose } from '../api.ts';
 import { stoppedSummary } from '../format.ts';
+import { LoginButton } from '../Login.tsx';
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -37,22 +38,22 @@ export function NameDialog(p: { title: string; initial?: string; onOk: (name: st
 }
 
 export function AddUrlDialog(p: {
-  themes: Theme[]; themeId: number | null; onClose: () => void; onImported: (r: ImportResult) => void; onSettings: () => void;
+  themes: Theme[]; themeId: number | null; onClose: () => void; onImported: (r: ImportResult) => void; onLogin: () => void;
 }) {
   const [url, setUrl] = useState('');
   const [themeId, setThemeId] = useState(p.themeId);
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [problem, setProblem] = useState('');
-  const [badKey, setBadKey] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState(false);
 
   async function submit(choose?: Choose) {
-    setBusy(true); setProblem(''); setBadKey(false);
+    setBusy(true); setProblem(''); setNeedsLogin(false);
     try {
       const r = await api.importUrl(url.trim(), themeId, choose);
       if ('needsChoice' in r) { setChoosing(true); return; }
       p.onImported(r);
-      setBadKey(r.stopped?.reason === 'key');
+      setNeedsLogin(r.stopped?.reason === 'login');
       if (r.stopped) setProblem(stoppedSummary(r));
       else p.onClose();
     } catch (e) {
@@ -74,8 +75,8 @@ export function AddUrlDialog(p: {
             {p.themes.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
-        {problem && <p role="alert" className="problem">{problem} {badKey &&
-          <button type="button" className="second" onClick={() => { setProblem(''); p.onSettings(); }}>APIキーを設定する</button>}</p>}
+        {problem && <p role="alert" className="problem">{problem} {needsLogin &&
+          <LoginButton onDone={() => { setProblem(''); p.onLogin(); }} />}</p>}
         {choosing && <p>このURLには、動画とプレイリストの両方が含まれています。どちらを取り込みますか？</p>}
         <div className="row end">
           <button type="button" className="second" onClick={p.onClose}>{busy ? '閉じる' : 'キャンセル'}</button>

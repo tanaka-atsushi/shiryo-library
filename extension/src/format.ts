@@ -19,12 +19,15 @@ export const importSummary = (r: ImportResult) =>
 /** 取り込みが途中で止まったことと、そこまでの件数 */
 export const stoppedSummary = (r: ImportResult) => r.stopped ? `${stopMessage(r.stopped)}${r.videoIds.length ? `（${importSummary(r)}まで取り込みました）` : ''}` : '';
 
+/** アドオンの作り手の側の問題 */
+export const SETUP = 'このアドオンのGoogle Cloudの設定で、YouTube Data API v3が有効になっていません';
 const REASONS: Record<StopReason, string> = {
   quota: '本日の取得上限に達しました。',
-  key: 'APIキーが未設定か、正しくありません。キーの設定を確かめてください',
+  login: '動画の情報を読むには、Googleへのログインが必要です。',
+  setup: SETUP,
   network: 'YouTubeに接続できませんでした。ネット接続を確かめて、もう一度取り込んでください',
   temporary: 'YouTubeが一時的に応答できません。少し待ってから、もう一度取り込んでください',
-  notFound: 'プレイリストが見つかりません。非公開の場合は、限定公開に変えてから取り込んでください',
+  notFound: 'プレイリストが見つかりません。消されたか、ほかの人の非公開のプレイリストの可能性があります',
 };
 export function stopMessage(s: NonNullable<ImportResult['stopped']>): string {
   if (s.reason !== 'quota' || !s.resetAt) return REASONS[s.reason];

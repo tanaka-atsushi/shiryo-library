@@ -4,7 +4,7 @@ import { switchToLocal } from './localApi.ts';
 import { restoreDownloads } from './backup/files.ts';
 import { openLibrary, type LibraryDb } from './store/db.ts';
 import './styles.css';
-import { currentClient } from './youtube/key.ts';
+import { currentClient } from './youtube/account.ts';
 
 /** 画面で使う、保存した内容とYouTubeへの入口 */
 export const youtube = () => currentClient(__YOUTUBE_API__);

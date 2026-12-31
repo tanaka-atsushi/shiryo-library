@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { enterKey, launch, vid } from './extensionChrome.ts';
+import { logIn, launch, vid } from './extensionChrome.ts';
 
 // 設計書6章のうち、ほかのテストで通していない2つ。
 // 3はbackup、4・6はlibrary、5・6はextension、7はlibraryOrganize、9はspeedで確かめる
@@ -8,8 +8,7 @@ test('YouTube以外へはつながず、30日を過ぎたYouTubeの情報は出�
   const chrome = await launch();
   const asked: string[] = [];
   chrome.context.on('request', r => { if (/^https?:/.test(r.url())) asked.push(new URL(r.url()).host); });
-  const page = await enterKey(chrome);
-  await page.getByRole('dialog').press('Escape');
+  const page = await logIn(chrome);
   await page.getByRole('button', { name: 'URLを追加' }).click();
   await page.getByLabel('動画またはプレイリストのURL').fill(`https://youtu.be/${vid(1)}`);
   await page.getByRole('button', { name: '追加', exact: true }).click();
@@ -22,7 +21,7 @@ test('YouTube以外へはつながず、30日を過ぎたYouTubeの情報は出�
   await expect(page.locator('.item')).toContainText('動画その1');
   expect(new Set(asked)).toEqual(new Set(['127.0.0.1:4397'])); // 模擬のYouTubeだけ
 
-  // キーを外して取り直せない状態にし、読み取った日を31日前にする
+  // ログアウトして取り直せない状態にし、読み取った日を31日前にする
   await page.evaluate(async () => {
     await (globalThis as any).chrome.storage.local.clear();
     const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('library'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });

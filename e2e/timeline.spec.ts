@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { enterKey, launch, putMemos, vid, type Chrome } from './extensionChrome.ts';
+import { logIn, launch, putMemos, vid, type Chrome } from './extensionChrome.ts';
 
 let chrome: Chrome;
 test.beforeEach(async () => { chrome = await launch(); });
 test.afterEach(() => chrome.context.close());
 
 test('学びノートの上の線で、時刻メモを乗せて読み、直し、その場面へ移れる', async () => {
-  const page = await enterKey(chrome);
-  await page.getByRole('dialog').press('Escape');
+  const page = await logIn(chrome);
   await page.getByRole('button', { name: 'URLを追加' }).click();
   await page.getByLabel('動画またはプレイリストのURL').fill(`https://youtu.be/${vid(1)}`);
   await page.getByRole('button', { name: '追加', exact: true }).click();

@@ -89,15 +89,13 @@ export async function putMemos(page: Page, ...memos: [timeSec: number | null, bo
   await page.reload();
 }
 
-/** 設定の画面からキーを入れる。値はテスト用で、本物ではない */
-export const FAKE_KEY = 'test-key-for-the-fake-api-0001';
-export async function enterKey(c: Chrome) {
+/** 整理ページを開いてログインする。許可の印はテスト用で、本物ではない */
+export const FAKE_TOKEN = 'fake-token';
+export async function logIn(c: Chrome) {
   const page = await c.context.newPage();
   await page.goto(libraryUrl(c));
-  await page.getByRole('button', { name: 'APIキーを設定する' }).click();
-  await page.getByLabel('APIキー').fill(FAKE_KEY);
-  await page.getByRole('button', { name: '保存' }).click();
-  await expect(page.getByText('設定済み')).toBeVisible();
+  await page.getByRole('button', { name: 'Googleでログイン' }).click();
+  await expect(page.getByText('Googleにログインすると')).toHaveCount(0);
   return page;
 }
 

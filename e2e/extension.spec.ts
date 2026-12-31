@@ -1,14 +1,13 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { attachPanel, enterKey, launch, libraryUrl, openPanel, pressIcon, vid, type Chrome } from './extensionChrome.ts';
+import { attachPanel, logIn, launch, libraryUrl, openPanel, pressIcon, vid, type Chrome } from './extensionChrome.ts';
 
 let chrome: Chrome, youtube: Page;
 test.beforeEach(async () => { chrome = await launch(); youtube = chrome.context.pages()[0]!; });
 test.afterEach(() => chrome.context.close());
 
 test('横のパネルから追加と時刻メモができ、開いている整理ページに読み直しなしで出る', async () => {
-  const library = await enterKey(chrome);
-  await library.getByRole('dialog').press('Escape');
+  const library = await logIn(chrome);
   await youtube.bringToFront();
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(1)}`);
   const panel = await openPanel(chrome, youtube);
@@ -71,7 +70,7 @@ test('横のパネルから追加と時刻メモができ、開いている整�
   expect(chrome.context.pages().length).toBe(pages);
 });
 test('ループのボタンで、区間を覚えて繰り返し、終わりから続ける。パネルを閉じるとやめる', async () => {
-  const library = await enterKey(chrome); await library.close();
+  const library = await logIn(chrome); await library.close();
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(1)}`);
   // 本当に再生できる、無音の60秒の音にする
   await youtube.evaluate(async () => {
@@ -125,8 +124,7 @@ test('ループのボタンで、区間を覚えて繰り返し、終わりか�
   await expect.poll(at).toBeGreaterThan(left + 2.5);
 });
 test('横のパネルで追加した動画を、その場でテーマに入れてタグを付けると、整理ページにも出る', async () => {
-  const library = await enterKey(chrome);
-  await library.getByRole('dialog').press('Escape');
+  const library = await logIn(chrome);
   await library.getByRole('button', { name: 'テーマを追加' }).click();
   await library.getByLabel('テーマの名前').fill('研究');
   await library.keyboard.press('Enter');
@@ -188,7 +186,7 @@ test('タブを移ると、見ているタブに合わせて変わる。動画�
   expect(chrome.context.pages()).toHaveLength(1);
 });
 test('字幕を変えると動画ごとに覚え、次にパネルと一緒に開いたときに戻す', async () => {
-  const library = await enterKey(chrome);
+  const library = await logIn(chrome);
   await library.close();
   const now = () => youtube.evaluate(() => { const p = document.querySelector('#movie_player') as any, t = p.getOption('captions', 'track'); return p.isSubtitlesOn() ? `${t.vss_id}>${t.translationLanguage?.languageCode ?? ''}` : 'off'; });
   const add = async (n: number) => {
@@ -229,12 +227,42 @@ test('字幕を変えると動画ごとに覚え、次にパネルと一緒に�
   await expect.poll(now).toBe('off');
   await youtube.waitForTimeout(1000); expect(await now()).toBe('off');
 });
-test('YouTubeの情報を1日1回更新する予約が入る', async () => {
+test('横のパネルから、その場でログインして追加できる', async () => {
+  await youtube.goto(`https://www.youtube.com/watch?v=${vid(1)}`);
+  const panel = await openPanel(chrome, youtube);
+  await expect.poll(panel.text).toContain('ライブラリに追加');
+  await panel.click('ライブラリに追加');
+  await expect.poll(panel.text).toContain('Googleへのログインが必要です');
+  await panel.shoot('test-results/panel-login.png');
+  await panel.click('Googleでログイン');
+  await expect.poll(() => panel.count('.compose')).toBe(1);
+  expect(await panel.text()).toContain('動画その1');
+});
+test('YouTubeの情報を1日1回更新する予約が入り、画面を閉じていても、ログインの許可で取り直す', async () => {
+  const library = await logIn(chrome);
+  await library.getByRole('button', { name: 'URLを追加' }).click();
+  await library.getByLabel('動画またはプレイリストのURL').fill(`https://youtu.be/${vid(1)}`);
+  await library.getByRole('button', { name: '追加', exact: true }).click();
+  await expect(library.locator('.item')).toContainText('動画その1');
+  await library.close();
   const worker = chrome.context.serviceWorkers()[0] ?? await chrome.context.waitForEvent('serviceworker');
   await expect.poll(() => worker.evaluate(async () => (await (globalThis as any).chrome.alarms.get('refresh'))?.periodInMinutes)).toBe(1440);
+  /** 読み取ってからの日数。daysを渡すと、その日数だけ前にする */
+  const age = (days?: number) => worker.evaluate(async days => {
+    const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('library'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const meta = db.transaction('meta', 'readwrite').objectStore('meta');
+    const m = await new Promise<any>(ok => { meta.get(1).onsuccess = e => ok((e.target as IDBRequest).result); });
+    if (days) await new Promise<void>(ok => { meta.put({ ...m, fetchedAt: new Date(Date.now() - days * 86_400_000).toISOString() }).onsuccess = () => ok(); });
+    db.close();
+    return days ?? Math.round((Date.now() - Date.parse(m.fetchedAt)) / 86_400_000);
+  }, days);
+  await age(26);
+  expect(await age()).toBe(26);
+  await worker.evaluate(() => (globalThis as any).chrome.alarms.create('refresh', { when: Date.now() }));
+  await expect.poll(age.bind(null, undefined), { timeout: 15_000 }).toBe(0);
 });
 test('パネルで押した画像は、別の窓で大きく開いて書き込める。書きかけのメモは、パネルが閉じても残る', async () => {
-  const library = await enterKey(chrome);
+  const library = await logIn(chrome);
   await library.close();
   await youtube.goto(`https://www.youtube.com/watch?v=${vid(3)}`);
   const panel = await openPanel(chrome, youtube);

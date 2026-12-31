@@ -51,7 +51,7 @@ export async function refreshDue(deps: Deps): Promise<{ updated: number; unavail
 
 /** 失敗したときはYouTubeErrorを投げ、何も変えない */
 export async function refreshVideos({ db, yt, now }: Deps, targets: Target[]) {
-  if (!yt) throw new YouTubeError('key');
+  if (!yt) throw new YouTubeError('login');
   const metas = await yt.videos(targets.map(t => t.youtubeId));
   const fetchedAt = now().toISOString();
   let updated = 0;

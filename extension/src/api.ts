@@ -2,6 +2,8 @@ import { ApiError } from './errors.ts';
 import type { NoteDoc } from './shared/noteDoc.ts';
 import type { Found, ImportResult, Memo, Note, Theme, Video, VideoMeta } from './shared/types.ts';
 
+import type { MyPlaylist } from './youtube/client.ts';
+
 export { ApiError };
 export type { Found };
 
@@ -11,14 +13,16 @@ export type Candidate = { youtubeId: string } & Pick<VideoMeta, 'title' | 'chann
 export type VideoPatch = Partial<Pick<Video, 'status' | 'positionSec' | 'captions'>>;
 /** 画面から保存を読み書きする窓口。失敗は、messageをそのまま画面に出せるApiErrorで知らせる */
 export type Api = {
-  status: () => Promise<{ hasKey: boolean }>;
+  status: () => Promise<{ loggedIn: boolean }>;
   videos: (theme?: number) => Promise<Video[]>;
   /** テーマの中の動画の番号を、テーマの順番で返す */
   order: (theme: number) => Promise<number[]>;
   themes: () => Promise<Theme[]>;
   importUrl: (url: string, themeId: number | null, choose?: Choose) => Promise<ImportResult | { needsChoice: true }>;
-  /** 登録する前の動画の情報。見られない動画は、答えに入らない */
-  lookUp: (youtubeIds: string[]) => Promise<Candidate[]>;
+  /** ログインした人のプレイリスト。ログインしていなければ、codeがloginのエラーになる */
+  myPlaylists: () => Promise<MyPlaylist[]>;
+  /** プレイリストの中の動画を、1ページ読む。hiddenは、非公開や削除で見られない動画の数 */
+  playlistVideos: (id: string, pageToken?: string) => Promise<{ videos: Candidate[]; hidden: number; next?: string }>;
   /** 選んだ動画を、並び順のまま取り込む */
   importVideos: (youtubeIds: string[], themeId: number | null) => Promise<ImportResult>;
   patchVideo: (id: number, patch: VideoPatch) => Promise<Video>;
@@ -50,7 +54,7 @@ export type Api = {
 const notReady = async (): Promise<never> => { throw new ApiError('internal', '保存の準備ができていません。この画面を読み直してください'); };
 /** 中身は、画面を出す前にswitchToLocalが入れる */
 export const api: Api = {
-  status: notReady, videos: notReady, order: notReady, themes: notReady, importUrl: notReady, lookUp: notReady, importVideos: notReady, patchVideo: notReady, deleteVideo: notReady,
+  status: notReady, videos: notReady, order: notReady, themes: notReady, importUrl: notReady, myPlaylists: notReady, playlistVideos: notReady, importVideos: notReady, patchVideo: notReady, deleteVideo: notReady,
   refreshVideo: notReady, setTags: notReady, orderVideos: notReady, bulk: notReady, prepareSearch: notReady, search: notReady, memos: notReady, addMemo: notReady,
   patchMemo: notReady, deleteMemo: notReady, note: notReady, saveNote: notReady, image: notReady, uploadImage: notReady,
   createTheme: notReady, renameTheme: notReady, deleteTheme: notReady, moveTheme: notReady, orderTheme: notReady,

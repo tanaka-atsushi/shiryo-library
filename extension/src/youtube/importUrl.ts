@@ -8,7 +8,7 @@ import { parseYouTubeUrl } from './parseUrl.ts';
 
 const UNSUPPORTED = {
   channel: 'チャンネルの登録は次の段階で対応します。動画かプレイリストのURLを入れてください',
-  private: '「後で見る」や高評価の一覧は読み取れません。通常のプレイリストへ移してから、そのURLを入れてください',
+  private: '「後で見る」は読み取れません。通常のプレイリストへ移してください。高く評価した動画は「自分のプレイリスト」から選べます',
   invalid: 'YouTubeの動画かプレイリストのURLを入れてください',
 };
 
@@ -51,7 +51,7 @@ async function collect(
   const stop = (reason: StopReason): ImportResult => ({
     ...result, stopped: { reason, ...(reason === 'quota' && { resetAt: nextQuotaReset(deps.now()).toISOString() }) },
   });
-  if (!yt) return stop('key');
+  if (!yt) return stop('login');
   const client = yt;
   const seen = new Set<string>();
 

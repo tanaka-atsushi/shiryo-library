@@ -6,6 +6,7 @@ import { type, written } from './note/fieldTesting.ts';
 import { announceToAll } from './store/changes.ts';
 import { Panel } from './Panel.tsx';
 import { mixedDoc, pictureNode, textDoc } from './testing.ts';
+import * as account from './youtube/account.ts';
 import type { Watching } from './youtubeTab.ts';
 
 const ID = 'M7lc1UVf-VE';
@@ -165,12 +166,12 @@ test('テーマが1つもなくても、メニューから作って入れられ�
 });
 test('追加できなかった理由を示す', async () => {
   library = []; await show();
-  vi.mocked(api.importUrl).mockResolvedValue({ ...done, added: 0, videoIds: [], stopped: { reason: 'key' } });
-  await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('APIキー');
-  await click('APIキーを設定する'); expect(openLibraryPage).toHaveBeenLastCalledWith(true);
+  vi.mocked(api.importUrl).mockResolvedValue({ ...done, added: 0, videoIds: [], stopped: { reason: 'login' } });
+  await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('ログインが必要');
   vi.mocked(api.importUrl).mockResolvedValue({ ...done, added: 0, videoIds: [], unavailable: 1 });
-  await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('動画の情報を読み取れませんでした');
-  expect(screen.queryByRole('button', { name: 'APIキーを設定する' })).toBeNull();
+  vi.spyOn(account, 'login').mockResolvedValue();
+  await click('Googleでログイン'); expect(screen.getByRole('alert')).toHaveTextContent('動画の情報を読み取れませんでした'); // ログインしたら、そのまま追加する
+  expect(screen.queryByRole('button', { name: 'Googleでログイン' })).toBeNull();
   vi.mocked(api.importUrl).mockRejectedValue(new ApiError('full', '空きがありません'));
   await click('ライブラリに追加'); expect(screen.getByRole('alert')).toHaveTextContent('空きがありません');
 });

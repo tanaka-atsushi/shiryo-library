@@ -3,6 +3,7 @@ import type { Theme, Video } from './shared/types.ts';
 import { ApiError, api, type VideoPatch } from './api.ts';
 import { displayName, stopMessage, tagsOf } from './format.ts';
 import { Labels } from './library/detail.tsx';
+import { LoginButton } from './Login.tsx';
 import { MemoPanel } from './memo/MemoPanel.tsx';
 import { NoteEditor, whyStay, type Leaving } from './note/NoteEditor.tsx';
 import { useLibraryChange } from './store/useLibraryChange.ts';
@@ -81,7 +82,7 @@ export function Panel({ youtube, openLibraryPage, onIcon, ...links }: NoteLinks 
         {page && <Skip onSkip={async by => { await youtube.skip(page.youtubeId, by); look(); }} />}
         {stay && <p role="alert" className="problem">{stay}</p>}
       </header>
-      {page ? <OnVideo key={page.youtubeId} page={page} leaving={leaving} finish={finish} openSettings={() => leave(() => openLibraryPage(true))} {...links}
+      {page ? <OnVideo key={page.youtubeId} page={page} leaving={leaving} finish={finish} {...links}
         goTo={async sec => { await youtube.seek(page.youtubeId, sec); look(); }}
         onLoop={async () => { await youtube.loop(page.youtubeId); look(); }}
         setCaptions={captions => { youtube.setCaptions(page.youtubeId, captions); }} />
@@ -97,15 +98,15 @@ function Record(p: { video: Video; page: Watching; setCaptions: (captions: strin
   return null;
 }
 
-function OnVideo({ page, goTo, onLoop, setCaptions, leaving, finish, openSettings, ...links }: NoteLinks & {
-  page: Watching; goTo: (sec: number) => void; onLoop: () => void; setCaptions: (captions: string) => void; leaving: Leaving; finish: Finish; openSettings: () => void;
+function OnVideo({ page, goTo, onLoop, setCaptions, leaving, finish, ...links }: NoteLinks & {
+  page: Watching; goTo: (sec: number) => void; onLoop: () => void; setCaptions: (captions: string) => void; leaving: Leaving; finish: Finish;
 }) {
   const [video, setVideo] = useState<Video | null>(); // 調べ終わるまでundefined
   const [choices, setChoices] = useState<{ themes: Theme[]; allTags: string[] }>({ themes: [], allTags: [] });
   const [unread, setUnread] = useState('');
   const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState('');
-  const [badKey, setBadKey] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const alive = useRef(true);
 
   async function look() {
@@ -122,11 +123,11 @@ function OnVideo({ page, goTo, onLoop, setCaptions, leaving, finish, openSetting
   useLibraryChange(look);
 
   async function add() {
-    setAdding(true); setProblem(''); setBadKey(false);
+    setAdding(true); setProblem(''); setNeedsLogin(false);
     try {
       const r = await api.importUrl(`https://www.youtube.com/watch?v=${page.youtubeId}`, null, 'video');
       if (!('needsChoice' in r)) {
-        if (r.stopped) { setProblem(stopMessage(r.stopped)); setBadKey(r.stopped.reason === 'key'); }
+        if (r.stopped) { setProblem(stopMessage(r.stopped)); setNeedsLogin(r.stopped.reason === 'login'); }
         else if (r.unavailable) setProblem('動画の情報を読み取れませんでした。非公開か、削除された動画の可能性があります');
       }
       await look();
@@ -148,7 +149,7 @@ function OnVideo({ page, goTo, onLoop, setCaptions, leaving, finish, openSetting
     <>
       <h2>{video ? displayName(video) : page.title}</h2>
       {unread && <p role="alert" className="problem">{unread} <button className="second" onClick={look}>もう一度読み込む</button></p>}
-      {problem && <p role="alert" className="problem">{problem} {badKey && <button className="second" onClick={openSettings}>APIキーを設定する</button>}</p>}
+      {problem && <p role="alert" className="problem">{problem} {needsLogin && <LoginButton onDone={add} />}</p>}
       {!unread && video === null && (
         <div className="unsaved">
           <p className="hint">まだライブラリにない動画です。追加すると、メモとノートを書けます。</p>

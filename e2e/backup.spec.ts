@@ -1,15 +1,14 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { FAKE_KEY, enterKey, launch, libraryUrl, putMemos, profileWithDownloads, reinstall, vid } from './extensionChrome.ts';
+import { FAKE_TOKEN, logIn, launch, libraryUrl, putMemos, profileWithDownloads, reinstall, vid } from './extensionChrome.ts';
 import { paste } from './paste.ts';
 
 test('控えを取り、アドオンを削除して入れ直しても、控えから元に戻せる', async () => {
   const { profile, downloads } = profileWithDownloads();
   const chrome = await launch(profile, true);
   const folder = path.join(downloads, '資料ライブラリの控え');
-  let page = await enterKey(chrome);
-  await page.getByRole('dialog').press('Escape');
+  let page = await logIn(chrome);
   await page.getByRole('button', { name: 'URLを追加' }).click();
   await page.getByLabel('動画またはプレイリストのURL').fill(`https://youtu.be/${vid(1)}`);
   await page.getByRole('button', { name: '追加', exact: true }).click();
@@ -40,7 +39,7 @@ test('控えを取り、アドオンを削除して入れ直しても、控え�
   expect(readdirSync(path.join(folder, 'images'))).toEqual([expect.stringMatching(/^[0-9a-f-]{36}\.png$/)]);
   const text = readFileSync(path.join(folder, data[0]!), 'utf8');
   expect(text).toContain('左右対称の分布');
-  expect(text).not.toContain(FAKE_KEY);
+  expect(text).not.toContain(FAKE_TOKEN);
   expect(text).not.toContain('動画その1');
 
   await reinstall(chrome);

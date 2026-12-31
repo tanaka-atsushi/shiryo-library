@@ -1,5 +1,5 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
-import { enterKey, launch, libraryUrl, vid, type Chrome } from './extensionChrome.ts';
+import { logIn, launch, libraryUrl, vid, type Chrome } from './extensionChrome.ts';
 
 let chrome: Chrome;
 const test = base.extend({
@@ -11,7 +11,7 @@ const test = base.extend({
   },
 });
 // 前のテストの内容を引き継ぐ手順なので、同じChromeを使い続ける
-test.beforeAll(async () => { chrome = await launch(); await (await enterKey(chrome)).close(); });
+test.beforeAll(async () => { chrome = await launch(); await (await logIn(chrome)).close(); });
 test.afterAll(() => chrome.context.close());
 
 const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name });

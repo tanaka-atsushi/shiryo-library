@@ -211,27 +211,24 @@ export async function openPicture(videoId: number, file: string, nth: number): P
   await chrome.windows.create({ url, type: 'popup', width: part(w, .92), height: part(h, .92), left: availLeft + part(w, .04), top: availTop + part(h, .04) });
 }
 
-/** 整理ページのURLに付けると、設定を開いた状態で始まる */
-export const SETTINGS = '#settings';
-
 /**
  * 見ているタブのまま整理ページへ移る。タブは増やさない。
  * YouTubeのほかを見ていて、整理ページがすでに開いていれば、そのタブへ移る
  */
-async function showLibrary(here: chrome.tabs.Tab, hash = ''): Promise<void> {
+async function showLibrary(here: chrome.tabs.Tab): Promise<void> {
   const url = chrome.runtime.getURL('library.html');
   if (here.url?.startsWith(url)) return;
   const [open] = here.url?.startsWith('https://www.youtube.com/') ? [] : await chrome.tabs.query({ url: `${url}*` });
   if (open) {
     await chrome.tabs.update(open.id!, { active: true });
     await chrome.windows.update(open.windowId, { focused: true });
-  } else await chrome.tabs.update(here.id!, { url: url + hash });
+  } else await chrome.tabs.update(here.id!, { url });
 }
 
-/** 横のパネルから整理ページへ移る。整理ページが狭くならないよう、パネルは閉じる。settingsなら設定も開く */
-export async function openLibraryPage(settings = false): Promise<void> {
+/** 横のパネルから整理ページへ移る。整理ページが狭くならないよう、パネルは閉じる */
+export async function openLibraryPage(): Promise<void> {
   const [here] = await chrome.tabs.query({ active: true, currentWindow: true });
-  await showLibrary(here!, settings ? SETTINGS : '');
+  await showLibrary(here!);
   window.close();
 }
 

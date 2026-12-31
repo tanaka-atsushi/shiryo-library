@@ -32,6 +32,7 @@ export function fakeClient(o: {
       const { fetchedAt: _, ...meta } = metaAt(NOW);
       return new Map(ids.filter(id => !o.missing?.includes(id)).map(id => [id, { ...meta, title: `題名 ${id}` }]));
     },
+    myPlaylists: async () => [],
     async playlistPage(_id, token) {
       const i = Number(token ?? 0);
       if (o.failPage?.index === i) throw new YouTubeError(o.failPage.reason);

@@ -63,16 +63,16 @@ test('選んだ動画だけを、並び順のままテーマへ入れる。50本
   expect(await add([vid(5), vid(3), vid(1)])).toMatchObject({ added: 2, existing: 1 });
   expect((await listVideos(db, NOW, { themeId: t })).map(v => v.youtubeId)).toEqual([vid(3), vid(5), vid(1)]);
   expect(await add(range(10, 130))).toMatchObject({ added: 120 });
-  expect(await importVideos({ db, yt: null, now: () => NOW }, { youtubeIds: [vid(200)], themeId: null })).toMatchObject({ added: 0, stopped: { reason: 'key' } });
+  expect(await importVideos({ db, yt: null, now: () => NOW }, { youtubeIds: [vid(200)], themeId: null })).toMatchObject({ added: 0, stopped: { reason: 'login' } });
 });
 test('登録した動画に情報が付く', async () => {
   const { videoIds } = await run(ONE);
   expect((await getVideo(db, videoIds[0], NOW))!.meta).toMatchObject({ title: `題名 ${vid(1)}`, fetchedAt: NOW.toISOString() });
 });
-test('キーがなければ理由を返す', async () => expect(await run(ONE, null)).toMatchObject({ added: 0, stopped: { reason: 'key' } }));
+test('ログインしていなければ理由を返す', async () => expect(await run(ONE, null)).toMatchObject({ added: 0, stopped: { reason: 'login' } }));
 test.each([
   ['https://www.youtube.com/@x', 'チャンネルの登録は次の段階で対応します。動画かプレイリストのURLを入れてください'],
-  ['https://www.youtube.com/playlist?list=WL', '「後で見る」や高評価の一覧は読み取れません。通常のプレイリストへ移してから、そのURLを入れてください'],
+  ['https://www.youtube.com/playlist?list=WL', '「後で見る」は読み取れません。通常のプレイリストへ移してください。高く評価した動画は「自分のプレイリスト」から選べます'],
   ['abc', 'YouTubeの動画かプレイリストのURLを入れてください'],
 ])('対応外 %s', async (url, message) => await expect(run(url)).rejects.toThrow(message));
 test('ないテーマを指定したら、取り込む前に止める', async () => {

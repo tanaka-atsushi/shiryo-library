@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, type Candidate } from '../api.ts';
 import { formatTime, stoppedSummary } from '../format.ts';
 import type { ImportResult, Theme } from '../shared/types.ts';
-import { LIKED, logout, myPlaylists, playlistVideos } from '../youtube/account.ts';
-import type { MyPlaylist } from '../youtube/client.ts';
+import { LoginButton } from '../Login.tsx';
+import { logout } from '../youtube/account.ts';
+import { LIKED, type MyPlaylist } from '../youtube/client.ts';
 import { Modal } from './dialogs.tsx';
 
 const PRIVACY: Record<string, string> = { private: '非公開', unlisted: '限定公開', public: '公開' };
+const isLogin = (e: unknown) => (e as { code?: string }).code === 'login';
 type Source = { id: string; title: string };
 type Props = {
   themes: Theme[]; themeId: number | null;
   /** ライブラリにある動画の、YouTubeでのID */
   known: Set<string>;
-  onClose: () => void; onImported: (r: ImportResult) => void; onSettings: () => void;
+  onClose: () => void; onImported: (r: ImportResult) => void; onLogin: () => void; onLogout: () => void;
 };
 
 /** 自分のYouTubeのプレイリストから、動画を選んで追加する窓 */
@@ -21,19 +23,20 @@ export function PlaylistsDialog(p: Props) {
   const [busy, setBusy] = useState(true);
   const [problem, setProblem] = useState('');
   const [source, setSource] = useState<Source | null>(null);
-  const run = async (work: () => Promise<MyPlaylist[] | null>) => {
+  async function load() {
     setBusy(true); setProblem('');
-    try { setList(await work()); } catch (e) { setProblem((e as Error).message); } finally { setBusy(false); }
-  };
-  useEffect(() => { run(() => myPlaylists(false, __YOUTUBE_API__)); }, []);
+    try { setList(await api.myPlaylists()); } catch (e) { setList(null); if (!isLogin(e)) setProblem((e as Error).message); } finally { setBusy(false); }
+  }
+  useEffect(() => { load(); }, []);
+  const leave = async () => { await logout(); setList(null); setProblem(''); p.onLogout(); };
   if (source) return <Modal key={source.id} title={source.title} onClose={p.onClose}><Picker {...p} source={source} onBack={() => setSource(null)} /></Modal>;
   return (
     <Modal key="list" title="自分のプレイリスト" onClose={p.onClose}>
-      {problem && <p role="alert" className="problem">{problem}</p>}
+      {problem && <p role="alert" className="problem">{problem} <button className="second" onClick={load}>もう一度読み込む</button></p>}
       {busy && <p role="status">読み込んでいます…</p>}
-      {!busy && !list && <>
+      {!busy && !list && !problem && <>
         <p>YouTubeで使っているGoogleアカウントにログインすると、非公開のものも含めて、自分のプレイリストが出ます。求める許可は、YouTubeを見ることだけです。</p>
-        <p><button className="primary" onClick={() => run(() => myPlaylists(true, __YOUTUBE_API__))}>Googleでログイン</button></p>
+        <p><LoginButton className="primary" onDone={() => { load(); p.onLogin(); }} /></p>
       </>}
       {!busy && list && <>
         <p className="hint">{list.length ? `「${list[0]!.channelTitle}」のプレイリスト ${list.length}件` : 'このアカウントで作ったプレイリストはありません。別のアカウントなら、ログアウトしてから、ログインし直してください。'}</p>
@@ -50,7 +53,7 @@ export function PlaylistsDialog(p: Props) {
         </ul>
       </>}
       <div className="row end">
-        {!busy && (list || problem) && <button className="second" onClick={() => run(async () => { await logout(); return null; })}>ログアウト</button>}
+        {!busy && (list || problem) && <button className="second" onClick={leave}>ログアウト</button>}
         <button className="second" onClick={p.onClose}>閉じる</button>
       </div>
     </Modal>
@@ -58,7 +61,7 @@ export function PlaylistsDialog(p: Props) {
 }
 
 /** プレイリストの中の動画を並べ、選んだものを追加する */
-function Picker({ source, themes, themeId, known, onBack, onClose, onImported, onSettings }: Props & { source: Source; onBack: () => void }) {
+function Picker({ source, themes, themeId, known, onBack, onClose, onImported, onLogin }: Props & { source: Source; onBack: () => void }) {
   const [videos, setVideos] = useState<Candidate[]>([]);
   const [hidden, setHidden] = useState(0); // 非公開や削除で見られない動画の数
   const [next, setNext] = useState<string>();
@@ -66,30 +69,28 @@ function Picker({ source, themes, themeId, known, onBack, onClose, onImported, o
   const [into, setInto] = useState(themeId);
   const [work, setWork] = useState<'read' | 'add' | null>('read');
   const [problem, setProblem] = useState('');
-  const [badKey, setBadKey] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [failed, setFailed] = useState(false); // 読めなかった。もう一度読めるようにする
-  const seen = useRef(new Set<string>());
 
   async function read(token?: string) {
-    setWork('read'); setProblem(''); setBadKey(false); setFailed(false);
+    setWork('read'); setProblem(''); setNeedsLogin(false); setFailed(false);
     try {
-      const page = await playlistVideos(source.id, token, __YOUTUBE_API__);
-      const ids = [...new Set(page.videoIds)].filter(id => !seen.current.has(id));
-      const found = ids.length ? await api.lookUp(ids) : [];
-      ids.forEach(id => seen.current.add(id));
-      setVideos(old => [...old, ...found]); setHidden(n => n + ids.length - found.length); setNext(page.next);
+      const page = await api.playlistVideos(source.id, token);
+      // 同じ動画が2回入っていても、1つにする
+      setVideos(old => [...old, ...page.videos.filter(v => !old.some(o => o.youtubeId === v.youtubeId))]);
+      setHidden(n => n + page.hidden); setNext(page.next);
     } catch (e) {
-      setProblem((e as Error).message); setBadKey((e as { code?: string }).code === 'key'); setFailed(true);
+      setProblem((e as Error).message); setNeedsLogin(isLogin(e)); setFailed(true);
     } finally { setWork(null); }
   }
   useEffect(() => { read(); }, []);
   async function add() {
-    setWork('add'); setProblem(''); setBadKey(false);
+    setWork('add'); setProblem(''); setNeedsLogin(false);
     try {
       const r = await api.importVideos(videos.filter(v => picked.has(v.youtubeId)).map(v => v.youtubeId), into);
       onImported(r);
       if (!r.stopped) return onClose();
-      setProblem(stoppedSummary(r)); setBadKey(r.stopped.reason === 'key');
+      setProblem(stoppedSummary(r)); setNeedsLogin(r.stopped.reason === 'login');
     } catch (e) { setProblem((e as Error).message); }
     setWork(null);
   }
@@ -117,8 +118,8 @@ function Picker({ source, themes, themeId, known, onBack, onClose, onImported, o
       {work === 'read' && <p role="status">読み込んでいます…</p>}
       {!work && !problem && !next && !videos.length && <p>追加できる動画がありません。</p>}
       {hidden > 0 && <p className="hint">ほかに、非公開や削除で見られない動画が{hidden}本あります。</p>}
-      {problem && <p role="alert" className="problem">{problem} {badKey && <button className="second" onClick={onSettings}>APIキーを設定する</button>}
-        {failed && <button className="second" onClick={() => read(next)}>もう一度読み込む</button>}</p>}
+      {problem && <p role="alert" className="problem">{problem} {needsLogin ? <LoginButton onDone={() => { onLogin(); if (failed) read(next); else setProblem(''); }} />
+        : failed && <button className="second" onClick={() => read(next)}>もう一度読み込む</button>}</p>}
       <label>追加先
         <select value={into ?? ''} onChange={e => setInto(e.target.value ? Number(e.target.value) : null)}>
           <option value="">未整理</option>

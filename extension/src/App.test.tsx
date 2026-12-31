@@ -7,11 +7,12 @@ import type { ImportResult, Note, Theme, Video } from './shared/types.ts';
 import { ApiError, api, type Api } from './api.ts';
 import { App } from './App.tsx';
 import { sampleVideo } from './sample.ts';
+import * as account from './youtube/account.ts';
 import { announceToAll } from './store/changes.ts';
 
 const READS: (keyof Api)[] = ['status', 'videos', 'order', 'themes', 'memos', 'note', 'prepareSearch', 'search', 'image'];
-let videos: Video[], themes: Theme[], hasKey: boolean, sent: unknown[][];
-const user = userEvent.setup(), openVideo = vi.fn();
+let videos: Video[], themes: Theme[], loggedIn: boolean, sent: unknown[][];
+const user = userEvent.setup(), openVideo = vi.fn(), onLogin = vi.fn();
 const result = (over: Partial<ImportResult> = {}): ImportResult =>
   ({ added: 3, existing: 1, unavailable: 1, videoIds: [1], stopped: null, ...over });
 const note = (videoId: number): Note => ({ videoId, rev: 0, doc: textDoc(''), updatedAt: '' });
@@ -21,9 +22,9 @@ beforeEach(() => {
   sessionStorage.clear(); openVideo.mockReset();
   themes = [{ id: 7, name: '研究', parentId: null, position: 0, videoCount: 1 }];
   videos = [{ ...sampleVideo, themeIds: [7], tags: ['重要'] }, { ...named(2, '二本目'), status: 'watched' }];
-  hasKey = true; sent = [];
+  loggedIn = true; sent = []; onLogin.mockReset();
   const replies: Partial<Api> = {
-    status: async () => ({ hasKey }), themes: async () => themes, videos: async () => videos, memos: async () => [], search: async () => [],
+    status: async () => ({ loggedIn }), themes: async () => themes, videos: async () => videos, memos: async () => [], search: async () => [],
     order: async theme => videos.filter(v => v.themeIds.includes(theme)).map(v => v.id),
     note: async id => note(id), saveNote: async (videoId, rev, doc) => ({ videoId, rev: rev + 1, doc, updatedAt: '' }),
     importUrl: async () => result(),
@@ -39,7 +40,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const Settings = (p: { onClose: () => void }) => <button onClick={p.onClose}>設定を閉じる</button>;
-const show = () => render(<App Settings={Settings} openVideo={openVideo} openLink={() => {}} />);
+const show = () => render(<App Settings={Settings} openVideo={openVideo} openLink={() => {}} onLogin={onLogin} />);
 const open = async () => { show(); await screen.findByRole('button', { name: /二本目/ }); };
 async function submit(url: string) {
   await user.click(screen.getByRole('button', { name: 'URLを追加' }));
@@ -86,19 +87,14 @@ test('動画とプレイリストの両方なら選択肢を出す', async () =>
   await user.click(screen.getByRole('button', { name: 'プレイリスト全体' }));
   expect(sent.at(-1)).toEqual(['importUrl', 'both', null, 'playlist']);
 });
-test('キーが原因で追加できなければ、その場で設定を開け、閉じるとURLが残っている', async () => {
+test('ログインが切れていて追加できなければ、その場でログインでき、URLが残っている', async () => {
   await open();
-  vi.mocked(api.importUrl).mockResolvedValue(result({ added: 0, videoIds: [], stopped: { reason: 'key' } }));
+  vi.mocked(api.importUrl).mockResolvedValue(result({ added: 0, videoIds: [], stopped: { reason: 'login' } }));
   await submit('u');
-  await user.click(await screen.findByRole('button', { name: 'APIキーを設定する' }));
-  await user.click(screen.getByRole('button', { name: '設定を閉じる' }));
+  vi.spyOn(account, 'login').mockResolvedValue();
+  await user.click(await screen.findByRole('button', { name: 'Googleでログイン' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   expect(screen.getByLabelText(/プレイリストのURL/)).toHaveValue('u');
-  expect(screen.queryByRole('alert')).toBeNull();
-});
-test('横のパネルから設定を開きに来たら、設定を出す。読み直しでは出さない', async () => {
-  location.hash = '#settings'; await open();
-  expect(screen.getByRole('button', { name: '設定を閉じる' })).toBeVisible();
-  expect(location.hash).toBe('');
 });
 test('枠切れでは、取り込めた数と再開できる日本時間を示す', async () => {
   await open();
@@ -115,14 +111,17 @@ test('誤ったURLは理由を示し、入力を残す', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('正しいURLを');
   expect(screen.getByLabelText(/プレイリストのURL/)).toHaveValue('abc');
 });
-test('キー未設定でも一覧は使え、案内から設定を開ける。閉じると確かめ直す', async () => {
-  hasKey = false;
+test('ログインしていなくても一覧は使え、案内からログインできる', async () => {
+  loggedIn = false;
+  const login = vi.spyOn(account, 'login').mockRejectedValueOnce(new Error('ログインが終わっていません')).mockImplementation(async () => { loggedIn = true; });
   await open();
-  expect(screen.getByText(/APIキーが未設定/)).toBeVisible();
-  await user.click(screen.getByRole('button', { name: 'APIキーを設定する' }));
-  hasKey = true;
-  await user.click(screen.getByRole('button', { name: '設定を閉じる' }));
-  await waitFor(() => expect(screen.queryByText(/APIキーが未設定/)).toBeNull());
+  await user.click(screen.getByRole('button', { name: 'Googleでログイン' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('ログインが終わっていません');
+  expect(onLogin).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Googleでログイン' }));
+  await waitFor(() => expect(screen.queryByText(/Googleにログインすると/)).toBeNull());
+  expect(login).toHaveBeenCalledTimes(2);
+  expect(onLogin).toHaveBeenCalledOnce(); // 題名などをすぐ取り直す
   await user.click(screen.getByRole('button', { name: '設定' }));
   expect(screen.getByRole('button', { name: '設定を閉じる' })).toBeVisible();
 });

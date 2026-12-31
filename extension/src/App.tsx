@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, 
 import type { Found, Hit, ImportResult, Theme, Video, VideoStatus } from './shared/types.ts';
 import { reorderWithin } from './shared/order.ts';
 import { api } from './api.ts';
+import { LoginButton } from './Login.tsx';
 import { STATUS, displayName, importSummary, tagsOf } from './format.ts';
 import { BulkBar } from './library/BulkBar.tsx';
 import { AddUrlDialog, ConfirmDialog, NameDialog } from './library/dialogs.tsx';
@@ -19,10 +20,9 @@ import { ThemeNav, besidePointer, gapOf, themeGap, themeOf, type View } from './
 import { VideoInfo } from './library/VideoInfo.tsx';
 import { VideoList } from './library/VideoList.tsx';
 import { whyStay } from './note/NoteEditor.tsx';
-import { SETTINGS } from './youtubeTab.ts';
 import { useLibraryChange } from './store/useLibraryChange.ts';
 
-type Open = null | { kind: 'settings' | 'playlists' } | { kind: 'url'; settings?: boolean } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
+type Open = null | { kind: 'settings' | 'playlists' } | { kind: 'url' } | { kind: 'newTheme'; parentId: number | null } | { kind: 'rename' | 'deleteTheme'; theme: Theme }
   | { kind: 'deleteVideo'; video: Video };
 
 // 動画は、テーマの上ならテーマを優先し、それ以外は並べ替え先を探す
@@ -46,14 +46,16 @@ const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
 };
 
 /** 整理ページ。同じタブで動画を見て戻ったときは、見ていた場所から始める */
-export function App({ Settings, footer, openVideo, openLink }: {
+export function App({ Settings, footer, openVideo, openLink, onLogin }: {
   Settings: ComponentType<{ onClose: () => void }>;
   /** テーマの欄の一番下に出す */
   footer?: ReactNode;
   openVideo: OpenVideo; openLink: (url: string) => void;
+  /** ログインした後。題名などをすぐ取り直す */
+  onLogin: () => void;
 }) {
   const [from] = useState(loadPlace);
-  const [hasKey, setHasKey] = useState(true);
+  const [loggedIn, setLoggedIn] = useState(true);
   const [themes, setThemes] = useState<Theme[]>([]);
   const [all, setAll] = useState<Video[]>([]);
   const [order, setOrder] = useState<number[]>([]); // 開いているテーマの順番
@@ -64,7 +66,7 @@ export function App({ Settings, footer, openVideo, openLink }: {
   const [sort, setSort] = useState(loadSort);
   const [selected, setSelected] = useState(from.selected);
   const [checked, setChecked] = useState<Set<number>>(new Set());
-  const [dialog, setDialog] = useState<Open>(() => location.hash === SETTINGS ? { kind: 'settings' } : null);
+  const [dialog, setDialog] = useState<Open>(null);
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null);
   const [dragging, setDragging] = useState<Active | null>(null);
   const [q, setQ] = useState(from.q);
@@ -94,9 +96,9 @@ export function App({ Settings, footer, openVideo, openLink }: {
   useEffect(() => { load().catch(fail); }, [view]);
   useEffect(() => { savePlace({ view, status, tag, selected, q }); }, [view, status, tag, selected, q]);
   useLibraryChange(() => { load().catch(fail); });
-  const checkKey = () => { api.status().then(s => setHasKey(s.hasKey)).catch(fail); };
-  useEffect(checkKey, []);
-  useEffect(() => { if (location.hash === SETTINGS) history.replaceState(null, '', location.pathname); }, []); // 読み直したときは出さない
+  const checkLogin = () => { api.status().then(s => setLoggedIn(s.loggedIn)).catch(fail); };
+  useEffect(checkLogin, []);
+  const afterLogin = () => { checkLogin(); onLogin(); };
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), toast.bad ? 8000 : 4000);
@@ -199,9 +201,9 @@ export function App({ Settings, footer, openVideo, openLink }: {
     <DndContext sensors={sensors} collisionDetection={collision} onDragStart={e => setDragging(e.active)}
       accessibility={{ announcements, screenReaderInstructions: { draggable: 'スペースキーで持ち上げ、矢印キーで動かし、もう一度スペースキーで置きます。Escでやめます。' } }}
       onDragCancel={() => setDragging(null)} onDragEnd={dropped}>
-      {!hasKey && (
-        <p className="banner">APIキーが未設定のため、新しい動画を取り込めません。登録済みの動画の整理はできます。
-          <button className="second" onClick={() => setDialog({ kind: 'settings' })}>APIキーを設定する</button></p>
+      {!loggedIn && (
+        <p className="banner">Googleにログインすると、動画を追加できます。登録済みの動画の整理は、このままでもできます。
+          <LoginButton onDone={afterLogin} /></p>
       )}
       <div className="app">
         <ThemeNav themes={themes} view={view} allCount={all.length} noneCount={all.filter(v => !v.themeIds.length).length}
@@ -267,15 +269,12 @@ export function App({ Settings, footer, openVideo, openLink }: {
       </DragOverlay>
 
       {dialog?.kind === 'url' && (
-        <AddUrlDialog themes={themes} themeId={theme?.id ?? null} onClose={close} onImported={imported}
-          onSettings={() => setDialog({ kind: 'url', settings: true })} />
+        <AddUrlDialog themes={themes} themeId={theme?.id ?? null} onClose={close} onImported={imported} onLogin={afterLogin} />
       )}
-      {(dialog?.kind === 'settings' || dialog?.kind === 'url' && dialog.settings) && (
-        <Settings onClose={() => { setDialog(dialog.kind === 'url' ? { kind: 'url' } : null); checkKey(); }} />
-      )}
+      {dialog?.kind === 'settings' && <Settings onClose={close} />}
       {dialog?.kind === 'playlists' && (
         <PlaylistsDialog themes={themes} themeId={theme?.id ?? null} known={new Set(all.map(v => v.youtubeId))} onClose={close} onImported={imported}
-          onSettings={() => setDialog({ kind: 'settings' })} />
+          onLogin={afterLogin} onLogout={checkLogin} />
       )}
       {dialog?.kind === 'newTheme' && (
         <NameDialog title="テーマを追加" onClose={close} onOk={name => run(() => api.createTheme(name, dialog.parentId))} />

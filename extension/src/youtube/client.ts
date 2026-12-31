@@ -1,11 +1,15 @@
 import type { StopReason, VideoMeta } from '../shared/types.ts';
 
 export type FetchedMeta = Omit<VideoMeta, 'fetchedAt'>;
-export type PlaylistPage = { videoIds: string[]; next?: string };
 export type YouTubeClient = {
   videos(ids: string[]): Promise<Map<string, FetchedMeta>>;
-  playlistPage(id: string, pageToken?: string): Promise<PlaylistPage>;
+  playlistPage(id: string, pageToken?: string): Promise<{ videoIds: string[]; next?: string }>;
+  /** ログインした人のプレイリストを、非公開のものも含めて、すべて読む */
+  myPlaylists(): Promise<MyPlaylist[]>;
 };
+export type MyPlaylist = { id: string; title: string; channelTitle: string; thumbnailUrl: string; count: number; privacy: string };
+/** 高く評価した動画は、YouTubeがこのIDのプレイリストとして扱う */
+export const LIKED = 'LL';
 
 export class YouTubeError extends Error {
   readonly reason: StopReason;
@@ -17,7 +21,7 @@ export class YouTubeError extends Error {
 
 const BY_REASON: Record<string, StopReason> = {
   quotaExceeded: 'quota', dailyLimitExceeded: 'quota',
-  keyInvalid: 'key', accessNotConfigured: 'key', keyExpired: 'key', forbidden: 'key', ipRefererBlocked: 'key',
+  insufficientPermissions: 'login', accessNotConfigured: 'setup',
   playlistNotFound: 'notFound', playlistItemsNotAccessible: 'notFound',
 };
 
@@ -27,73 +31,41 @@ type ApiVideo = {
   id: string; status?: { embeddable?: boolean }; contentDetails?: { duration?: string };
   snippet: { title: string; channelTitle: string; publishedAt: string; thumbnails?: Thumbnails };
 };
-type ErrorBody = { error?: { message?: string; errors?: { reason?: string }[] } };
+type ApiPlaylist = {
+  id: string; snippet: { title: string; channelTitle: string; thumbnails?: Thumbnails };
+  contentDetails: { itemCount: number }; status: { privacyStatus: string };
+};
+type ErrorBody = { error?: { errors?: { reason?: string }[] } };
 
-/** ログインの許可の印が切れたか、取り消された */
-export class LoginExpired extends Error {}
-
-type Where = { baseUrl?: string; fetch?: (url: string, init?: RequestInit) => Promise<Response> };
-/** headersで名乗って、YouTubeに問い合わせる手続きを作る */
-function caller(headers: Record<string, string>, opts: Where) {
+type Options = {
+  /** 許可の印を渡す。expiredは期限が切れていた印で、渡すと取り直す */
+  token: (expired?: string) => Promise<string>;
+  baseUrl?: string; fetch?: (url: string, init?: RequestInit) => Promise<Response>;
+};
+export function createYouTubeClient(opts: Options): YouTubeClient {
   const base = opts.baseUrl ?? 'https://www.googleapis.com/youtube/v3';
   const doFetch = opts.fetch ?? fetch;
 
-  return async function call<T>(method: string, params: Record<string, string>): Promise<T> {
-    const query = new URLSearchParams(params);
+  async function call<T>(method: string, params: Record<string, string>, expired?: string): Promise<T> {
+    const token = await opts.token(expired);
     let res: Response;
     let body: unknown;
     try {
-      res = await doFetch(`${base}/${method}?${query}`, {
-        headers, signal: AbortSignal.timeout(15_000),
+      res = await doFetch(`${base}/${method}?${new URLSearchParams(params)}`, {
+        headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000),
       });
       body = await res.json().catch(e => { if (res.ok) throw e; return {}; }); // 途中で切れた答えを「動画なし」と読まない
     } catch {
       throw new YouTubeError('network');
     }
     if (res.ok) return body as T;
-    if (res.status === 401) throw new LoginExpired();
-    const error = (body as ErrorBody).error;
-    const reason = BY_REASON[error?.errors?.[0]?.reason ?? ''];
-    if (reason) throw new YouTubeError(reason);
-    if (res.status === 400 && /API key/i.test(error?.message ?? '')) throw new YouTubeError('key');
-    throw new YouTubeError(res.status === 404 ? 'notFound' : 'temporary');
-  };
-}
-
-async function readPlaylistPage(call: ReturnType<typeof caller>, id: string, pageToken?: string): Promise<PlaylistPage> {
-  const page = await call<{ items?: { contentDetails: { videoId: string } }[]; nextPageToken?: string }>('playlistItems', {
-    part: 'contentDetails', playlistId: id, maxResults: '50', ...(pageToken && { pageToken }),
-  });
-  return { videoIds: (page.items ?? []).map(i => i.contentDetails.videoId), next: page.nextPageToken };
-}
-/** tokenの持ち主が見られるプレイリストを、非公開や高評価も含めて、1ページ読む */
-export const readMyPlaylistPage = ({ token, ...where }: Where & { token: string }, id: string, pageToken?: string) =>
-  readPlaylistPage(caller({ authorization: `Bearer ${token}` }, where), id, pageToken);
-
-export type MyPlaylist = { id: string; title: string; channelTitle: string; thumbnailUrl: string; count: number; privacy: string };
-type ApiPlaylist = {
-  id: string; snippet: { title: string; channelTitle: string; thumbnails?: Thumbnails };
-  contentDetails: { itemCount: number }; status: { privacyStatus: string };
-};
-/** tokenの持ち主のプレイリストを、非公開のものも含めて、すべて読む */
-export async function readMyPlaylists({ token, ...where }: Where & { token: string }): Promise<MyPlaylist[]> {
-  const call = caller({ authorization: `Bearer ${token}` }, where);
-  const all: MyPlaylist[] = [];
-  let next: string | undefined;
-  do {
-    const page: { items?: ApiPlaylist[]; nextPageToken?: string } = await call('playlists', {
-      part: 'snippet,contentDetails,status', mine: 'true', maxResults: '50', ...(next && { pageToken: next }),
-    });
-    for (const { id, snippet, contentDetails, status } of page.items ?? []) {
-      all.push({ id, title: snippet.title, channelTitle: snippet.channelTitle, thumbnailUrl: thumbnailOf(snippet.thumbnails), count: contentDetails.itemCount, privacy: status.privacyStatus });
+    if (res.status === 401) {
+      if (expired) throw new YouTubeError('login');
+      return call(method, params, token);
     }
-    next = page.nextPageToken;
-  } while (next);
-  return all;
-}
+    throw new YouTubeError(BY_REASON[(body as ErrorBody).error?.errors?.[0]?.reason ?? ''] ?? (res.status === 404 ? 'notFound' : 'temporary'));
+  }
 
-export function createYouTubeClient({ apiKey, ...where }: Where & { apiKey: string }): YouTubeClient {
-  const call = caller({ 'x-goog-api-key': apiKey }, where);
   return {
     async videos(ids) {
       const found = new Map<string, FetchedMeta>();
@@ -111,7 +83,26 @@ export function createYouTubeClient({ apiKey, ...where }: Where & { apiKey: stri
       }
       return found;
     },
-    playlistPage: (id, pageToken) => readPlaylistPage(call, id, pageToken),
+    async playlistPage(id, pageToken) {
+      const page = await call<{ items?: { contentDetails: { videoId: string } }[]; nextPageToken?: string }>('playlistItems', {
+        part: 'contentDetails', playlistId: id, maxResults: '50', ...(pageToken && { pageToken }),
+      });
+      return { videoIds: (page.items ?? []).map(i => i.contentDetails.videoId), next: page.nextPageToken };
+    },
+    async myPlaylists() {
+      const all: MyPlaylist[] = [];
+      let next: string | undefined;
+      do {
+        const page: { items?: ApiPlaylist[]; nextPageToken?: string } = await call('playlists', {
+          part: 'snippet,contentDetails,status', mine: 'true', maxResults: '50', ...(next && { pageToken: next }),
+        });
+        for (const { id, snippet, contentDetails, status } of page.items ?? []) {
+          all.push({ id, title: snippet.title, channelTitle: snippet.channelTitle, thumbnailUrl: thumbnailOf(snippet.thumbnails), count: contentDetails.itemCount, privacy: status.privacyStatus });
+        }
+        next = page.nextPageToken;
+      } while (next);
+      return all;
+    },
   };
 }
 

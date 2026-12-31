@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { FAKE_KEY, attachPanel, enterKey, launch, putMemos, libraryUrl, vid, type Chrome } from './extensionChrome.ts';
+import { FAKE_TOKEN, attachPanel, logIn, launch, putMemos, libraryUrl, vid, type Chrome } from './extensionChrome.ts';
 import { paste } from './paste.ts';
 
 let chrome: Chrome;
@@ -19,31 +19,23 @@ test.describe('整理ページ', () => {
   test.beforeEach(async () => { chrome = await launch(); });
   test.afterEach(() => chrome.context.close());
 
-  test('キーは設定済みとだけ出て、開き直しても見えない', async () => {
-    const page = await enterKey(chrome);
-    expect(await page.content()).not.toContain(FAKE_KEY);
-    await page.screenshot({ path: 'test-results/ext-settings.png' });
+  test('ログインの許可は画面に出さず、開き直しても残る', async () => {
+    const page = await open();
+    await expect(page.getByText('Googleにログインすると')).toBeVisible();
+    await page.screenshot({ path: 'test-results/ext-login.png' });
+    await page.getByRole('button', { name: 'Googleでログイン' }).click();
+    await expect(page.getByText('Googleにログインすると')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByText('APIキーが未設定')).toHaveCount(0);
+    await expect(page.getByText('まだ動画がありません')).toBeVisible();
+    await expect(page.getByText('Googleにログインすると')).toHaveCount(0);
+    expect(await page.content()).not.toContain(FAKE_TOKEN);
     await page.getByRole('button', { name: '設定', exact: true }).click();
-    await expect(page.getByText('設定済み')).toBeVisible();
-    expect(await page.content()).not.toContain(FAKE_KEY);
-    await expect(page.getByLabel(/^APIキー/)).toHaveValue('');
+    await page.screenshot({ path: 'test-results/ext-settings.png' });
   });
 
   test('Googleにログインすると、自分のプレイリストが出て、動画を選んで追加できる', async () => {
-    const page = await enterKey(chrome);
-    await page.getByRole('dialog').press('Escape');
-    // 本物のログインの窓は出さず、許可の印だけを模擬のものにする
-    await page.evaluate(() => {
-      let on = false;
-      Object.assign((globalThis as any).chrome.identity, {
-        getAuthToken: async (o: { interactive: boolean }) => { on ||= o.interactive; if (!on) throw new Error('OAuth2 not granted'); return { token: 'fake' }; },
-        clearAllCachedAuthTokens: async () => { on = false; },
-      });
-    });
+    const page = await logIn(chrome);
     await page.getByRole('button', { name: '自分のプレイリスト' }).click();
-    await page.getByRole('button', { name: 'Googleでログイン' }).click();
     await expect(page.locator('.playlists li')).toHaveCount(4);
     await expect(page.locator('.playlists li').first()).toHaveText('統計の講義0本・非公開');
     await page.screenshot({ path: 'test-results/ext-playlists.png' });
@@ -65,13 +57,13 @@ test.describe('整理ページ', () => {
     await expect(page.getByRole('button', { name: '97本を追加' })).toBeVisible();
     await page.getByRole('button', { name: '一覧へ戻る' }).click();
     await page.getByRole('button', { name: 'ログアウト' }).click();
-    await expect(page.getByRole('button', { name: 'Googleでログイン' })).toBeVisible();
-    await page.screenshot({ path: 'test-results/ext-login.png' });
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Googleでログイン' })).toBeVisible();
+    await page.getByRole('button', { name: '閉じる' }).click();
+    await expect(page.getByText('Googleにログインすると')).toBeVisible();
   });
 
   test('画像を貼って書き込んだノートが、読み直しても残る', async () => {
-    const page = await enterKey(chrome);
-    await page.getByRole('dialog').press('Escape');
+    const page = await logIn(chrome);
     await addVideo(page, 1);
     await choose(page, 1);
     await page.getByLabel('ノートの文章').pressSequentially('左右対称の分布');
@@ -96,8 +88,7 @@ test.describe('整理ページ', () => {
   });
 
   test('指とペンの操作でも描け、消しゴムで1本だけ消せて、画像でないファイルは断る', async () => {
-    const page = await enterKey(chrome);
-    await page.getByRole('dialog').press('Escape');
+    const page = await logIn(chrome);
     await addVideo(page, 1);
     await choose(page, 1);
     await page.getByLabel('画像のファイル').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('<html>') });
@@ -135,8 +126,7 @@ test.describe('整理ページ', () => {
   });
 
   test('YouTubeで見ると、同じタブで動画と横のパネルが開き、書いた直後の文も残る。戻ると、選んでいた動画に帰る', async () => {
-    const page = await enterKey(chrome);
-    await page.getByRole('dialog').press('Escape');
+    const page = await logIn(chrome);
     await addVideo(page, 1);
     await choose(page, 1);
     await putMemos(page, [125, '実例']);
@@ -172,16 +162,15 @@ test.describe('整理ページ', () => {
   });
 });
 
-test('Chromeを起動し直しても、動画とキーが残る', async () => {
+test('Chromeを起動し直しても、動画とログインが残る', async () => {
   const at = mkdtempSync(path.join(tmpdir(), 'ytlib-profile-'));
   chrome = await launch(at);
-  const page = await enterKey(chrome);
-  await page.getByRole('dialog').press('Escape');
+  const page = await logIn(chrome);
   await addVideo(page, 1);
   await chrome.context.close();
   chrome = await launch(at);
   const again = await open();
   await expect(again.locator('.item')).toContainText('動画その1');
-  await expect(again.getByText('APIキーが未設定')).toHaveCount(0);
+  await expect(again.getByText('Googleにログインすると')).toHaveCount(0);
   await chrome.context.close();
 });

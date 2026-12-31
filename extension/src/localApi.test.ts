@@ -48,18 +48,20 @@ test('動画ごとに字幕を覚える', async () => {
 test('両方を含むURLは選択を求める', async () =>
   expect(await api.importUrl(`https://www.youtube.com/watch?v=${vid(1)}&list=PLabcdefghijklmnop`, null)).toEqual({ needsChoice: true }));
 test('登録する前に題名などを調べ、選んだ分だけを取り込む。見られない動画は除く', async () => {
-  yt = fakeClient({ missing: [vid(2)] });
-  expect((await api.lookUp([vid(3), vid(2), vid(1)])).map(c => [c.youtubeId, c.title])).toEqual([[vid(3), `題名 ${vid(3)}`], [vid(1), `題名 ${vid(1)}`]]);
+  yt = fakeClient({ pages: [[vid(3), vid(2), vid(1), vid(3)], []], missing: [vid(2)] });
+  const page = await api.playlistVideos('PL');
+  expect([page.videos.map(c => [c.youtubeId, c.title]), page.hidden, page.next]).toEqual([[[vid(3), `題名 ${vid(3)}`], [vid(1), `題名 ${vid(1)}`]], 1, '1']);
   expect(await api.videos()).toEqual([]);
   expect(await api.importVideos([vid(3)], null)).toMatchObject({ added: 1 });
   yt = null;
-  await bad(api.lookUp([vid(1)]), 'key');
+  await bad(api.playlistVideos('PL'), 'login');
+  await bad(api.myPlaylists(), 'login');
 });
-test('キーがなくても一覧は見られ、後から設定すると使える', async () => {
+test('ログインしていなくても一覧は見られ、後からログインすると使える', async () => {
   yt = null;
-  expect([await api.status(), await api.videos()]).toEqual([{ hasKey: false }, []]);
+  expect([await api.status(), await api.videos()]).toEqual([{ loggedIn: false }, []]);
   yt = fakeClient();
-  expect(await api.status()).toEqual({ hasKey: true });
+  expect(await api.status()).toEqual({ loggedIn: true });
   await addVideo(1);
 });
 test('誤った入力は断り、何も変えない', async () => {
@@ -86,7 +88,7 @@ test('YouTubeの失敗は、画面に出せる文にする', async () => {
   await expect(api.refreshVideo(id)).rejects.toMatchObject({ code: 'network', message: 'YouTubeに接続できませんでした。ネット接続を確かめてください' });
   expect((await api.videos())[0]!.meta).not.toBeNull();
   yt = null;
-  await bad(api.refreshVideo(id), 'key');
+  await bad(api.refreshVideo(id), 'login');
   yt = fakeClient({ missing: [vid(1)] });
   expect(await api.refreshVideo(id)).toMatchObject({ unavailable: true, meta: null });
 });

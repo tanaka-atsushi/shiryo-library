@@ -1,5 +1,6 @@
 import { api, type Api } from './api.ts';
 import { ApiError } from './errors.ts';
+import { SETUP } from './format.ts';
 import { write, type LibraryDb, type Tx } from './store/db.ts';
 import { readImage, saveImage } from './store/images.ts';
 import * as read from './store/input.ts';
@@ -12,17 +13,18 @@ import { YouTubeError, type YouTubeClient } from './youtube/client.ts';
 import { importUrl, importVideos } from './youtube/importUrl.ts';
 import { refreshVideos } from './youtube/refresh.ts';
 
-/** ytは、キーを後から設定しても使えるよう、そのたびに尋ねる */
+/** ytは、後からログインしても使えるよう、そのたびに尋ねる */
 export type LocalDeps = { db: LibraryDb; yt: () => Promise<YouTubeClient | null>; now: () => Date };
 
 const YOUTUBE_FAILED = {
   quota: '本日の取得上限に達しました。明日もう一度試してください',
-  key: 'APIキーが未設定か、正しくありません',
+  login: 'Googleへのログインが必要です',
+  setup: SETUP,
   network: 'YouTubeに接続できませんでした。ネット接続を確かめてください',
   temporary: 'YouTubeが一時的に応答できません。少し待ってから試してください',
   notFound: 'YouTubeで見つかりませんでした',
 };
-export function forScreen(e: unknown): ApiError {
+function forScreen(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
   if (e instanceof YouTubeError) return new ApiError(e.reason, YOUTUBE_FAILED[e.reason]);
   const { name } = e as Error;
@@ -44,18 +46,31 @@ export function createLocalApi({ db, yt, now }: LocalDeps): Api {
     if (!found) throw new ApiError('notFound', '動画が見つかりません');
     return found;
   };
+  const loggedIn = async () => {
+    const client = await yt();
+    if (!client) throw new YouTubeError('login');
+    return client;
+  };
   return {
-    status: () => guard(async () => ({ hasKey: await yt() !== null })),
+    status: () => guard(async () => ({ loggedIn: await yt() !== null })),
     videos: theme => guard(() => videos.listVideos(db, now(), { themeId: theme })),
     order: theme => guard(() => videos.themeOrder(db, theme)),
     themes: () => guard(() => themes.listThemes(db)),
     importUrl: (url, themeId, choose) => guard(async () =>
       importUrl({ db, yt: await yt(), now }, { url: read.text(url, 'URL', 2000), themeId, choose })),
-    lookUp: list => guard(async () => {
-      const client = await yt();
-      if (!client) throw new YouTubeError('key');
-      const found = await client.videos(list);
-      return list.flatMap(youtubeId => { const meta = found.get(youtubeId); return meta ? [{ youtubeId, ...meta }] : []; });
+    myPlaylists: () => guard(async () => {
+      try { return await (await loggedIn()).myPlaylists(); } catch (e) {
+        if (e instanceof YouTubeError && e.reason === 'notFound') {
+          throw new ApiError('notFound', 'ログインしたアカウントに、YouTubeのチャンネルがありません。別のアカウントで使っていないか確かめてください');
+        }
+        throw e;
+      }
+    }),
+    playlistVideos: (id, pageToken) => guard(async () => {
+      const client = await loggedIn(), { videoIds, next } = await client.playlistPage(id, pageToken);
+      const ids = [...new Set(videoIds)], found = await client.videos(ids);
+      const videos = ids.flatMap(youtubeId => { const meta = found.get(youtubeId); return meta ? [{ youtubeId, ...meta }] : []; });
+      return { videos, hidden: ids.length - videos.length, next };
     }),
     importVideos: (youtubeIds, themeId) => guard(async () => importVideos({ db, yt: await yt(), now }, { youtubeIds, themeId })),
     patchVideo: (id, p) => guard(async () => {

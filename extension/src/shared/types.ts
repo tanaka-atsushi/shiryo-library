@@ -19,7 +19,7 @@ export type Memo = {
 };
 export type Stroke = { tool: 'pen' | 'marker'; color: string; width: number; points: [number, number][] };
 export type Note = { videoId: number; rev: number; doc: NoteDoc; updatedAt: string };
-export type StopReason = 'quota' | 'key' | 'network' | 'temporary' | 'notFound';
+export type StopReason = 'quota' | 'login' | 'setup' | 'network' | 'temporary' | 'notFound';
 export type ImportResult = {
   added: number; existing: number; unavailable: number; videoIds: number[];
   stopped: null | { reason: StopReason; resetAt?: string };

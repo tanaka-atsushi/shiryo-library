@@ -31,10 +31,7 @@ declare namespace chrome {
     function open(o: { windowId: number }): Promise<void>;
   }
   namespace storage {
-    const local: {
-      get(name: string): Promise<Record<string, unknown>>; set(values: Record<string, unknown>): Promise<void>;
-      remove(name: string): Promise<void>; setAccessLevel(o: { accessLevel: 'TRUSTED_CONTEXTS' }): Promise<void>;
-    };
+    const local: { remove(name: string): Promise<void> };
   }
   namespace identity {
     function getAuthToken(o: { interactive: boolean }): Promise<{ token?: string }>;

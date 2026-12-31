@@ -62,7 +62,7 @@ export function BackupSettings({ db, now, onRestored }: { db: LibraryDb; now: ()
     dropAllDrafts();
     onRestored();
     setChecked(undefined); setFiles([]); setBackups([]);
-    return '控えから戻しました。題名などは、APIキーが設定済みなら自動で取り直します';
+    return '控えから戻しました。題名などは、Googleにログインしていれば自動で取り直します';
   });
   const start = async () => { if (isEmpty(await readAll(db, now()))) await replace(); else setAsking(true); };
 

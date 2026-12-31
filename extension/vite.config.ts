@@ -9,6 +9,19 @@ const fake = process.env.EXTENSION_YOUTUBE_API;
 const text = readFileSync(path.join(import.meta.dirname, 'manifest.json'), 'utf8');
 const manifest = fake ? text.replace(`${GOOGLE}/*`, `${fake}/*`) : text;
 
+// Googleのログインの窓も出さず、許可の印だけを模擬のものにする
+const fakeLogin = `{
+  const { identity, storage: { local } = {} } = globalThis.chrome ?? {};
+  if (identity) Object.assign(identity, {
+    async getAuthToken({ interactive }) {
+      if (interactive) await local.set({ fakeLogin: true });
+      if (!(await local.get('fakeLogin')).fakeLogin) throw new Error('OAuth2 not granted or revoked.');
+      return { token: 'fake-token' };
+    },
+    removeCachedAuthToken: async () => {}, clearAllCachedAuthTokens: () => local.remove('fakeLogin'),
+  });
+}`;
+
 export default defineConfig({
   root: import.meta.dirname,
   base: './',
@@ -25,7 +38,7 @@ export default defineConfig({
         picture: path.join(import.meta.dirname, 'picture.html'),
         background: path.join(import.meta.dirname, 'src/background.ts'),
       },
-      output: { entryFileNames: '[name].js' },
+      output: { entryFileNames: '[name].js', ...(fake && { banner: fakeLogin }) },
     },
   },
 });

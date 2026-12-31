@@ -35,7 +35,7 @@ test('応答にない動画は利用不可にし、メモは残す', async () =>
   expect(await run(fakeClient({ missing: [vid(1)] }))).toMatchObject({ unavailable: 1 });
   expect(await getVideo(db, a, NOW)).toMatchObject({ unavailable: true, meta: null, memoCount: 1, memoTimes: [5] });
 });
-test.each<StopReason>(['network', 'quota', 'temporary', 'key'])('%s では利用不可にしない', async reason => {
+test.each<StopReason>(['network', 'quota', 'temporary', 'login'])('%s では利用不可にしない', async reason => {
   const [a] = await seed(26);
   expect(await run(fakeClient({ failVideos: reason }))).toMatchObject({ stopped: reason });
   expect(await getVideo(db, a, NOW)).toMatchObject({ unavailable: false, meta: { title: '題名' } });

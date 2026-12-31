@@ -9,6 +9,7 @@ const thumb = (n: number) =>
 createServer((req, res) => {
   const url = new URL(req.url!, `http://127.0.0.1:${PORT}`);
   const send = (body: unknown) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
+  if (req.headers.authorization !== 'Bearer fake-token' && url.pathname !== '/ready') { res.statusCode = 401; return send({}); }
   if (url.pathname === '/videos') {
     const ids = url.searchParams.get('id')!.split(',');
     // 13番は非公開、14番は埋め込み禁止の動画として扱う
@@ -19,7 +20,6 @@ createServer((req, res) => {
     }) });
   }
   if (url.pathname === '/playlists') {
-    if (req.headers.authorization !== 'Bearer fake') { res.statusCode = 401; return send({}); }
     return send({ items: ['統計の講義', '音楽理論', '長い名前のプレイリスト。2行になっても、本数や公開の範囲が読めるかを確かめる'].map((title, n) => ({
       id: `PL${n}`, contentDetails: { itemCount: n * 60 }, status: { privacyStatus: ['private', 'unlisted', 'public'][n] },
       snippet: { title, channelTitle: '見本チャンネル', ...(n && { thumbnails: { medium: { url: thumb(n) } } }) },
