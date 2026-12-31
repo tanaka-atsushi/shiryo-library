@@ -137,12 +137,12 @@ test('テーマと子テーマを、ラインの出た所へドラッグで並�
   const names = () => page.locator('.nav .gap button span:first-child').allTextContents();
   await expect.poll(names).toEqual(['研究', '数学', '代数', '幾何', '解析', '音楽']);
 
-  /** nameを、toの上端か下端の近くまで運び、ラインを確かめてから離す */
-  const move = async (name: string, to: string, edge: 'top' | 'bottom', line: number, shot = '') => {
+  /** nameを、toの端の近くか真ん中まで運び、ラインを確かめてから離す */
+  const move = async (name: string, to: string, edge: 'top' | 'middle' | 'bottom', line: number, shot = '') => {
     const [a, b] = [(await nav(page, name).boundingBox())!, (await nav(page, to).boundingBox())!];
     await page.mouse.move(a.x + 40, a.y + a.height / 2);
     await page.mouse.down();
-    await page.mouse.move(b.x + 40, edge === 'top' ? b.y + 5 : b.y + b.height - 5, { steps: 12 });
+    await page.mouse.move(b.x + 40, { top: b.y + 5, middle: b.y + b.height / 2, bottom: b.y + b.height - 5 }[edge], { steps: 12 });
     await page.waitForTimeout(100);
     expect(await page.locator('.nav .before, .nav .after, .nav .into').count()).toBe(line);
     if (shot) await page.screenshot({ path: `test-results/${shot}.png` });
@@ -163,13 +163,13 @@ test('テーマと子テーマを、ラインの出た所へドラッグで並�
 
   // 子を別の親へ移す
   const inside = (name: string) => page.locator('.nav .gap > li').filter({ has: page.locator(':scope > button', { hasText: name }) }).locator('li button span:first-child').allTextContents();
-  await move('代数', '音楽', 'top', 1, 'theme-line-into'); // 子のいない親
+  await move('代数', '音楽', 'middle', 1, 'theme-line-into'); // 子のいない親
   await expect.poll(() => inside('音楽')).toEqual(['代数']);
   await move('解析', '代数', 'bottom', 1);
   await expect.poll(() => inside('音楽')).toEqual(['代数', '解析']);
   await move('幾何', '音楽', 'bottom', 1); // 親に重ねると先頭
   await expect.poll(() => inside('音楽')).toEqual(['幾何', '代数', '解析']);
-  await move('代数', '数学', 'top', 1); // 子がいなくなった親へ戻す
+  await move('代数', '数学', 'middle', 1); // 子がいなくなった親へ戻す
   await expect.poll(() => inside('数学')).toEqual(['代数']);
   await move('代数', '数学', 'bottom', 0); // もとの場所
   const last = ['数学', '代数', '音楽', '幾何', '解析', '研究'];
@@ -178,6 +178,19 @@ test('テーマと子テーマを、ラインの出た所へドラッグで並�
   await page.reload();
   await expect.poll(names).toEqual(last);
   expect(await inside('音楽')).toEqual(['幾何', '解析']);
+
+  // 子を親にし、子のない親を子にする
+  await move('幾何', '研究', 'top', 1, 'theme-line-out');
+  await expect.poll(names).toEqual(['数学', '代数', '音楽', '解析', '幾何', '研究']);
+  expect(await inside('音楽')).toEqual(['解析']); expect(await inside('幾何')).toEqual([]);
+  await move('音楽', '幾何', 'middle', 1); // 子のいる親は、子にならず、間に入る
+  expect(await inside('音楽')).toEqual(['解析']);
+  await expect.poll(names).toEqual(['数学', '代数', '幾何', '音楽', '解析', '研究']);
+  await move('幾何', '解析', 'top', 1);
+  await expect.poll(() => inside('音楽')).toEqual(['幾何', '解析']);
+  await expect.poll(names).toEqual(last);
+  await page.reload();
+  await expect.poll(() => inside('音楽')).toEqual(['幾何', '解析']);
 
   // 動画は、親にも子にも入れられる
   await nav(page, 'すべての動画').click();

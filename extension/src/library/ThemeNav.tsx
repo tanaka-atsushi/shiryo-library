@@ -16,28 +16,38 @@ export const themeOf = (at: { data: { current?: unknown } } | null | undefined) 
 type Gap = { line: 'before' | 'after' | 'into'; parentId: number | null };
 export const gapOf = (collisions: Collision[] | null) => collisions?.[0]?.data as Gap | undefined;
 
+const EDGE = .3; // 親の行の、上下のこの割合までを「間」とみなす
 /**
- * テーマを運ぶ間の行き先を、マウスの高さで選ぶ。動かない所や、一覧の外では何も選ばない。
- * 親は、子ごとほかの親との間へ動く。子は、どの親の下へも動き、親に重ねるとその先頭に入る
+ * テーマを運ぶ間の行き先を、マウスの高さで選ぶ。もとの場所や、一覧の外では何も選ばない。
+ * 親の行の上下の端なら親どうしの間に入り、真ん中ならその親の子になる。子の行の上下なら、その並びに入る。
+ * 子のいる親は、3階層になるので子にはならず、子ごとほかの親との間だけを動く
  */
 export const themeGap: CollisionDetection = ({ active, pointerCoordinates: at, droppableContainers, droppableRects }) => {
   const moving = themeOf(active);
   if (!moving || !at) return [];
-  const isChild = moving.parentId !== null;
   const rows = droppableContainers.flatMap(c => {
     const rect = droppableRects.get(c.id), theme = themeOf(c);
-    return rect && theme && (isChild || theme.parentId === null) ? [{ id: c.id, rect, theme }] : [];
+    return rect && theme ? [{ id: c.id, rect, theme }] : [];
   }).sort((a, b) => a.rect.top - b.rect.top);
   if (!rows.length || at.x < rows[0]!.rect.left || at.x > rows[0]!.rect.right) return [];
-  const passed = rows.filter(({ rect, theme }) => at.y > (isChild && theme.parentId === null ? rect.top : rect.top + rect.height / 2)).length;
-  const gap = isChild ? Math.max(1, passed) : passed; // 子は、最初の親より上へは行けない
-  const from = rows.findIndex(r => r.id === active.id);
-  if (gap === from || gap === from + 1) return [];
-  const prev = rows[gap - 1], next = rows[gap];
-  const put = (row: typeof prev, line: Gap['line'], parentId: number | null) => [{ id: row!.id, data: { line, parentId } satisfies Gap }];
-  if (!isChild) return next ? put(next, 'before', null) : put(prev, 'after', null);
-  if (prev!.theme.parentId !== null) return put(prev, 'after', prev!.theme.parentId);
-  return next && next.theme.parentId !== null ? put(next, 'before', prev!.theme.id) : put(prev, 'into', prev!.theme.id);
+  const inside = (parentId: number | null) => rows.filter(r => r.theme.parentId === parentId);
+  const put = (row: typeof rows[number], line: Gap['line'], parentId: number | null) => {
+    const now = inside(parentId), next = now.filter(r => r.theme.id !== moving.id);
+    next.splice(line === 'into' ? 0 : next.indexOf(row) + (line === 'after' ? 1 : 0), 0, rows.find(r => r.theme.id === moving.id)!);
+    const same = row.theme.id === moving.id || now.length === next.length && now.every((r, i) => r === next[i]);
+    return same ? [] : [{ id: row.id, data: { line, parentId } satisfies Gap }];
+  };
+  const canNest = !inside(moving.id).length, parents = inside(null), last = parents.at(-1)!;
+  if (at.y >= last.rect.bottom) return put(last, 'after', null);
+  const row = (canNest ? rows : parents).findLast(r => at.y >= r.rect.top) ?? rows[0]!;
+  const children = inside(row.theme.id);
+  // 親の枠は子の行も囲むので、親だけの高さを使う。子のいる親を運ぶときは、囲みごと1つとみなす
+  const height = (canNest && children.length ? children[0]!.rect.top : row.rect.bottom) - row.rect.top;
+  const part = (at.y - row.rect.top) / height;
+  if (row.theme.parentId !== null || !canNest) return put(row, part < .5 ? 'before' : 'after', row.theme.parentId);
+  if (part < EDGE) return put(row, 'before', null);
+  if (children.length) return put(children[0]!, 'before', row.theme.id);
+  return part > 1 - EDGE ? put(row, 'after', null) : put(row, 'into', row.theme.id);
 };
 
 /** 運んでいるテーマの名札を、マウスの右下に置く。挿入位置のラインを隠さない */

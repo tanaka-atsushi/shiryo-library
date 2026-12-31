@@ -53,7 +53,7 @@ input:not([type=checkbox]):focus, textarea:focus { background: #fff; border-colo
 .nav li.after::after, .nav li.into::after { top: 100%; }
 .nav li button:hover { background: #d0dae0; }
 .nav li button[aria-current=true] { background: var(--sheet); font-weight: 700; }
-.nav li button.over { background: var(--mark); }
+.nav li button.over, .nav li.into > button { background: var(--mark); }
 .nav .n { color: var(--soft); font-weight: 400; }
 .nav .gap { margin-top: 18px; }
 .nav .settings { display: block; margin-top: 18px; }
